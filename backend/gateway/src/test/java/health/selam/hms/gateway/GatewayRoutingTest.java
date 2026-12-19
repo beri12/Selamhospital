@@ -44,6 +44,7 @@ class GatewayRoutingTest {
             "/api/v1/departments/1/locations, organization",
             "/api/v1/locations/1/deactivate, organization",
             "/api/v1/catalogue/price, organization",
+            "/api/v1/audit/events, audit",
             "/api/v1/patients/search, patient",
             "/api/v1/appointments, appointment",
             "/api/v1/queues/today, appointment",

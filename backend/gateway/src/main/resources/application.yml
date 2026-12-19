@@ -38,6 +38,10 @@ spring:
           uri: ${ORGANIZATION_URI:http://localhost:8094}
           predicates:
             - Path=/api/v1/organization,/api/v1/facilities/**,/api/v1/departments/**,/api/v1/locations/**,/api/v1/catalogue/**
+        - id: audit
+          uri: ${AUDIT_URI:http://localhost:8092}
+          predicates:
+            - Path=/api/v1/audit/**
         - id: patient
           uri: ${PATIENT_URI:http://localhost:8082}
           predicates:

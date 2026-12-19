@@ -261,6 +261,19 @@ class OrganizationApiIT {
         assertThat(code(call(HttpMethod.POST, "/api/v1/catalogue/tariffs/" + first + "/approve", checker, null)))
                 .isEqualTo("TARIFF_ALREADY_DECIDED");
 
+        // Every attempt reached this service's outbox for the audit trail, refused ones included,
+        // even though no broker is running and the refused attempts rolled back.
+        List<Map<String, Object>> attempts = jdbc.queryForList("""
+                SELECT payload->>'userId' AS user_id, payload->>'outcome' AS outcome
+                FROM outbox_event
+                WHERE aggregate_type = 'audit' AND payload->>'action' = 'TARIFF_APPROVE'
+                  AND payload->>'resourceId' = ?
+                ORDER BY occurred_at""", first.toString());
+        assertThat(attempts).extracting(row -> row.get("outcome"))
+                .containsExactly("DENIED", "SUCCEEDED", "FAILED");
+        assertThat(attempts).extracting(row -> row.get("user_id"))
+                .containsExactly(maker.id().toString(), checker.id().toString(), checker.id().toString());
+
         JsonNode orgPrice = read(call(HttpMethod.GET, price, maker, null)).path("data");
         assertThat(orgPrice.path("amount").decimalValue()).isEqualByComparingTo("150.00");
         assertThat(orgPrice.path("source").asText()).isEqualTo("ORGANIZATION");

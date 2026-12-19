@@ -29,7 +29,7 @@ This session made the platform real at its foundation:
 |---|---|---|
 | Backend compiles | No | Yes |
 | Services that boot against PostgreSQL | 0 of 12 | 12 of 12 |
-| Tests run by `mvn verify` | 22 unit, integration tests never run | 102, all passing |
+| Tests run by `mvn verify` | 22 unit, integration tests never run | 107, all passing |
 | Identity service | schema only | sign-in, tokens, MFA, lockout, sessions, user administration |
 | Gateway accepts sign-in | No | Yes |
 | Gateway routes that can match | 9 of 13 | 13 of 13 |
@@ -105,7 +105,7 @@ one brief entry each:
 | admission | admission, bed management | Keep. Schema only. |
 | insurance | insurance | Keep. Schema only. |
 | notification | notification | Keep. Schema only. |
-| audit | audit | Keep. Schema only; consumer not written. |
+| audit | audit | Keep. Consumer and search API written and tested with Kafka (`docs/audit-service.md`). |
 | mobile BFF | (not in the brief) | Keep. Screen-shaped aggregation for Flutter is the right pattern. It currently pulls in JPA from `common` without a database and will not start; `common` must be split so a service without a database can use it. |
 
 Not yet present and not needed until their phase: radiology and PACS, nursing and
@@ -235,7 +235,9 @@ Fixed this session (verified):
 - Gateway: no security configuration; sign-in would have been rejected at the
   edge. All anonymous traffic shared one rate-limit bucket, so one flood would
   have blocked sign-in everywhere.
-- A Kafka outage could block every audited request for 60 seconds; now 2.
+- A Kafka outage could block every audited request for 60 seconds, and audit
+  rows were dropped when it failed. Audit now goes through each service's
+  outbox: nothing is lost and no request waits on the broker.
 - The audit aspect recorded a method's first argument as the resource id. For
   patient registration and encounter start that argument is the whole request,
   so the patient's name, phone and identifiers were copied into the audit
@@ -243,29 +245,27 @@ Fixed this session (verified):
 
 Open items, in priority order:
 
-1. **Audit delivery is best effort.** `KafkaAuditSink` logs and drops on
-   failure, and blocks up to two seconds when the broker is down. Audit rows
-   should go through each service's outbox so they are never lost and never
-   slow care.
-2. **MFA is optional.** `docs/security.md` requires it for clinical and
+1. **MFA is optional.** `docs/security.md` requires it for clinical and
    financial roles. Tokens already carry `amr`; the next step is an enforcement
    policy with an enrolment grace period.
-3. **Care-relationship checks** (the third of the three checks) and
+2. **Care-relationship checks** (the third of the three checks) and
    **break-glass** are designed but not implemented. The token carries
    `break_glass=false` always.
-4. **Cross-branch search** returns organisation-wide results to any
+3. **Cross-branch search** returns organisation-wide results to any
    authenticated user. It should apply the consent flag and role.
-5. **Facility assignments are not checked against the organisation
+4. **Facility assignments are not checked against the organisation
    service.** Identity accepts any facility identifier an administrator
    assigns. Identity should consume `FacilityRegistered` and `FacilityChanged`
    and refuse unknown or inactive facilities.
-6. Access tokens remain valid up to 15 minutes after logout or suspension. That
+5. Access tokens remain valid up to 15 minutes after logout or suspension. That
    is the accepted cost of stateless tokens; reduce the lifetime or add a
    revocation list if it proves too long.
-7. Self-service password recovery needs the notification service (SMS or
+6. Self-service password recovery needs the notification service (SMS or
    email). Administrators can reset passwords today.
-8. Signing-key rotation: one key at a time. JWKS can already publish several;
+7. Signing-key rotation: one key at a time. JWKS can already publish several;
    rotation procedure to be written.
+8. Requests refused by `@PreAuthorize` before any audited method runs are not
+   in the audit trail. A security-layer handler should record them.
 9. No legal or regulatory review has been done. Nothing here should be read as
    compliance with Ethiopian law, GDPR or any other regime.
 
@@ -298,7 +298,7 @@ test environment from the provider.
 | Basic laboratory | Domain and API | Exists | Worklist | Rules only | Partial; needs HTTP tests |
 | Pharmacy baseline | Domain, no API | Missing | Missing | Rules only | Partial |
 | Billing and cashier | Domain, no API | Missing | Missing | Rules only | Partial |
-| Audit consumer | Schema | n/a | n/a | Boot only | Not started |
+| Audit consumer and search | Done | Done | Missing | 2 Kafka, 5 aspect | **Done (backend)**; no screen yet |
 
 ## 10. Prioritised roadmap
 
@@ -313,7 +313,7 @@ booked or billed until facilities and tariffs have an owner.
 3. Organisation service: hospitals, branches, departments, rooms, service
    catalogue and tariffs, with facility switching in the workstation. *Done.*
    Still to do: identity checks assignments against its facilities.
-4. Audit consumer, with audit moved onto the outbox.
+4. Audit consumer, with audit moved onto the outbox. *Done.*
 5. Patient card: printable card with Code 128 MRN and QR of the master
    identifier; scan-to-open in Angular.
 6. Appointment and reception: schedules, slots, booking, check-in, queue API
@@ -342,8 +342,9 @@ PostgreSQL 16 in Testcontainers):
 - identity: 14 unit, 13 HTTP integration
 - organisation: 8 tariff rule, 3 HTTP integration
 - patient: 2 unit, 4 registration integration, 5 HTTP access integration
-- gateway: 21 routing and edge security
-- common: 3 audit aspect
+- gateway: 22 routing and edge security
+- audit: 2 end-to-end integration with Kafka and PostgreSQL in Testcontainers
+- common: 5 audit aspect
 - clinical, laboratory, pharmacy, billing: the existing domain rule tests
 - every data-owning service: one boot test that applies all migrations and
   validates the entity mappings

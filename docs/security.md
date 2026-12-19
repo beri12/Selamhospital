@@ -34,9 +34,14 @@ separate credentials per service even when databases share a cluster.
 
 The audit service records user, organisation, facility, action, resource type
 and identifier, timestamp, source application and device, correlation
-identifier, and before and after values where they matter. Audit rows are
-append only. Database roles used by the services have no update or delete grant
-on the audit tables.
+identifier, whether the action succeeded, was denied or failed, and before and
+after values where they matter. Audit rows are append only: update and delete
+are rewritten to do nothing, and the service's database role should hold only
+insert and select on the audit tables.
+
+Every service writes its audit rows to its own outbox, in the same database as
+the change, so a row is never lost when Kafka is down and a request never waits
+on the broker. Refused attempts are recorded too. See `docs/audit-service.md`.
 
 ## Events
 

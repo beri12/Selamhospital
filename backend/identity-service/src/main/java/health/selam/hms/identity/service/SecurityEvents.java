@@ -26,6 +26,6 @@ public class SecurityEvents {
         }
         sink.accept(new AuditEvent(UUID.randomUUID(), actorId, organizationId, facilityId, action, "user",
                 subjectUserId == null ? null : subjectUserId.toString(), "security", false, "identity-service",
-                MDC.get("correlationId"), null, null, Instant.now()));
+                MDC.get("correlationId"), null, null, Instant.now(), AuditEvent.SUCCEEDED));
     }
 }

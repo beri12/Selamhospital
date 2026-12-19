@@ -44,6 +44,12 @@ server:
 selam:
   events:
     topic-prefix: selam
+  audit:
+    # Every service's outbox publishes audit rows here (aggregate type "audit").
+    topic: ${AUDIT_TOPIC:selam.audit}
+    # Malformed messages go here with the reason in their headers.
+    dead-letter-topic: ${AUDIT_DEAD_LETTER_TOPIC:selam.dlq}
+    retry-max-interval-ms: ${AUDIT_RETRY_MAX_INTERVAL_MS:60000}
   facility-mode: ${FACILITY_MODE:cloud}
 
 management:

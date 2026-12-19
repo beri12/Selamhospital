@@ -63,6 +63,7 @@ Default local ports
 | Gateway | 8080 |
 | Identity | 8081 |
 | Organisation | 8094 |
+| Audit | 8092 |
 | Patient | 8082 |
 | Appointment | 8083 |
 | Clinical | 8084 |
@@ -99,11 +100,13 @@ Measured on 19 December 2026; see `docs/assessment/2026-12-architecture-assessme
 
 - Working and tested over HTTP: identity (sign-in, tokens, MFA, sessions, user
   administration, facility switching), organisation structure and approved
-  prices (`docs/organization-service.md`), patient registration with duplicate
-  detection and facility isolation, gateway routing and edge security.
+  prices (`docs/organization-service.md`), the audit trail from every service's
+  outbox through Kafka, with search (`docs/audit-service.md`), patient
+  registration with duplicate detection and facility isolation, gateway routing
+  and edge security.
 - Domain rules written and unit tested, no tested HTTP path yet: clinical,
   laboratory, pharmacy, billing.
-- Schema only: appointment, admission, insurance, notification, audit.
+- Schema only: appointment, admission, insurance, notification.
 - Every data-owning service starts against PostgreSQL and applies its migrations
   (`mvn verify` runs this check).
 - The mobile core's clinical rules are tested in Dart. The apps have not been
