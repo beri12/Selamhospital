@@ -34,6 +34,10 @@ spring:
           uri: ${IDENTITY_URI:http://localhost:8081}
           predicates:
             - Path=/api/v1/auth/**,/api/v1/users/**,/api/v1/roles/**,/api/v1/permissions/**,/.well-known/jwks.json
+        - id: organization
+          uri: ${ORGANIZATION_URI:http://localhost:8094}
+          predicates:
+            - Path=/api/v1/organization,/api/v1/facilities/**,/api/v1/departments/**,/api/v1/locations/**,/api/v1/catalogue/**
         - id: patient
           uri: ${PATIENT_URI:http://localhost:8082}
           predicates:

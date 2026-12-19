@@ -1,6 +1,7 @@
 package health.selam.hms.identity.api.dto;
 
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.time.Instant;
@@ -76,6 +77,9 @@ public final class AuthDtos {
             return "ExpiredPasswordChangeRequest[organizationCode=" + organizationCode + ", username=" + username + "]";
         }
     }
+
+    /** Moves the current session to another facility the user is assigned to. */
+    public record SwitchFacilityRequest(@NotNull UUID facilityId) {}
 
     public record TotpEnrollmentResponse(String secret, String otpauthUri) {}
 

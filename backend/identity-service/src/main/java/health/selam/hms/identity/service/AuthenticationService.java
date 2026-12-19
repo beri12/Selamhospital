@@ -176,6 +176,37 @@ public class AuthenticationService {
         return response(user, session, tokens.issue(user, session, now), enrolled);
     }
 
+    /**
+     * Moves a session to another facility the user is assigned to and issues a
+     * new token pair for it. The session's earlier refresh tokens are revoked, so
+     * only the new pair carries the session on.
+     */
+    @Transactional
+    public AuthDtos.TokenResponse switchFacility(UUID userId, UUID organizationId, UUID sessionId, UUID facilityId) {
+        Instant now = Instant.now();
+        AccessSession session = sessions.findByIdAndUserId(sessionId, userId)
+                .filter(AccessSession::isActive)
+                .orElseThrow(() -> new UnauthorizedException("SESSION_ENDED", "This session has ended. Sign in again."));
+        UserAccount user = users.findByIdAndOrganizationId(userId, organizationId)
+                .orElseThrow(() -> new UnauthorizedException("SESSION_ENDED", "This session has ended. Sign in again."));
+        if (user.signInBlocker(now).isPresent()) {
+            throw new UnauthorizedException("SESSION_ENDED", "This session has ended. Sign in again.");
+        }
+        if (!user.hasFacility(facilityId)) {
+            throw new DomainException("FACILITY_NOT_ASSIGNED", "You are not assigned to that facility.",
+                    HttpStatus.FORBIDDEN);
+        }
+        UUID from = session.getFacilityId();
+        refreshTokens.revokeSession(session.getId(), now);
+        session.moveToFacility(facilityId);
+        session.touch(now);
+        securityEvents.record("FACILITY_SWITCH", userId, organizationId, facilityId, userId);
+        log.info("Session {} moved from facility {} to {}", session.getId(), from, facilityId);
+        boolean enrolled = mfa.findByUserIdAndMethodType(user.getId(), MfaMethod.TOTP)
+                .filter(MfaMethod::isConfirmed).isPresent();
+        return response(user, session, tokens.issue(user, session, now), enrolled);
+    }
+
     @Transactional
     public void logout(UUID userId, UUID sessionId) {
         Instant now = Instant.now();

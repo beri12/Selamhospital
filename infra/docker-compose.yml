@@ -73,6 +73,7 @@ services:
       JWT_JWK_SET_URI: http://identity-service:8081/.well-known/jwks.json
       JWT_ISSUER: ${JWT_ISSUER:-http://localhost:8080}
       IDENTITY_URI: http://identity-service:8081
+      ORGANIZATION_URI: http://organization-service:8094
       PATIENT_URI: http://patient-service:8082
       CLINICAL_URI: http://clinical-service:8084
       LABORATORY_URI: http://laboratory-service:8085
@@ -98,6 +99,19 @@ services:
       BOOTSTRAP_ADMIN_USERNAME: ${BOOTSTRAP_ADMIN_USERNAME:-}
       BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:-}
     ports: ["8081:8081"]
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  organization-service:
+    build: { context: ../backend, dockerfile: organization-service/Dockerfile }
+    environment:
+      ORGANIZATION_DB_URL: jdbc:postgresql://postgres:5432/organization_db
+      ORGANIZATION_DB_USER: ${POSTGRES_USER:-selam}
+      ORGANIZATION_DB_PASSWORD: ${POSTGRES_PASSWORD:-change_me_locally}
+      KAFKA_BOOTSTRAP: kafka:9092
+      JWT_JWK_SET_URI: http://identity-service:8081/.well-known/jwks.json
+      JWT_ISSUER: ${JWT_ISSUER:-http://localhost:8080}
+    ports: ["8094:8094"]
     depends_on:
       postgres: { condition: service_healthy }
 

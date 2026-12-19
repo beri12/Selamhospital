@@ -32,6 +32,7 @@
     <module>gateway</module>
     <module>mobile-bff-service</module>
     <module>identity-service</module>
+    <module>organization-service</module>
     <module>patient-service</module>
     <module>appointment-service</module>
     <module>clinical-service</module>

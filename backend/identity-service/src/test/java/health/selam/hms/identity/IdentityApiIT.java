@@ -61,6 +61,8 @@ class IdentityApiIT {
         registry.add("spring.datasource.username", postgres::getUsername);
         registry.add("spring.datasource.password", postgres::getPassword);
         registry.add("selam.identity.keys.allow-ephemeral", () -> "true");
+        // No broker in this test: fail fast instead of waiting on Kafka for every audit record.
+        registry.add("spring.kafka.producer.properties.max.block.ms", () -> "50");
         registry.add("selam.identity.bootstrap.organization-code", () -> ORG);
         registry.add("selam.identity.bootstrap.organization-name", () -> "Addis General Hospital Group");
         registry.add("selam.identity.bootstrap.admin-username", () -> ADMIN);
@@ -284,6 +286,49 @@ class IdentityApiIT {
                 Map.of("organizationCode", ORG, "username", "", "password", "secret value 123"));
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(response.getBody()).contains("username").doesNotContain("secret value 123");
+    }
+
+    @Test
+    @Order(12)
+    @DisplayName("A user covering two branches switches facility; the old refresh token stops working")
+    void switchFacility() {
+        String password = createUserAndActivate(adminToken, "yonas.doctor", List.of("DOCTOR"),
+                List.of(BOLE, PIASSA), BOLE);
+        JsonNode atBole = read(login("yonas.doctor", password, null)).get("data");
+        assertThat(atBole.get("user").get("facilityId").asText()).isEqualTo(BOLE.toString());
+        String token = atBole.get("accessToken").asText();
+
+        ResponseEntity<String> moved = post("/api/v1/auth/facility", token, Map.of("facilityId", PIASSA.toString()));
+        assertThat(moved.getStatusCode()).as(moved.getBody()).isEqualTo(HttpStatus.OK);
+        JsonNode atPiassa = read(moved).get("data");
+        assertThat(atPiassa.get("user").get("facilityId").asText()).isEqualTo(PIASSA.toString());
+        assertThat(atPiassa.get("user").get("sessionId").asText())
+                .isEqualTo(atBole.get("user").get("sessionId").asText());
+
+        String newToken = atPiassa.get("accessToken").asText();
+        assertThat(read(get("/api/v1/auth/me", newToken)).get("data").get("username").asText())
+                .isEqualTo("yonas.doctor");
+        assertThat(code(post("/api/v1/auth/refresh", null, Map.of("refreshToken", atBole.get("refreshToken").asText()))))
+                .isEqualTo("INVALID_REFRESH_TOKEN");
+        JsonNode refreshed = read(post("/api/v1/auth/refresh", null,
+                Map.of("refreshToken", atPiassa.get("refreshToken").asText()))).get("data");
+        assertThat(refreshed.get("user").get("facilityId").asText()).as("the session stays at the new facility")
+                .isEqualTo(PIASSA.toString());
+
+        ResponseEntity<String> elsewhere = post("/api/v1/auth/facility", newToken,
+                Map.of("facilityId", UUID.randomUUID().toString()));
+        assertThat(elsewhere.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(code(elsewhere)).isEqualTo("FACILITY_NOT_ASSIGNED");
+    }
+
+    @Test
+    @Order(13)
+    @DisplayName("Drafting and approving prices are separate permissions, both held by accountants")
+    void pricingPermissions() {
+        String password = createUserAndActivate(adminToken, "selam.accounts", List.of("ACCOUNTANT"), List.of(BOLE), BOLE);
+        String permissions = read(login("selam.accounts", password, null)).get("data").get("user")
+                .get("permissions").toString();
+        assertThat(permissions).contains("tariff.manage", "billing.approve");
     }
 
     // helpers

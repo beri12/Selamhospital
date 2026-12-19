@@ -17,7 +17,8 @@ public enum SystemRole {
     ORG_ADMIN("Organisation administrator", false, 90, Set.of(
             "user.read", "user.manage", "role.manage", "facility.manage", "audit.read", "report.read")),
     HOSPITAL_ADMIN("Hospital administrator", false, 80, Set.of(
-            "user.read", "user.manage", "facility.manage", "patient.read", "patient.merge", "report.read")),
+            "user.read", "user.manage", "facility.manage", "tariff.manage", "patient.read", "patient.merge",
+            "report.read")),
     BRANCH_ADMIN("Branch administrator", false, 70, Set.of("user.read", "user.manage", "patient.read", "report.read")),
     DOCTOR("Doctor", true, 10, Set.of(
             "patient.read", "patient.register", "triage.record", "encounter.document", "encounter.sign",
@@ -32,7 +33,7 @@ public enum SystemRole {
     PATHOLOGIST("Pathologist", true, 10, Set.of("patient.read", "lab.process", "lab.verify")),
     RADIOLOGIST("Radiologist", true, 10, Set.of("patient.read", "imaging.report")),
     CASHIER("Cashier", false, 10, Set.of("patient.read", "billing.invoice", "billing.collect")),
-    ACCOUNTANT("Accountant", false, 10, Set.of("billing.invoice", "billing.approve", "report.read")),
+    ACCOUNTANT("Accountant", false, 10, Set.of("billing.invoice", "billing.approve", "tariff.manage", "report.read")),
     INSURANCE_OFFICER("Insurance officer", false, 10, Set.of("patient.read", "insurance.manage", "billing.invoice")),
     INVENTORY_OFFICER("Inventory officer", false, 10, Set.of("stock.manage")),
     PROCUREMENT_OFFICER("Procurement officer", false, 10, Set.of("procurement.manage", "stock.manage")),

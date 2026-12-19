@@ -29,7 +29,7 @@ This session made the platform real at its foundation:
 |---|---|---|
 | Backend compiles | No | Yes |
 | Services that boot against PostgreSQL | 0 of 12 | 12 of 12 |
-| Tests run by `mvn verify` | 22 unit, integration tests never run | 80, all passing |
+| Tests run by `mvn verify` | 22 unit, integration tests never run | 102, all passing |
 | Identity service | schema only | sign-in, tokens, MFA, lockout, sessions, user administration |
 | Gateway accepts sign-in | No | Yes |
 | Gateway routes that can match | 9 of 13 | 13 of 13 |
@@ -95,7 +95,7 @@ one brief entry each:
 | Existing service | Covers brief services | Verdict |
 |---|---|---|
 | identity | identity | Keep. Implemented this session. |
-| (missing) | organization | **Create in Phase 1.** Facilities, departments, wards and tariffs have no owner. Identity holds a reference copy of organisations only. |
+| organization | organization, facility, service catalogue, tariffs | **Built 19 December 2026.** Profile, hospitals and branches, departments, rooms and counters, billable services, and approved prices. Identity still creates the organisation itself. |
 | patient | patient, consent (part), document (metadata, later) | Keep. |
 | appointment | appointment, reception, queue | Keep. Schema only, **no code**. |
 | clinical | clinical-encounter, emr, triage, diagnosis, prescription (order side) | Keep as one service for now. Triage and EMR share the encounter aggregate; splitting them now would force distributed transactions for a single consultation. Revisit when the EMR grows document and versioning features. |
@@ -236,6 +236,10 @@ Fixed this session (verified):
   edge. All anonymous traffic shared one rate-limit bucket, so one flood would
   have blocked sign-in everywhere.
 - A Kafka outage could block every audited request for 60 seconds; now 2.
+- The audit aspect recorded a method's first argument as the resource id. For
+  patient registration and encounter start that argument is the whole request,
+  so the patient's name, phone and identifiers were copied into the audit
+  trail. Only identifiers are recorded now, or the id of what was created.
 
 Open items, in priority order:
 
@@ -251,14 +255,18 @@ Open items, in priority order:
    `break_glass=false` always.
 4. **Cross-branch search** returns organisation-wide results to any
    authenticated user. It should apply the consent flag and role.
-5. Access tokens remain valid up to 15 minutes after logout or suspension. That
+5. **Facility assignments are not checked against the organisation
+   service.** Identity accepts any facility identifier an administrator
+   assigns. Identity should consume `FacilityRegistered` and `FacilityChanged`
+   and refuse unknown or inactive facilities.
+6. Access tokens remain valid up to 15 minutes after logout or suspension. That
    is the accepted cost of stateless tokens; reduce the lifetime or add a
    revocation list if it proves too long.
-6. Self-service password recovery needs the notification service (SMS or
+7. Self-service password recovery needs the notification service (SMS or
    email). Administrators can reset passwords today.
-7. Signing-key rotation: one key at a time. JWKS can already publish several;
+8. Signing-key rotation: one key at a time. JWKS can already publish several;
    rotation procedure to be written.
-8. No legal or regulatory review has been done. Nothing here should be read as
+9. No legal or regulatory review has been done. Nothing here should be read as
    compliance with Ethiopian law, GDPR or any other regime.
 
 ## 8. Integration assessment
@@ -281,7 +289,7 @@ test environment from the provider.
 | Phase 1 capability | Backend | API | Angular | Tests | Status |
 |---|---|---|---|---|---|
 | Identity and access | Done | Done | Sign-in done | 25 + 7 web | **Done (backend)** |
-| Organisation and facility | Missing | Missing | Missing | — | Not started |
+| Organisation, facilities, catalogue, tariffs | Done | Done | Done | 8 unit, 3 HTTP | **Done**; billing does not read prices yet |
 | Patient registration, MRN, duplicates | Done | Done | Form exists, unverified | 11 | **Working**; needs card and barcode |
 | Patient card and barcode | Missing | Missing | Missing | — | Not started |
 | Appointments and reception queue | Schema | Missing | Hardcoded board | Boot only | Not started |
@@ -300,11 +308,11 @@ booked or billed until facilities and tariffs have an owner.
 
 **Phase 1, in order**
 
-1. Identity service. *Done this session.*
-2. Angular builds, signs in, refreshes tokens, shows role navigation.
-3. Organisation service: organisations, hospitals, branches, departments,
-   rooms, service catalogue and tariffs; feeds identity's organisation
-   reference by event.
+1. Identity service. *Done.*
+2. Angular builds, signs in, refreshes tokens, shows role navigation. *Done.*
+3. Organisation service: hospitals, branches, departments, rooms, service
+   catalogue and tariffs, with facility switching in the workstation. *Done.*
+   Still to do: identity checks assignments against its facilities.
 4. Audit consumer, with audit moved onto the outbox.
 5. Patient card: printable card with Code 128 MRN and QR of the master
    identifier; scan-to-open in Angular.
@@ -331,9 +339,11 @@ booked or billed until facilities and tariffs have an owner.
 Tests now run by `mvn verify` (unit tests by surefire, `*IT` by failsafe against
 PostgreSQL 16 in Testcontainers):
 
-- identity: 14 unit, 11 HTTP integration
+- identity: 14 unit, 13 HTTP integration
+- organisation: 8 tariff rule, 3 HTTP integration
 - patient: 2 unit, 4 registration integration, 5 HTTP access integration
-- gateway: 15 routing and edge security
+- gateway: 21 routing and edge security
+- common: 3 audit aspect
 - clinical, laboratory, pharmacy, billing: the existing domain rule tests
 - every data-owning service: one boot test that applies all migrations and
   validates the entity mappings

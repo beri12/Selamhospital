@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { anonymousOnly, roleGuard } from './core/auth/role.guard';
+import { anonymousOnly, permissionGuard, roleGuard } from './core/auth/role.guard';
 import { landingRedirect } from './core/auth/landing.guard';
 
 /**
@@ -38,6 +38,17 @@ export const routes: Routes = [
     canActivate: [roleGuard('LAB_TECHNICIAN', 'PATHOLOGIST')],
     loadComponent: () =>
       import('./features/laboratory/worklist.component').then((m) => m.WorklistComponent)
+  },
+  {
+    path: 'organisation',
+    canActivate: [permissionGuard('facility.manage')],
+    loadComponent: () =>
+      import('./features/organization/organization-admin.component').then((m) => m.OrganizationAdminComponent)
+  },
+  {
+    path: 'catalogue',
+    canActivate: [permissionGuard('tariff.manage', 'billing.approve')],
+    loadComponent: () => import('./features/organization/catalogue.component').then((m) => m.CatalogueComponent)
   },
   {
     path: 'sign-in',

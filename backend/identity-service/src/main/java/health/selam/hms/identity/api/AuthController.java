@@ -62,6 +62,15 @@ public class AuthController {
         return ApiResponse.ok(auth.profile(userId(jwt), organizationId(jwt), facilityId(jwt), sessionId(jwt)));
     }
 
+    @PostMapping("/facility")
+    @PreAuthorize("isAuthenticated()")
+    @Operation(summary = "Work at another assigned facility. Returns new tokens; the old refresh token stops working.")
+    public ApiResponse<AuthDtos.TokenResponse> switchFacility(@AuthenticationPrincipal Jwt jwt,
+                                                              @Valid @RequestBody AuthDtos.SwitchFacilityRequest request) {
+        return ApiResponse.ok(auth.switchFacility(userId(jwt), organizationId(jwt), sessionId(jwt), request.facilityId()),
+                "Facility changed");
+    }
+
     @PostMapping("/logout")
     @PreAuthorize("isAuthenticated()")
     @Operation(summary = "End this session. Its refresh token stops working at once.")

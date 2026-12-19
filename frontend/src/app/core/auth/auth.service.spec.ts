@@ -1,7 +1,7 @@
 import { HttpClient, provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { AuthService } from './auth.service';
 import { authInterceptor } from './auth.interceptor';
 
@@ -89,7 +89,8 @@ describe('AuthService and authInterceptor', () => {
     expect(sessionStorage.getItem('selam.refresh')).toBe('r2');
   });
 
-  it('clears the session when the refresh is refused', () => {
+  it('clears the session when the refresh is refused and sends the user to sign in', () => {
+    const navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
     auth.login({ organizationCode: 'SELAM', username: 'abebe', password: 'pw' }).subscribe();
     backend.expectOne('/api/v1/auth/login').flush(tokens('a1', 'r1'));
 
@@ -99,6 +100,7 @@ describe('AuthService and authInterceptor', () => {
     backend.expectOne('/api/v1/auth/refresh').flush({}, { status: 401, statusText: 'Unauthorized' });
 
     expect(failed).toBeTrue();
+    expect(navigate).toHaveBeenCalledWith(['/sign-in']);
     expect(auth.isAuthenticated()).toBeFalse();
     expect(sessionStorage.getItem('selam.refresh')).toBeNull();
   });
@@ -111,6 +113,23 @@ describe('AuthService and authInterceptor', () => {
       .flush({ success: false, error: { code: 'MFA_REQUIRED', message: 'x' } }, { status: 401, statusText: 'Unauthorized' });
     expect(code).toBe('MFA_REQUIRED');
     backend.expectNone('/api/v1/auth/refresh');
+  });
+
+  it('switches facility with new tokens for the same session', () => {
+    auth.login({ organizationCode: 'SELAM', username: 'abebe', password: 'pw' }).subscribe();
+    backend.expectOne('/api/v1/auth/login').flush(tokens('a1', 'r1'));
+
+    auth.switchFacility('f2').subscribe();
+    const req = backend.expectOne('/api/v1/auth/facility');
+    expect(req.request.headers.get('Authorization')).toBe('Bearer a1');
+    expect(req.request.body).toEqual({ facilityId: 'f2' });
+    const moved = tokens('a2', 'r2');
+    moved.data.user = { ...user, facilityId: 'f2', allowedFacilities: ['f1', 'f2'] };
+    req.flush(moved);
+
+    expect(auth.facilityId()).toBe('f2');
+    expect(auth.token).toBe('a2');
+    expect(sessionStorage.getItem('selam.refresh')).toBe('r2');
   });
 
   it('signs out on the server and forgets the tokens', () => {

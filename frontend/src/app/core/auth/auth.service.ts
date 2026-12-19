@@ -122,6 +122,13 @@ export class AuthService {
     );
   }
 
+  /** Works at another assigned facility. The server issues a new token pair for it. */
+  switchFacility(facilityId: string): Observable<SessionUser> {
+    return this.http
+      .post<ApiResponse<TokenResponse>>(`${this.base}/facility`, { facilityId })
+      .pipe(map((res) => this.accept(res.data)));
+  }
+
   logout(): Observable<void> {
     const call = this.accessToken
       ? this.http.post<ApiResponse<void>>(`${this.base}/logout`, {}).pipe(

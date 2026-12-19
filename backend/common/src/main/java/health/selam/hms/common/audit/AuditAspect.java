@@ -28,11 +28,15 @@ public class AuditAspect {
     public Object record(ProceedingJoinPoint point) throws Throwable {
         MethodSignature signature = (MethodSignature) point.getSignature();
         Audited annotation = signature.getMethod().getAnnotation(Audited.class);
-        String resourceId = point.getArgs().length > 0 && point.getArgs()[0] != null
-                ? String.valueOf(point.getArgs()[0]) : null;
+        String resourceId = resourceId(point.getArgs());
+        Object result = null;
         try {
-            return point.proceed();
+            result = point.proceed();
+            return result;
         } finally {
+            if (resourceId == null) {
+                resourceId = idOf(result);
+            }
             TenantContext.Principal p = TenantContext.require();
             sink.accept(new AuditEvent(
                     UUID.randomUUID(), p.userId(), p.organizationId(), p.facilityId(),
@@ -40,5 +44,36 @@ public class AuditAspect {
                     "treatment", p.breakGlass(), "selam-hms",
                     MDC.get("correlationId"), null, null, Instant.now()));
         }
+    }
+
+    /**
+     * The first argument names the resource only when it is an identifier. A
+     * request body is never written here: for a registration it would copy the
+     * patient's name and details into the audit trail.
+     */
+    static String resourceId(Object[] args) {
+        if (args.length == 0 || args[0] == null) {
+            return null;
+        }
+        Object first = args[0];
+        return first instanceof UUID || first instanceof Number ? String.valueOf(first) : null;
+    }
+
+    /** For a create, the identifier of what was created, read from an id() or getId() accessor. */
+    static String idOf(Object result) {
+        if (result == null) {
+            return null;
+        }
+        for (String accessor : new String[] {"id", "getId"}) {
+            try {
+                Object value = result.getClass().getMethod(accessor).invoke(result);
+                if (value instanceof UUID) {
+                    return value.toString();
+                }
+            } catch (ReflectiveOperationException | RuntimeException ignored) {
+                // No such accessor; try the next.
+            }
+        }
+        return null;
     }
 }

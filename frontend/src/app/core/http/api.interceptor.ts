@@ -1,9 +1,15 @@
-import { HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
+import { HttpContextToken, HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { catchError, throwError } from 'rxjs';
 import { NotificationService } from '../../shared/components/notification.service';
 import { SyncQueueService } from '../sync-queue.service';
 import { isAnonymous } from '../auth/auth.interceptor';
+
+/**
+ * Set on requests whose screen shows refusals and conflicts next to the form.
+ * Server faults and the offline path are still reported here.
+ */
+export const SHOWS_OWN_ERRORS = new HttpContextToken<boolean>(() => false);
 
 /**
  * One interceptor for correlation identifiers, error shaping and the offline
@@ -31,6 +37,10 @@ export const apiInterceptor: HttpInterceptorFn = (req, next) => {
       if (error.status === 0 && req.method !== 'GET') {
         queue.enqueue(request);
         notifications.info('Saved on this workstation. It will sync when the link returns.');
+        return throwError(() => error);
+      }
+
+      if (req.context.get(SHOWS_OWN_ERRORS) && error.status > 0 && error.status < 500) {
         return throwError(() => error);
       }
 

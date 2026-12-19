@@ -1,14 +1,26 @@
 import { CommonModule } from '@angular/common';
-import { Component, computed, inject } from '@angular/core';
+import { Component, computed, effect, inject, signal } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AuthService } from './core/auth/auth.service';
 import { IdleLockService } from './core/idle-lock.service';
+import { FacilityDirectory } from './core/organization/facility-directory.service';
+import { NotificationService } from './shared/components/notification.service';
 import { SyncChipComponent } from './shared/components/sync-chip.component';
 
-const NAV = [
+interface NavItem {
+  path: string;
+  label: string;
+  roles?: string[];
+  permissions?: string[];
+}
+
+/** A module appears when the user holds one of its roles or one of its permissions. */
+const NAV: NavItem[] = [
   { path: '/reception', label: 'Patients', roles: ['RECEPTIONIST', 'HOSPITAL_ADMIN', 'BRANCH_ADMIN', 'ORG_ADMIN', 'SUPER_ADMIN'] },
   { path: '/queue', label: 'Queue', roles: ['RECEPTIONIST', 'NURSE', 'DOCTOR'] },
-  { path: '/laboratory', label: 'Laboratory', roles: ['LAB_TECHNICIAN', 'PATHOLOGIST'] }
+  { path: '/laboratory', label: 'Laboratory', roles: ['LAB_TECHNICIAN', 'PATHOLOGIST'] },
+  { path: '/organisation', label: 'Organisation', permissions: ['facility.manage'] },
+  { path: '/catalogue', label: 'Services and prices', permissions: ['tariff.manage', 'billing.approve'] }
 ];
 
 /**
@@ -46,13 +58,20 @@ const NAV = [
 
         <div class="flex-[999_1_760px] min-w-0 flex flex-col">
           <header class="bg-white border-b border-line px-7 py-3 flex flex-wrap items-center gap-3.5">
-            <!-- Facility names come from the organisation service, which is not built yet. -->
-            <span class="text-[13px] text-slate">
-              Facility
-              <span class="font-semibold tabular-nums" [title]="user.facilityId ?? ''">
-                {{ user.facilityId ? user.facilityId.slice(0, 8) : 'none assigned' }}
+            @if (user.allowedFacilities.length > 1) {
+              <label class="sr-only" for="facility">Facility</label>
+              <select id="facility" [disabled]="switching()" (change)="switchFacility($any($event.target).value)"
+                      class="min-h-[40px] px-2.5 border border-line rounded-field text-[13px] font-semibold">
+                @for (id of user.allowedFacilities; track id) {
+                  <option [value]="id" [selected]="id === user.facilityId">{{ facilityName(id) }}</option>
+                }
+              </select>
+            } @else {
+              <span class="text-[13px] text-slate">
+                Facility
+                <span class="font-semibold">{{ user.facilityId ? facilityName(user.facilityId) : 'none assigned' }}</span>
               </span>
-            </span>
+            }
             <div class="flex-1"></div>
             <selam-sync-chip />
             @if (auth.isBreakGlass) {
@@ -76,6 +95,22 @@ const NAV = [
           <main class="flex-1 min-w-0 px-7 py-6">
             <router-outlet />
           </main>
+
+          <!-- Messages from the server and the offline queue. Clinical alerts stay until acknowledged. -->
+          <div aria-live="polite" class="fixed bottom-5 right-5 flex flex-col gap-2 max-w-sm z-50">
+            @for (n of notifications.current(); track n.id) {
+              <div role="status" class="px-4 py-3 rounded-field border text-sm shadow-sm bg-white flex items-start gap-3"
+                   [class.border-critical]="n.tone === 'error' || n.tone === 'clinical'"
+                   [class.border-caution]="n.tone === 'warn'"
+                   [class.border-line]="n.tone === 'info' || n.tone === 'success'">
+                <span class="flex-1">{{ n.message }}</span>
+                <button type="button" (click)="notifications.acknowledge(n.id)"
+                        class="text-xs font-bold text-slate underline">
+                  {{ n.requiresAcknowledgement ? 'Acknowledge' : 'Dismiss' }}
+                </button>
+              </div>
+            }
+          </div>
         </div>
       </div>
     } @else {
@@ -92,15 +127,59 @@ export class AppComponent {
   private readonly router = inject(Router);
 
   /** Only the modules this user's roles open. The server enforces the same rule. */
-  readonly nav = computed(() =>
-    NAV.filter((item) => this.auth.hasRole(...item.roles)).map(({ path, label }) => ({ path, label }))
-  );
+  readonly directory = inject(FacilityDirectory);
+  readonly notifications = inject(NotificationService);
+  readonly switching = signal(false);
 
-  signOut(): void {
-    this.auth.logout().subscribe(() => this.router.navigate(['/sign-in']));
-  }
+  /** Only the modules this user's roles or permissions open. The server enforces the same rule. */
+  readonly nav = computed(() =>
+    NAV.filter(
+      (item) =>
+        (item.roles ?? []).some((r) => this.auth.hasRole(r)) ||
+        (item.permissions ?? []).some((p) => this.auth.hasPermission(p))
+    ).map(({ path, label }) => ({ path, label }))
+  );
 
   constructor() {
     this.idle.start();
+    // Facility names are loaded once per signed-in session.
+    const signedInAs = computed(() => this.auth.currentUser()?.userId ?? null);
+    effect(
+      () => {
+        if (signedInAs()) {
+          this.directory.refresh();
+        } else {
+          this.directory.clear();
+        }
+      },
+      { allowSignalWrites: true }
+    );
+  }
+
+  /** The name when known; otherwise the start of the identifier, so two facilities never look alike. */
+  facilityName(id: string): string {
+    return this.directory.nameOf(id) ?? `Facility ${id.slice(0, 8)}`;
+  }
+
+  switchFacility(facilityId: string): void {
+    if (facilityId === this.auth.facilityId()) return;
+    this.switching.set(true);
+    this.auth.switchFacility(facilityId).subscribe({
+      next: () => {
+        this.switching.set(false);
+        // Screens hold data for the facility they loaded at, so they are opened afresh.
+        const current = this.router.url;
+        this.router.navigateByUrl('/home', { skipLocationChange: true })
+          .then(() => this.router.navigateByUrl(current));
+      },
+      error: () => {
+        this.switching.set(false);
+        this.notifications.error('The facility could not be changed.');
+      }
+    });
+  }
+
+  signOut(): void {
+    this.auth.logout().subscribe(() => this.router.navigate(['/sign-in']));
   }
 }

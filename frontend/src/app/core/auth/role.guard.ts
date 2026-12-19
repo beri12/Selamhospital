@@ -27,3 +27,15 @@ export const anonymousOnly: CanActivateFn = () => {
   const auth = inject(AuthService);
   return auth.isAuthenticated() ? inject(Router).createUrlTree(['/']) : true;
 };
+
+/** Lets in a user holding any of the permissions. The server checks the permission again on every call. */
+export const permissionGuard = (...permissions: string[]): CanActivateFn => {
+  return (_route, state) => {
+    const auth = inject(AuthService);
+    const router = inject(Router);
+    if (!auth.isAuthenticated()) {
+      return router.createUrlTree(['/sign-in'], { queryParams: { returnUrl: state.url } });
+    }
+    return permissions.some((p) => auth.hasPermission(p)) ? true : router.createUrlTree(['/not-permitted']);
+  };
+};

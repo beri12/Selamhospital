@@ -62,6 +62,7 @@ Default local ports
 |---|---|
 | Gateway | 8080 |
 | Identity | 8081 |
+| Organisation | 8094 |
 | Patient | 8082 |
 | Appointment | 8083 |
 | Clinical | 8084 |
@@ -97,8 +98,9 @@ outage. See `docs/mobile.md`.
 Measured on 19 December 2026; see `docs/assessment/2026-12-architecture-assessment.md`.
 
 - Working and tested over HTTP: identity (sign-in, tokens, MFA, sessions, user
-  administration), patient registration with duplicate detection and facility
-  isolation, gateway routing and edge security.
+  administration, facility switching), organisation structure and approved
+  prices (`docs/organization-service.md`), patient registration with duplicate
+  detection and facility isolation, gateway routing and edge security.
 - Domain rules written and unit tested, no tested HTTP path yet: clinical,
   laboratory, pharmacy, billing.
 - Schema only: appointment, admission, insurance, notification, audit.
