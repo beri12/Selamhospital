@@ -1,4 +1,4 @@
-package health.selam.hms.appointment.patient;
+package health.selam.hms.common.patient;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import health.selam.hms.common.error.AccessDeniedDomainException;
@@ -8,6 +8,7 @@ import health.selam.hms.common.error.NotFoundException;
 import java.time.Duration;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.security.core.Authentication;
@@ -19,25 +20,46 @@ import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientResponseException;
 
 /**
- * Asks the patient service about a patient before booking or queueing them,
- * as the signed-in user: the patient service applies its own organisation and
- * branch rules, so a desk can only book a patient it could open. The answer is
- * not stored; a list of appointments asks the patient service for names itself.
+ * Asks the patient service about a patient before acting for them, as the
+ * signed-in user: the patient service applies its own organisation and branch
+ * rules, so a user can only act for a patient they could open. Nothing is
+ * stored. A service turns this on by setting {@code selam.patients.service-url}.
  */
 @Component
+@ConditionalOnProperty(prefix = "selam.patients", name = "service-url")
 public class PatientDirectory {
+
+    /** What a caller may need to know about a patient it acts for. Age is null when the date of birth is not recorded. */
+    public record PatientFacts(UUID id, String status, String sex, Integer ageYears) {}
 
     private final RestClient http;
 
-    public PatientDirectory(@Value("${selam.appointment.patient-service-url:http://localhost:8082}") String baseUrl,
-                            @Value("${selam.appointment.patient-timeout:3s}") Duration timeout) {
+    public PatientDirectory(@Value("${selam.patients.service-url}") String baseUrl,
+                            @Value("${selam.patients.timeout:3s}") Duration timeout) {
         JdkClientHttpRequestFactory factory = new JdkClientHttpRequestFactory();
         factory.setReadTimeout(timeout);
         this.http = RestClient.builder().baseUrl(baseUrl).requestFactory(factory).build();
     }
 
-    /** Refuses a patient who does not exist for this user, has been merged, or has died. */
-    public void requireBookable(UUID patientId) {
+    /** Refuses a patient who does not exist for this user, has been merged, has died, or is inactive. */
+    public PatientFacts requireActive(UUID patientId) {
+        PatientFacts facts = requireVisible(patientId);
+        String state = facts.status();
+        if ("MERGED".equals(state)) {
+            throw new ConflictException("PATIENT_MERGED",
+                    "This record was merged into another. Open the surviving record and work there.");
+        }
+        if ("DECEASED".equals(state)) {
+            throw new ConflictException("PATIENT_DECEASED", "This patient is recorded as deceased.");
+        }
+        if (!"ACTIVE".equals(state)) {
+            throw new ConflictException("PATIENT_INACTIVE", "This patient's record is not active.");
+        }
+        return facts;
+    }
+
+    /** Refuses only a patient this user may not open; for reading history, whatever the record's state. */
+    public PatientFacts requireVisible(UUID patientId) {
         JsonNode patient;
         try {
             patient = http.get().uri("/api/v1/patients/{id}", patientId)
@@ -55,17 +77,13 @@ public class PatientDirectory {
         } catch (ResourceAccessException e) {
             throw unavailable(e);
         }
-        String state = patient == null ? null : patient.path("data").path("status").asText(null);
-        if ("MERGED".equals(state)) {
-            throw new ConflictException("PATIENT_MERGED",
-                    "This record was merged into another. Open the surviving record and book there.");
+        if (patient == null) {
+            throw unavailable(new IllegalStateException("Empty answer from the patient service"));
         }
-        if ("DECEASED".equals(state)) {
-            throw new ConflictException("PATIENT_DECEASED", "This patient is recorded as deceased.");
-        }
-        if (!"ACTIVE".equals(state)) {
-            throw new ConflictException("PATIENT_INACTIVE", "This patient's record is not active.");
-        }
+        JsonNode data = patient.path("data");
+        JsonNode age = data.path("ageYears");
+        return new PatientFacts(patientId, data.path("status").asText(null), data.path("sex").asText(null),
+                age.isNumber() ? age.asInt() : null);
     }
 
     private static String bearer() {

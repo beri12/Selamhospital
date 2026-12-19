@@ -55,6 +55,8 @@ class GatewayRoutingTest {
             "/api/v1/clinics/1/queue/stream, appointment",
             "/api/v1/tickets/1/call, appointment",
             "/api/v1/encounters/1/orders, clinical",
+            "/api/v1/triage, clinical",
+            "/api/v1/triage/1, clinical",
             "/api/v1/lab/orders, laboratory",
             "/api/v1/pharmacy/dispense, pharmacy",
             "/api/v1/billing/invoices, billing",

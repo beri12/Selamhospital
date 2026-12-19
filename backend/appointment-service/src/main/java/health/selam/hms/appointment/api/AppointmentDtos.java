@@ -75,8 +75,6 @@ public final class AppointmentDtos {
 
     public record CallRequest(@Size(max = 60) String room) {}
 
-    public record TriageRequest(@NotNull @Pattern(regexp = "RED|ORANGE|YELLOW|GREEN|BLUE") String level) {}
-
     public record TicketView(UUID id, String number, UUID patientId, UUID appointmentId, String triageLevel,
                              String status, Instant issuedAt, Instant calledAt, String room, Instant scheduledStart,
                              String doctorName) {}

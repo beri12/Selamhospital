@@ -3,7 +3,6 @@ package health.selam.hms.appointment.api;
 import health.selam.hms.appointment.api.AppointmentDtos.BoardView;
 import health.selam.hms.appointment.api.AppointmentDtos.CallRequest;
 import health.selam.hms.appointment.api.AppointmentDtos.TicketView;
-import health.selam.hms.appointment.api.AppointmentDtos.TriageRequest;
 import health.selam.hms.appointment.api.AppointmentDtos.WalkInRequest;
 import health.selam.hms.appointment.queue.QueueService;
 import health.selam.hms.common.api.ApiResponse;
@@ -93,12 +92,5 @@ public class QueueController {
     @Operation(summary = "The patient left before being seen")
     public ApiResponse<TicketView> abandon(@PathVariable UUID ticketId) {
         return ApiResponse.ok(queue.abandon(ticketId), "Marked as left");
-    }
-
-    @PostMapping("/tickets/{ticketId}/triage")
-    @PreAuthorize("hasAuthority('PERM_triage.record')")
-    @Operation(summary = "Change a waiting patient's triage level, which reorders the queue")
-    public ApiResponse<TicketView> triage(@PathVariable UUID ticketId, @Valid @RequestBody TriageRequest request) {
-        return ApiResponse.ok(queue.triage(ticketId, request.level()), "Triage level changed");
     }
 }

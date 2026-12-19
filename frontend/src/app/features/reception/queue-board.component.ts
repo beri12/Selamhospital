@@ -2,9 +2,10 @@ import { CommonModule } from '@angular/common';
 import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { Observable, Subject, Subscription, debounceTime, interval } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
-import { Board, Clinic, PatientSummary, TRIAGE_LEVELS, Ticket, TriageLevel, clockTime, words } from '../appointments/appointment.models';
+import { Board, Clinic, PatientSummary, Ticket, TriageLevel, clockTime, words } from '../appointments/appointment.models';
 import { AppointmentService, refusal } from '../appointments/appointment.service';
 import { QueueStreamService } from '../appointments/queue-stream.service';
 import { PatientService } from './patient.service';
@@ -30,7 +31,7 @@ const TRIAGE_STYLE: Record<TriageLevel, string> = {
 @Component({
   selector: 'selam-queue-board',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, RouterLink],
   template: `
     <div class="flex flex-col gap-5 max-w-6xl">
       <div class="flex flex-wrap items-end gap-3">
@@ -127,16 +128,13 @@ const TRIAGE_STYLE: Record<TriageLevel, string> = {
                       } @else { <span class="text-mute">…</span> }
                     </td>
                     <td class="py-2 px-3">
-                      @if (canTriage && (t.status === 'WAITING' || t.status === 'CALLED')) {
-                        <select [ngModel]="t.triageLevel ?? ''" (ngModelChange)="triage(t, $event)" [name]="'triage-' + t.id"
-                                [attr.aria-label]="'Triage for ticket ' + t.number"
-                                class="min-h-[34px] px-2 border border-line rounded-field text-xs">
-                          <option value="" disabled>Not triaged</option>
-                          @for (l of levels; track l) { <option [value]="l">{{ words(l) }}</option> }
-                        </select>
-                      } @else if (t.triageLevel) {
+                      @if (t.triageLevel) {
                         <span class="text-xs font-bold px-2 py-0.5 rounded-full" [class]="triageStyle(t.triageLevel)">{{ words(t.triageLevel) }}</span>
                       } @else { <span class="text-xs text-mute">Not triaged</span> }
+                      @if (canTriage && (t.status === 'WAITING' || t.status === 'CALLED')) {
+                        <a routerLink="/triage" [queryParams]="triageParams(t)" [attr.aria-label]="'Triage ticket ' + t.number"
+                           class="block mt-1 text-xs font-semibold text-teal underline">{{ t.triageLevel ? 'Reassess' : 'Triage' }}</a>
+                      }
                     </td>
                     <td class="py-2 px-3">{{ words(t.status) }}{{ t.room ? ' · ' + t.room : '' }}</td>
                     <td class="py-2 px-3 tabular-nums">{{ time(t.issuedAt) }}</td>
@@ -180,7 +178,6 @@ export class QueueBoardComponent implements OnInit {
   readonly canCall = this.auth.hasPermission('queue.call');
   readonly canManage = this.auth.hasPermission('queue.manage');
   readonly canTriage = this.auth.hasPermission('triage.record');
-  readonly levels = TRIAGE_LEVELS;
   readonly words = words;
 
   readonly clinics = signal<Clinic[]>([]);
@@ -251,7 +248,11 @@ export class QueueBoardComponent implements OnInit {
     this.run(request);
   }
 
-  triage(t: Ticket, level: TriageLevel): void { this.run(this.api.triage(t.id, level)); }
+  triageParams(t: Ticket): Record<string, string> {
+    const params: Record<string, string> = { patient: t.patientId, ticket: t.id, number: t.number };
+    if (t.appointmentId) params['appointment'] = t.appointmentId;
+    return params;
+  }
 
   findWalkIn(): void {
     const term = this.walkInTerm.trim();

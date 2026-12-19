@@ -170,9 +170,12 @@ services:
       KAFKA_BOOTSTRAP: kafka:9092
       JWT_JWK_SET_URI: http://identity-service:8081/.well-known/jwks.json
       JWT_ISSUER: ${JWT_ISSUER:-http://localhost:8080}
+      # Patients are checked here before triage, as the signed-in user.
+      PATIENT_SERVICE_URL: http://patient-service:8082
     ports: ["8084:8084"]
     depends_on:
       postgres: { condition: service_healthy }
+      kafka: { condition: service_started }
 
   laboratory-service:
     build: { context: ../backend, dockerfile: laboratory-service/Dockerfile }

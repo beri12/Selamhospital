@@ -50,6 +50,7 @@ class ReferenceEventsIT {
             admin.createTopics(List.of(new NewTopic("selam.facility", 3, (short) 1).configs(compact),
                     new NewTopic("selam.department", 3, (short) 1).configs(compact),
                     new NewTopic("selam.staff", 3, (short) 1).configs(compact),
+                    new NewTopic("selam.triage", 3, (short) 1),
                     new NewTopic("selam.dlq", 1, (short) 1))).all().get();
         } catch (Exception e) {
             throw new IllegalStateException(e);
@@ -69,6 +70,8 @@ class ReferenceEventsIT {
     @Autowired FacilityReferences facilities;
     @Autowired References references;
     @Autowired ObjectMapper json;
+    @Autowired health.selam.hms.appointment.queue.QueueStore queues;
+    @Autowired org.springframework.jdbc.core.JdbcTemplate jdbc;
 
     final UUID org = UUID.randomUUID();
     final UUID bole = UUID.randomUUID();
@@ -129,6 +132,39 @@ class ReferenceEventsIT {
             }
             assertThat(found).as("the refused event is in selam.dlq").isTrue();
         }
+    }
+
+    @Test
+    @DisplayName("TriageRecorded from the clinical service moves the ticket; an unreadable one does not block the next")
+    void triageMovesTheQueue() throws Exception {
+        String zone = "Africa/Addis_Ababa";
+        facilities.apply(new health.selam.hms.common.facility.FacilityReference(bole, org, null, "BOLE", "Bole",
+                "HOSPITAL", "ACTIVE", zone), Instant.parse("2026-12-01T00:00:00Z"));
+        Instant now = Instant.now();
+        UUID queue = queues.queue(org, bole, opd, now.atZone(java.time.ZoneId.of(zone)).toLocalDate(), "OPD");
+        UUID ticket = UUID.randomUUID();
+        UUID patient = UUID.randomUUID();
+        queues.insert(ticket, queue, org, patient, null, "OPD-001", UUID.randomUUID(), now);
+
+        send("selam.triage", patient, "TriageRecorded", 1, now, triage(patient, ticket, "PURPLE", now));
+        send("selam.triage", patient, "TriageRecorded", 1, now, triage(patient, ticket, "ORANGE", now));
+        await(() -> "ORANGE".equals(jdbc.queryForObject("SELECT triage_level FROM queue_tickets WHERE id = ?",
+                String.class, ticket)), "the ticket to take the nurse's level");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM outbox_event WHERE event_type = 'QueueTicketTriaged' "
+                + "AND aggregate_id = ?", Integer.class, ticket)).isEqualTo(1);
+    }
+
+    Map<String, Object> triage(UUID patient, UUID ticket, String level, Instant at) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("assessmentId", UUID.randomUUID());
+        m.put("organizationId", org);
+        m.put("facilityId", bole);
+        m.put("patientId", patient);
+        m.put("ticketId", ticket);
+        m.put("appointmentId", null);
+        m.put("level", level);
+        m.put("assessedAt", at.toString());
+        return m;
     }
 
     Map<String, Object> department(String status) {

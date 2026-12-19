@@ -55,7 +55,7 @@ spring:
         - id: clinical
           uri: ${CLINICAL_URI:http://localhost:8084}
           predicates:
-            - Path=/api/v1/encounters/**
+            - Path=/api/v1/encounters/**,/api/v1/triage/**
         - id: laboratory
           uri: ${LABORATORY_URI:http://localhost:8085}
           predicates:

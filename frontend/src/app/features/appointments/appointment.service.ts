@@ -6,7 +6,6 @@ import { LIVE_ONLY, SHOWS_OWN_ERRORS } from '../../core/http/api.interceptor';
 import { ApiResponse } from '../../shared/models/api.models';
 import {
   Appointment, AppointmentType, Board, Clinic, CreateSchedule, DayView, Doctor, PatientSummary, Schedule, Ticket,
-  TriageLevel
 } from './appointment.models';
 
 /** The appointment service's API. Screens show refusals themselves, next to what was refused. */
@@ -67,7 +66,6 @@ export class AppointmentService {
   start(ticketId: string): Observable<Ticket> { return this.post(`/tickets/${ticketId}/start`); }
   complete(ticketId: string): Observable<Ticket> { return this.post(`/tickets/${ticketId}/complete`); }
   abandon(ticketId: string): Observable<Ticket> { return this.post(`/tickets/${ticketId}/abandon`); }
-  triage(ticketId: string, level: TriageLevel): Observable<Ticket> { return this.post(`/tickets/${ticketId}/triage`, { level }); }
 
   /** Names for a list of patients, from the patient service, which applies its own branch rules. */
   patients(ids: string[]): Observable<Map<string, PatientSummary>> {
@@ -82,5 +80,5 @@ export class AppointmentService {
 /** The service's refusal sentence, or a plain one when the service could not be reached. */
 export function refusal(e: unknown): string {
   const err = e as { status?: number; error?: { error?: { message?: string }; message?: string } };
-  return err?.error?.error?.message ?? (err?.status === 0 ? 'The appointment service could not be reached.' : 'That did not work. Try again.');
+  return err?.error?.error?.message ?? (err?.status === 0 ? 'The service could not be reached. Check the connection and try again.' : 'That did not work. Try again.');
 }

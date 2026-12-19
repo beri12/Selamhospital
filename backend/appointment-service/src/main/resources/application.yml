@@ -49,9 +49,9 @@ selam:
     # (health.selam.hms.common.facility). Its error handler also serves the
     # department and staff consumers.
     reference: true
-  appointment:
+  patients:
     # Patients are checked here, as the signed-in user, before booking or queueing.
-    patient-service-url: ${PATIENT_SERVICE_URL:http://localhost:8082}
+    service-url: ${PATIENT_SERVICE_URL:http://localhost:8082}
   facility-mode: ${FACILITY_MODE:cloud}
 
 management:

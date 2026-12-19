@@ -1,6 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed, fakeAsync, tick, discardPeriodicTasks } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { Subject } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
 import { QueueStreamService } from '../appointments/queue-stream.service';
@@ -20,7 +21,7 @@ function setUp(permissions: string[]) {
   TestBed.configureTestingModule({
     imports: [QueueBoardComponent],
     providers: [
-      provideHttpClient(), provideHttpClientTesting(),
+      provideHttpClient(), provideHttpClientTesting(), provideRouter([]),
       { provide: AuthService, useValue: { hasPermission: (p: string) => permissions.includes(p), token: 'a1' } },
       { provide: QueueStreamService, useValue: { watch: () => stream } }
     ]
@@ -71,6 +72,19 @@ describe('QueueBoardComponent', () => {
     expect(text()).toContain('Add a walk-in');
     expect(text()).not.toContain('Call next patient');
     expect(text()).toContain('Left');
+    backend.verify();
+  });
+
+  it('sends a nurse to the triage form for the ticket, and shows the level once recorded', () => {
+    const { fixture, backend } = setUp(['triage.record']);
+    const links = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('a'));
+    const reassess = links.find((a) => a.getAttribute('aria-label') === 'Triage ticket OPDGEN-002')!;
+    expect(reassess.textContent?.trim()).toBe('Reassess');
+    const href = links.find((a) => a.getAttribute('aria-label') === 'Triage ticket OPDGEN-001')!.getAttribute('href')!;
+    expect(href).toContain('/triage?');
+    expect(href).toContain('patient=p2');
+    expect(href).toContain('ticket=t2');
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Red');
     backend.verify();
   });
 

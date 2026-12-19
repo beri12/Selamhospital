@@ -135,8 +135,13 @@ public class QueueStore {
                         .addValue("now", Timestamp.from(now)));
     }
 
-    public void setTriage(UUID ticketId, String level) {
-        jdbc.update("UPDATE queue_tickets SET triage_level = :level WHERE id = :id",
-                new MapSqlParameterSource("id", ticketId).addValue("level", level));
+    /** Sets the level unless a newer assessment already set it. True when it changed. */
+    public boolean setTriage(UUID ticketId, String level, UUID assessmentId, Instant assessedAt) {
+        return jdbc.update("""
+                UPDATE queue_tickets SET triage_level = :level, triage_assessment_id = :assessment,
+                    triage_recorded_at = :at
+                WHERE id = :id AND (triage_recorded_at IS NULL OR triage_recorded_at < :at)""",
+                new MapSqlParameterSource("id", ticketId).addValue("level", level).addValue("assessment", assessmentId)
+                        .addValue("at", java.sql.Timestamp.from(assessedAt))) == 1;
     }
 }

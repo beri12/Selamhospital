@@ -6,7 +6,7 @@ import health.selam.hms.appointment.api.AppointmentDtos.DayView;
 import health.selam.hms.appointment.api.AppointmentDtos.SlotState;
 import health.selam.hms.appointment.api.AppointmentDtos.SlotView;
 import health.selam.hms.appointment.api.AppointmentDtos.TicketView;
-import health.selam.hms.appointment.patient.PatientDirectory;
+import health.selam.hms.common.patient.PatientDirectory;
 import health.selam.hms.appointment.queue.QueueService;
 import health.selam.hms.appointment.reference.DepartmentReference;
 import health.selam.hms.appointment.reference.References;
@@ -132,7 +132,7 @@ public class AppointmentService {
     public AppointmentView book(BookRequest r) {
         Workplace w = workplaces.open("Appointments cannot be booked there.");
         Slot slot = requireFreeSlot(w, r.doctorId(), r.start());
-        patients.requireBookable(r.patientId());
+        patients.requireActive(r.patientId());
         if (appointments.patientBusy(w.organizationId(), r.patientId(), slot.planned.start(), slot.planned.end(), null)) {
             throw patientBusy();
         }

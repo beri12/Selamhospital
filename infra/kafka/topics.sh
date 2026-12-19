@@ -32,6 +32,7 @@ create selam.insurance 3 1 15552000000
 create selam.admission 3 1 7776000000
 create selam.appointment 6 1 2592000000
 create selam.queue 6 1 2592000000
+create selam.triage 6 1 2592000000
 create selam.notification 3 1 604800000
 create selam.audit 12 1 31536000000
 create selam.dlq 3 1 31536000000

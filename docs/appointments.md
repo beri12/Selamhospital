@@ -84,13 +84,16 @@ punctuation, cut to 6 characters, then a daily sequence: `OPD-GEN` gives
 `OPDGEN-001`. A patient can hold only one waiting ticket per queue
 (`PATIENT_ALREADY_QUEUED`).
 
-A ticket has no triage level until a nurse or doctor records one. (V1 of
+A ticket has no triage level until a nurse or doctor records a triage
+assessment in the clinical service (see `docs/triage.md`). The queue takes
+the level from its `TriageRecorded` event. (V1 of
 the schema defaulted every ticket to green. That made an unassessed patient
 look assessed, so migration V3 removed the default. Older rows are left as
 they were.) The board puts red, orange and yellow first. Green and not yet
 triaged come next, together, in order of arrival, so nobody waits longer for
 not having been assessed. Blue comes last. Within a level the order is by
-arrival. **Call next** takes the first waiting ticket with
+arrival. What each colour means, and whether blue is used at all, is for the
+facility's adopted triage scale to define; see `docs/triage.md`. **Call next** takes the first waiting ticket with
 `FOR UPDATE SKIP LOCKED`, so two doctors pressing it at the same moment call
 two different patients. A ticket moves
 `WAITING → CALLED → IN_ROOM → SERVED`. It can be marked `ABANDONED` ("Left")
@@ -105,7 +108,7 @@ answer when nobody is waiting.
 | Check in, add a walk-in | `queue.manage` (reception) |
 | Call, call next, in room, finished | `queue.call` (doctors, nurses) |
 | Left | `queue.call` or `queue.manage` |
-| Triage level | `triage.record` (nurses, doctors) |
+| Triage level | `triage.record` (nurses, doctors), recorded in the clinical service |
 | See the board | any of `queue.manage`, `queue.call`, `triage.record` |
 
 Every action also needs the user's current facility to be one they are

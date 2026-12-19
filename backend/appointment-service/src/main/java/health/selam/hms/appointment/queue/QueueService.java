@@ -4,7 +4,7 @@ import health.selam.hms.appointment.api.AppointmentDtos.BoardView;
 import health.selam.hms.appointment.api.AppointmentDtos.TicketView;
 import health.selam.hms.appointment.booking.Appointment;
 import health.selam.hms.appointment.booking.AppointmentStore;
-import health.selam.hms.appointment.patient.PatientDirectory;
+import health.selam.hms.common.patient.PatientDirectory;
 import health.selam.hms.appointment.reference.DepartmentReference;
 import health.selam.hms.appointment.reference.References;
 import health.selam.hms.appointment.reference.StaffReference;
@@ -14,15 +14,20 @@ import health.selam.hms.appointment.support.Workplaces;
 import health.selam.hms.common.audit.Audited;
 import health.selam.hms.common.error.ConflictException;
 import health.selam.hms.common.error.NotFoundException;
+import health.selam.hms.common.facility.FacilityReference;
+import health.selam.hms.common.facility.FacilityReferences;
 import health.selam.hms.common.outbox.OutboxRecorder;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -50,10 +55,14 @@ public class QueueService {
     private final QueueNotifier notifier;
     private final OutboxRecorder outbox;
     private final Clock clock;
+    private final FacilityReferences facilities;
+
+    private static final Logger log = LoggerFactory.getLogger(QueueService.class);
 
     public QueueService(QueueStore queues, AppointmentStore appointments, References references,
                         ScheduleService schedules, PatientDirectory patients, Workplaces workplaces,
-                        QueueNotifier notifier, OutboxRecorder outbox, Clock clock) {
+                        QueueNotifier notifier, OutboxRecorder outbox, Clock clock, FacilityReferences facilities) {
+        this.facilities = facilities;
         this.queues = queues;
         this.appointments = appointments;
         this.references = references;
@@ -94,7 +103,7 @@ public class QueueService {
     public TicketView walkIn(UUID departmentId, UUID patientId) {
         Workplace w = workplaces.open("Patients cannot be queued there.");
         DepartmentReference d = schedules.requireOpenClinic(w, departmentId);
-        patients.requireBookable(patientId);
+        patients.requireActive(patientId);
         return issue(w, d, patientId, null);
     }
 
@@ -152,17 +161,47 @@ public class QueueService {
         return change(w, t, Ticket.ABANDONED, Appointment.DID_NOT_ATTEND);
     }
 
+    /** A triage assessment from the clinical service, for the queue to follow. */
+    public record TriageRecorded(UUID assessmentId, UUID organizationId, UUID facilityId, UUID patientId,
+                                 UUID ticketId, String level, Instant assessedAt) {}
+
+    /**
+     * Moves the ticket the assessment was recorded against to the nurse's level.
+     * Ignored, and said so in the log, when the ticket is not that patient's,
+     * is from another day, the patient is already in the room or gone, or a
+     * newer assessment already set the level. The assessment itself stays in
+     * the clinical record whatever happens here.
+     */
     @Transactional
-    @Audited(action = "QUEUE_TRIAGE", resourceType = "queue_ticket")
-    public TicketView triage(UUID ticketId, String level) {
-        Workplace w = workplaces.current();
-        Ticket t = today(w, ticketId);
-        require(t, "re-prioritised", Ticket.WAITING, Ticket.CALLED);
-        queues.setTriage(t.id(), level);
+    public boolean applyTriage(TriageRecorded r) {
+        if (r.ticketId() == null) {
+            return false;
+        }
+        Ticket t = queues.lock(r.organizationId(), r.facilityId(), r.ticketId()).orElse(null);
+        if (t == null || !t.patientId().equals(r.patientId())) {
+            log.warn("Triage {} names ticket {}, which is not that patient's at that facility; queue not changed",
+                    r.assessmentId(), r.ticketId());
+            return false;
+        }
+        ZoneId zone = facilities.find(r.organizationId(), r.facilityId()).map(FacilityReference::timeZone)
+                .map(ZoneId::of).orElse(null);
+        if (zone == null || !t.queueDate().equals(r.assessedAt().atZone(zone).toLocalDate())
+                || !(Ticket.WAITING.equals(t.status()) || Ticket.CALLED.equals(t.status()))) {
+            log.info("Triage {} arrived for ticket {} ({}, {}); queue not changed", r.assessmentId(), t.number(),
+                    t.status(), t.queueDate());
+            return false;
+        }
+        if (!queues.setTriage(t.id(), r.level(), r.assessmentId(), r.assessedAt())) {
+            log.info("Triage {} for ticket {} is older than the level it has", r.assessmentId(), t.number());
+            return false;
+        }
         Ticket after = new Ticket(t.id(), t.queueId(), t.facilityId(), t.departmentId(), t.queueDate(), t.patientId(),
-                t.appointmentId(), t.number(), level, t.status(), t.issuedAt(), t.calledAt(), t.room());
-        published(w, after, "QueueTicketTriaged");
-        return view(w, after, new HashMap<>());
+                t.appointmentId(), t.number(), r.level(), t.status(), t.issuedAt(), t.calledAt(), t.room());
+        outbox.record(AGGREGATE, t.id(), "QueueTicketTriaged", 1, new TicketChanged(t.id(), r.organizationId(),
+                r.facilityId(), t.departmentId(), t.patientId(), t.appointmentId(), t.number(), t.status(),
+                r.level()), r.organizationId(), r.facilityId());
+        notifier.changed(r.facilityId(), t.departmentId());
+        return true;
     }
 
     // ---------------------------------------------------------------------------------------------

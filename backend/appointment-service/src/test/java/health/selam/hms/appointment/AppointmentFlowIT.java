@@ -106,7 +106,7 @@ class AppointmentFlowIT {
         registry.add("spring.datasource.password", postgres::getPassword);
         registry.add("spring.kafka.listener.auto-startup", () -> "false");
         registry.add("spring.kafka.producer.properties.max.block.ms", () -> "50");
-        registry.add("selam.appointment.patient-service-url", PATIENTS::url);
+        registry.add("selam.patients.service-url", PATIENTS::url);
     }
 
     @TestConfiguration
@@ -356,16 +356,25 @@ class AppointmentFlowIT {
         assertThat(code(post("/api/v1/clinics/" + lab + "/queue", desk, Map.of("patientId", walkIn))))
                 .isEqualTo("DEPARTMENT_NOT_CLINIC");
 
-        // Blue (not urgent) goes behind a later arrival who has not been triaged yet.
-        post("/api/v1/tickets/" + checkedIn.get("ticketId").asText() + "/triage", nurse, Map.of("level", "BLUE"));
+        // Triage arrives from the clinical service. Blue goes behind a later
+        // arrival who has not been triaged yet.
+        UUID bookedTicket = UUID.fromString(checkedIn.get("ticketId").asText());
+        assertThat(triaged(bookedTicket, tsion, "BLUE", MONDAY_8AM.plusSeconds(60))).isTrue();
         assertThat(data(get("/api/v1/clinics/" + opd + "/queue", nurse)).get("tickets"))
                 .extracting(t -> t.get("number").asText()).containsExactly("OPDGEN-002", "OPDGEN-001");
 
         // The nurse triages the walk-in as urgent: they go to the top.
         String walkInTicket = ticket.get("id").asText();
-        assertThat(post("/api/v1/tickets/" + walkInTicket + "/triage", desk, Map.of("level", "ORANGE"))
-                .getStatusCode()).as("a receptionist does not triage").isEqualTo(HttpStatus.FORBIDDEN);
-        post("/api/v1/tickets/" + walkInTicket + "/triage", nurse, Map.of("level", "ORANGE"));
+        UUID walkInId = UUID.fromString(walkInTicket);
+        assertThat(triaged(walkInId, tsion, "RED", MONDAY_8AM.plusSeconds(90)))
+                .as("an assessment of another patient does not move this ticket").isFalse();
+        assertThat(triaged(walkInId, walkIn, "ORANGE", MONDAY_8AM.plusSeconds(120))).isTrue();
+        assertThat(triaged(walkInId, walkIn, "BLUE", MONDAY_8AM.plusSeconds(100)))
+                .as("an older assessment arriving late changes nothing").isFalse();
+        assertThat(triaged(walkInId, walkIn, "ORANGE", MONDAY_8AM.minusSeconds(86_400)))
+                .as("an assessment from another day changes nothing").isFalse();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM outbox_event WHERE event_type = 'QueueTicketTriaged' "
+                + "AND organization_id = ?", Integer.class, org)).isEqualTo(2);
         JsonNode board = data(get("/api/v1/clinics/" + opd + "/queue", nurse));
         assertThat(board.get("tickets")).extracting(t -> t.get("number").asText())
                 .containsExactly("OPDGEN-002", "OPDGEN-001");
@@ -378,6 +387,8 @@ class AppointmentFlowIT {
         assertThat(called.get("status").asText()).isEqualTo("CALLED");
         assertThat(code(post("/api/v1/tickets/" + walkInTicket + "/complete", doctor, null))).isEqualTo("TICKET_STATE");
         post("/api/v1/tickets/" + walkInTicket + "/start", doctor, null);
+        assertThat(triaged(walkInId, walkIn, "RED", MONDAY_8AM.plusSeconds(600)))
+                .as("once in the room, the queue order no longer matters").isFalse();
         post("/api/v1/tickets/" + walkInTicket + "/complete", doctor, null);
 
         // Then the booked patient: the room comes from the session when none is given.
@@ -532,6 +543,14 @@ class AppointmentFlowIT {
 
     static Map<String, Object> book(UUID patient, UUID doctorId, String start) {
         return Map.of("patientId", patient, "doctorId", doctorId, "start", start, "type", "CONSULTATION");
+    }
+
+    @Autowired health.selam.hms.appointment.queue.QueueService queueService;
+
+    /** As the consumer does when TriageRecorded arrives from the clinical service. */
+    boolean triaged(UUID ticket, UUID patient, String level, Instant at) {
+        return queueService.applyTriage(new health.selam.hms.appointment.queue.QueueService.TriageRecorded(
+                UUID.randomUUID(), org, bole, patient, ticket, level, at));
     }
 
     String token(UUID user, UUID facility, List<UUID> allowed, String role, String... permissions) {
