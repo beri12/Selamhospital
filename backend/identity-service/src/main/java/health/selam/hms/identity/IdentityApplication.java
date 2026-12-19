@@ -8,7 +8,8 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 
 @SpringBootApplication(scanBasePackages = {"health.selam.hms.identity", "health.selam.hms.common"})
 @EntityScan(basePackages = {"health.selam.hms.identity", "health.selam.hms.common"})
-@EnableJpaRepositories(basePackages = {"health.selam.hms.identity", "health.selam.hms.common"})
+@EnableJpaRepositories(basePackages = {"health.selam.hms.identity", "health.selam.hms.common"},
+        considerNestedRepositories = true)
 @EnableScheduling
 public class IdentityApplication {
 

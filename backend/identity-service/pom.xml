@@ -38,6 +38,12 @@
       <scope>runtime</scope>
     </dependency>
     <dependency>
+      <!-- Argon2id password hashing -->
+      <groupId>org.bouncycastle</groupId>
+      <artifactId>bcprov-jdk18on</artifactId>
+      <version>1.79</version>
+    </dependency>
+    <dependency>
       <groupId>org.springdoc</groupId>
       <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
     </dependency>
