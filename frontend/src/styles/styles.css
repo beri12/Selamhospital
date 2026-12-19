@@ -19,7 +19,7 @@
 }
 
 /* Amharic and Tigrinya need more line height than Latin script. */
-:lang(am), :lang(ti) {
+[lang|="am"], [lang|="ti"] {
   font-family: 'Noto Sans Ethiopic', Inter, sans-serif;
   line-height: 1.75;
 }

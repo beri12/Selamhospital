@@ -173,6 +173,18 @@ Remaining concerns:
   states per feature, i18n (Amharic, Afaan Oromo, Tigrinya), Ethiopian calendar
   display, accessibility checks, component tests.
 
+**Fixed this session:** the workspace now builds (`angular.json`, TypeScript
+configs, lockfile, Karma). Sign-in calls the identity service, with the
+six-digit code step and the forced first password change. The bearer token is
+added to platform calls. An expired token is refreshed once, and concurrent
+calls share that refresh. A reload restores the session, and the idle lock
+ends the server session. The rail shows only the modules a user's roles open.
+The invented queue patients, the invented AI draft and the buttons with no
+action were removed; those screens now say what is not available yet. Checked
+in headless Chromium against a running identity service: sign-in, first
+password change, reload, sign-out, and the guard after sign-out. The code step
+is covered by unit tests only.
+
 ## 6. Flutter mobile architecture plan
 
 Current state: a melos workspace with shared `selam_core` (API client, session,
@@ -268,7 +280,7 @@ test environment from the provider.
 
 | Phase 1 capability | Backend | API | Angular | Tests | Status |
 |---|---|---|---|---|---|
-| Identity and access | Done | Done | Sign-in in progress | 25 | **Done (backend)** |
+| Identity and access | Done | Done | Sign-in done | 25 + 7 web | **Done (backend)** |
 | Organisation and facility | Missing | Missing | Missing | — | Not started |
 | Patient registration, MRN, duplicates | Done | Done | Form exists, unverified | 11 | **Working**; needs card and barcode |
 | Patient card and barcode | Missing | Missing | Missing | — | Not started |

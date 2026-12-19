@@ -43,14 +43,10 @@ import { Component, Input, signal } from '@angular/core';
                   class="p-3.5 border border-line rounded-field text-[15px] leading-relaxed"></textarea>
       </label>
 
-      <div class="flex gap-3 justify-end">
-        <button type="button" class="min-h-[46px] px-5 rounded-control border border-line text-slate font-semibold">
-          Save draft
-        </button>
-        <button type="button" class="min-h-[46px] px-6 rounded-control bg-teal text-white font-bold">
-          Sign and close encounter
-        </button>
-      </div>
+      <!-- Saving and signing wait for the encounter API to be wired and tested from this screen. -->
+      <p role="status" class="text-sm text-caution">
+        This screen cannot save or sign yet. Record the consultation in the paper chart.
+      </p>
     </div>
   `
 })
@@ -58,10 +54,8 @@ export class ConsultationComponent {
   @Input() encounterId = '';
 
   readonly note = signal('');
-  readonly aiDraft = signal<string | null>(
-    'Thirty four year old female with three days of fever and productive cough. ' +
-      'Assessment and plan to be completed by the attending clinician.'
-  );
+  /** Filled by the AI service's note draft route once the consultation is wired to it. Never invented here. */
+  readonly aiDraft = signal<string | null>(null);
 
   /** Accepting moves the text into the editable note. It is still the clinician who signs. */
   acceptDraft(): void {

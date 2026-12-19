@@ -3,6 +3,7 @@ import { inject } from '@angular/core';
 import { catchError, throwError } from 'rxjs';
 import { NotificationService } from '../../shared/components/notification.service';
 import { SyncQueueService } from '../sync-queue.service';
+import { isAnonymous } from '../auth/auth.interceptor';
 
 /**
  * One interceptor for correlation identifiers, error shaping and the offline
@@ -23,6 +24,10 @@ export const apiInterceptor: HttpInterceptorFn = (req, next) => {
 
   return next(request).pipe(
     catchError((error: HttpErrorResponse) => {
+      // Sign in screens show their own messages, and a sign in is never queued.
+      if (isAnonymous(req)) {
+        return throwError(() => error);
+      }
       if (error.status === 0 && req.method !== 'GET') {
         queue.enqueue(request);
         notifications.info('Saved on this workstation. It will sync when the link returns.');

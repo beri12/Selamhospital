@@ -15,12 +15,9 @@ import { Component } from '@angular/core';
       </div>
       <h1 class="text-base font-bold">You do not have access to this screen</h1>
       <p class="text-sm text-slate leading-relaxed">
-        Your role does not include this area at this facility. Ask the hospital administrator to assign it,
-        or use break glass if this is an emergency and you need a patient record now.
+        Your role does not include this area at this facility. Ask the hospital administrator to assign it.
       </p>
-      <button type="button" class="min-h-[44px] px-4 rounded-control border border-dashed border-caution bg-[#FBEEE1] text-[#8A4A12] text-sm font-bold">
-        Break glass with a reason
-      </button>
+      <!-- Break glass needs a server side grant with a reason and an audit event; it is not built yet. -->
     </div>
   `
 })

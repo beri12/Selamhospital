@@ -6,7 +6,7 @@
     "start": "ng serve --port 4200 --proxy-config proxy.conf.json",
     "build": "ng build --configuration production",
     "test": "ng test",
-    "lint": "ng lint",
+    "lint": "tsc -p tsconfig.app.json --noEmit && tsc -p tsconfig.spec.json --noEmit",
     "e2e": "playwright test"
   },
   "dependencies": {
@@ -19,7 +19,6 @@
     "@angular/material": "^18.2.0",
     "@angular/platform-browser": "^18.2.0",
     "@angular/router": "^18.2.0",
-    "angular-oauth2-oidc": "^17.0.2",
     "rxjs": "^7.8.1",
     "tslib": "^2.7.0",
     "zone.js": "^0.14.10"
@@ -28,9 +27,15 @@
     "@angular-devkit/build-angular": "^18.2.0",
     "@angular/cli": "^18.2.0",
     "@angular/compiler-cli": "^18.2.0",
+    "@angular/platform-browser-dynamic": "^18.2.14",
     "@playwright/test": "^1.47.0",
     "@types/jasmine": "^5.1.4",
+    "autoprefixer": "^10.4.20",
+    "jasmine-core": "^5.2.0",
     "karma": "^6.4.4",
+    "karma-chrome-launcher": "^3.2.0",
+    "karma-jasmine": "^5.1.0",
+    "postcss": "^8.4.47",
     "tailwindcss": "^3.4.10",
     "typescript": "~5.5.4"
   }

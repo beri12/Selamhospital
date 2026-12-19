@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
-import { roleGuard } from './core/auth/role.guard';
+import { anonymousOnly, roleGuard } from './core/auth/role.guard';
+import { landingRedirect } from './core/auth/landing.guard';
 
 /**
  * Each role lands where its work is, which is what the role map on the design
@@ -7,11 +8,16 @@ import { roleGuard } from './core/auth/role.guard';
  * technician on the sample worklist.
  */
 export const routes: Routes = [
-  { path: '', pathMatch: 'full', redirectTo: 'reception' },
+  { path: '', pathMatch: 'full', canActivate: [landingRedirect], children: [] },
 
   {
+    path: 'home',
+    canActivate: [roleGuard()],
+    loadComponent: () => import('./features/home/home.component').then((m) => m.HomeComponent)
+  },
+  {
     path: 'reception',
-    canActivate: [roleGuard('RECEPTIONIST', 'HOSPITAL_ADMIN')],
+    canActivate: [roleGuard('RECEPTIONIST', 'HOSPITAL_ADMIN', 'BRANCH_ADMIN', 'ORG_ADMIN', 'SUPER_ADMIN')],
     loadComponent: () =>
       import('./features/reception/registration.component').then((m) => m.RegistrationComponent)
   },
@@ -33,7 +39,11 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./features/laboratory/worklist.component').then((m) => m.WorklistComponent)
   },
-  { path: 'sign-in', loadComponent: () => import('./features/auth/sign-in.component').then((m) => m.SignInComponent) },
+  {
+    path: 'sign-in',
+    canActivate: [anonymousOnly],
+    loadComponent: () => import('./features/auth/sign-in.component').then((m) => m.SignInComponent)
+  },
   { path: 'not-permitted', loadComponent: () => import('./features/auth/not-permitted.component').then((m) => m.NotPermittedComponent) },
-  { path: '**', redirectTo: 'reception' }
+  { path: '**', redirectTo: '' }
 ];
