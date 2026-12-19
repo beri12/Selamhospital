@@ -23,6 +23,7 @@ create_compacted selam.facility 3 1
 create_compacted selam.department 3 1
 create_compacted selam.staff 3 1
 create_compacted selam.lab-test 3 1
+create_compacted selam.medicine 3 1
 create selam.tariff 3 1 31536000000
 create selam.patient 6 1 7776000000
 create selam.clinical 12 1 7776000000

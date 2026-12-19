@@ -6,6 +6,7 @@ import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
 
@@ -66,6 +67,25 @@ public class ClinicalOrder {
     @Column(name = "override_reason", length = 500)
     private String overrideReason;
 
+    @Column(name = "dose", length = 120)
+    private String dose;
+
+    @Column(name = "route", length = 40)
+    private String route;
+
+    @Column(name = "frequency", length = 120)
+    private String frequency;
+
+    @Column(name = "duration_days")
+    private Integer durationDays;
+
+    @Column(name = "quantity", precision = 14, scale = 3)
+    private BigDecimal quantity;
+
+    /** Not stored: the formulary's unit, for the response. */
+    @jakarta.persistence.Transient
+    private String unitOfIssue;
+
     protected ClinicalOrder() {}
 
     public static ClinicalOrder place(UUID id, UUID encounterId, UUID patientId, UUID organizationId,
@@ -88,6 +108,17 @@ public class ClinicalOrder {
         o.orderedByName = orderedByName;
         o.orderedAt = orderedAt;
         return o;
+    }
+
+    /** What a medication order asks the pharmacy to give. */
+    public void prescribe(String dose, String route, String frequency, Integer durationDays, BigDecimal quantity,
+                          String unitOfIssue) {
+        this.dose = dose;
+        this.route = route;
+        this.frequency = frequency;
+        this.durationDays = durationDays;
+        this.quantity = quantity;
+        this.unitOfIssue = unitOfIssue;
     }
 
     public void recordSafetyOverride(String reason) {
@@ -115,4 +146,10 @@ public class ClinicalOrder {
     public String getOrderedByName() { return orderedByName; }
     public Instant getOrderedAt() { return orderedAt; }
     public String getOverrideReason() { return overrideReason; }
+    public String getDose() { return dose; }
+    public String getRoute() { return route; }
+    public String getFrequency() { return frequency; }
+    public Integer getDurationDays() { return durationDays; }
+    public BigDecimal getQuantity() { return quantity; }
+    public String getUnitOfIssue() { return unitOfIssue; }
 }

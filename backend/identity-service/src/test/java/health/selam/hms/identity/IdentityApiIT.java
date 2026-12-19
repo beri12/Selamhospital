@@ -444,6 +444,13 @@ class IdentityApiIT {
         String pathologist = read(login("lemlem.path", pathPassword, null)).get("data").get("user")
                 .get("permissions").toString();
         assertThat(pathologist).contains("lab.collect", "lab.process", "lab.verify", "lab.catalogue.manage");
+
+        // Pharmacy: pharmacists keep the formulary; doctors prescribe from it but do not keep it.
+        String pharmPassword = createUserAndActivate(adminToken, "hirut.pharm", List.of("PHARMACIST"), List.of(BOLE), BOLE);
+        String pharmacist = read(login("hirut.pharm", pharmPassword, null)).get("data").get("user")
+                .get("permissions").toString();
+        assertThat(pharmacist).contains("pharmacy.dispense", "stock.manage", "formulary.manage");
+        assertThat(doctor).contains("prescription.write").doesNotContain("formulary.manage", "pharmacy.dispense");
     }
 
     // helpers

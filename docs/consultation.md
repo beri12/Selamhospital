@@ -132,18 +132,34 @@ whether the user may see the patient. Every read and write is audited.
 Events go out on `selam.clinical` through the outbox, keyed by encounter:
 `EncounterStarted`, `EncounterSigned`, `EncounterCancelled` and `OrderPlaced`.
 They carry identifiers and status only: no note text, no diagnosis, no vital
-signs. `OrderPlaced` (version 2) carries the order type, item code, priority,
-and the ordering clinician's id and name and the time; not the item name. The
-laboratory service reads laboratory orders from it (see `laboratory.md`).
-Nothing else consumes these events yet.
+signs. `OrderPlaced` (version 2) carries the order type, item code and name,
+priority, and the ordering clinician's id and name and the time. A medication
+order also carries the dose, route, frequency, duration, quantity (as text, so
+0.5 arrives exactly), the note and any allergy-override reason: the pharmacy
+needs them to dispense. The laboratory reads laboratory orders from it (see
+`laboratory.md`) and the pharmacy medication orders (see `pharmacy.md`).
 
 ## Orders
 
-`POST /api/v1/encounters/{id}/orders` (needs `order.place`) still accepts
+`POST /api/v1/encounters/{id}/orders` (needs `order.place`) accepts
 laboratory, imaging, medication and procedure orders on an open consultation.
-It is limited to the facility and checks the patient. Medication orders
-pass the existing allergy check, but no allergy can be recorded through any
-API yet, so the check has nothing to compare against.
+It is limited to the facility and checks the patient.
+
+A medication order also needs `prescription.write` (doctors have it). It names
+a medicine in the pharmacy's formulary by its code; the clinical service keeps
+a copy from the pharmacy's `MedicineChanged` events (`selam.medicine`) and
+refuses an unknown code with `MEDICINE_UNKNOWN` and one no longer listed with
+`MEDICINE_INACTIVE`. It gives a dose, a frequency and a quantity to supply
+(`MEDICATION_DETAILS_REQUIRED` otherwise), and optionally a route and a number
+of days. The order takes the formulary's name for the medicine.
+
+It then passes the allergy check, by the formulary's drug class (the short
+built-in list is used only for a medicine with no class). A severe or
+anaphylactic allergy to that class blocks it with `PRESCRIBING_BLOCKED`; a
+cross-reacting class gives a warning. A blocked order goes ahead only with a
+written reason, stored on the order and passed to the pharmacy. No allergy can
+be recorded through any API yet, so in practice the check has nothing to
+compare against: that is the next gap to close.
 
 A laboratory order must name a test in the laboratory's catalogue that is
 offered. The clinical service keeps a copy of the catalogue from the
@@ -153,8 +169,11 @@ code with `LAB_TEST_UNKNOWN` and one no longer offered with
 consultation screen's **Laboratory** panel places these orders and shows
 their progress and released results (`laboratory.md`).
 
-The pharmacy service does not receive medication orders yet, and no screen
-places them. That is roadmap item 9.
+The consultation screen's **Prescriptions** panel places medication orders,
+asks for a reason when the allergy check blocks one, and shows what the
+pharmacy verified, rejected and gave (`pharmacy.md`). Orders placed before
+this change have no structured dose; the database check that requires one
+applies to new orders only.
 
 ## Not done yet
 

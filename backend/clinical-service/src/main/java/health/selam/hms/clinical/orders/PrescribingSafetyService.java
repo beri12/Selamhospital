@@ -18,7 +18,7 @@ import org.springframework.stereotype.Service;
 @Service
 public class PrescribingSafetyService {
 
-    /** Minimal class map. In production this is loaded from the medicine catalogue. */
+    /** Used only when the formulary gives no class for a medicine. */
     private static final Map<String, String> DRUG_CLASS = Map.ofEntries(
             Map.entry("AMOXICILLIN", "PENICILLIN"),
             Map.entry("AMPICILLIN", "PENICILLIN"),
@@ -52,8 +52,15 @@ public class PrescribingSafetyService {
     }
 
     public SafetyVerdict check(UUID patientId, UUID organizationId, String drugName) {
+        return check(patientId, organizationId, drugName, null);
+    }
+
+    /** {@code formularyClass} is the class the pharmacy's formulary gives the medicine, if any. */
+    public SafetyVerdict check(UUID patientId, UUID organizationId, String drugName, String formularyClass) {
         String normalised = drugName == null ? "" : drugName.toUpperCase(Locale.ENGLISH).trim();
-        String drugClass = DRUG_CLASS.get(firstWord(normalised));
+        String drugClass = formularyClass != null && !formularyClass.isBlank()
+                ? formularyClass.toUpperCase(Locale.ENGLISH)
+                : DRUG_CLASS.get(firstWord(normalised));
         if (drugClass == null) {
             return SafetyVerdict.clear();
         }

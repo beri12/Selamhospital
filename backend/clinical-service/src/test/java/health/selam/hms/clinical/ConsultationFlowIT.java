@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import health.selam.hms.clinical.labtests.LabTestConsumer;
+import health.selam.hms.clinical.medicines.MedicineConsumer;
 import health.selam.hms.common.outbox.OutboxPublisher;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
@@ -23,6 +24,7 @@ import org.springframework.http.ResponseEntity;
 class ConsultationFlowIT extends ClinicalIT {
 
     @org.springframework.beans.factory.annotation.Autowired LabTestConsumer labTests;
+    @org.springframework.beans.factory.annotation.Autowired MedicineConsumer medicines;
 
     UUID dawitId;
     String dawit;       // the doctor at Bole
@@ -33,7 +35,8 @@ class ConsultationFlowIT extends ClinicalIT {
     @BeforeEach
     void staff() {
         dawitId = UUID.randomUUID();
-        String[] doctorPermissions = {"triage.record", "encounter.document", "encounter.sign", "order.place", "queue.call"};
+        String[] doctorPermissions = {"triage.record", "encounter.document", "encounter.sign", "order.place", "queue.call",
+                "prescription.write"};
         dawit = token(dawitId, "Dr Dawit Haile", bole, List.of(bole), "DOCTOR", doctorPermissions);
         hanna = token(UUID.randomUUID(), "Dr Hanna Girma", bole, List.of(bole), "DOCTOR", doctorPermissions);
         meron = token(UUID.randomUUID(), "Meron Tadesse", bole, List.of(bole), "NURSE", "triage.record",
@@ -284,6 +287,88 @@ class ConsultationFlowIT extends ClinicalIT {
         data(diagnose(id, dawit, "ICD-11", "BA00", "Essential hypertension", "PRIMARY"));
         data(post("/api/v1/encounters/" + id + "/sign", dawit, Map.of("confirmed", true)));
         assertThat(code(post("/api/v1/encounters/" + id + "/orders", dawit, order))).isEqualTo("ENCOUNTER_CLOSED");
+    }
+
+    @Test
+    @DisplayName("Medication orders: from the formulary, with dose and quantity, by prescribers, allergy checked by class")
+    void medicationOrders() throws Exception {
+        medicine(UUID.randomUUID(), "AMOX500", "Amoxicillin 500 mg capsule", "PENICILLIN", true, 1);
+        medicine(UUID.randomUUID(), "CEF1G", "Ceftriaxone 1 g injection", "CEPHALOSPORIN", true, 1);
+        medicine(UUID.randomUUID(), "OLD", "Old tonic", null, false, 4);
+        // Named so the built-in list would not know it: the formulary's class is what matches.
+        medicine(UUID.randomUUID(), "PENV", "Phenoxymethylpenicillin 250 mg tablet", "PENICILLIN", true, 1);
+        UUID patient = PATIENTS.patient("ACTIVE", 38);
+        jdbc.update("""
+                INSERT INTO patient_allergies (id, patient_id, organization_id, substance, substance_class, severity,
+                    recorded_by) VALUES (?, ?, ?, 'Penicillin', 'PENICILLIN', 'ANAPHYLAXIS', ?)""",
+                UUID.randomUUID(), patient, org, dawitId);
+        String id = data(post("/api/v1/encounters", dawit, start(patient, null))).get("id").asText();
+        String orders = "/api/v1/encounters/" + id + "/orders";
+
+        assertThat(code(post(orders, dawit, medication("NOPE", null)))).isEqualTo("MEDICINE_UNKNOWN");
+        assertThat(code(post(orders, dawit, medication("OLD", null)))).isEqualTo("MEDICINE_INACTIVE");
+        Map<String, Object> noDose = medication("CEF1G", null);
+        noDose.remove("dose");
+        assertThat(code(post(orders, dawit, noDose))).isEqualTo("MEDICATION_DETAILS_REQUIRED");
+        String nurseLike = token(UUID.randomUUID(), "Dr Without Rx", bole, List.of(bole), "DOCTOR", "order.place",
+                "encounter.document");
+        assertThat(post(orders, nurseLike, medication("CEF1G", null)).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+
+        assertThat(code(post(orders, dawit, medication("PENV", null)))).isEqualTo("PRESCRIBING_BLOCKED");
+        JsonNode cross = data(post(orders, dawit, medication("CEF1G", null)));
+        assertThat(cross.get("itemName").asText()).isEqualTo("Ceftriaxone 1 g injection");
+        assertThat(cross.get("warning").asText()).contains("cross react");
+        assertThat(cross.get("quantity").decimalValue()).isEqualByComparingTo("21");
+        JsonNode overridden = data(post(orders, dawit, medication("AMOX500", "Tolerated amoxicillin in 2025, documented")));
+        assertThat(overridden.get("safetyOverrideReason").asText()).startsWith("Tolerated");
+
+        JsonNode event = json.readTree(jdbc.queryForObject("""
+                SELECT payload::text FROM outbox_event WHERE event_type = 'OrderPlaced' AND aggregate_id = ?
+                AND payload->>'itemCode' = 'AMOX500'""", String.class, UUID.fromString(id)));
+        assertThat(event.get("orderType").asText()).isEqualTo("MEDICATION");
+        assertThat(event.get("itemName").asText()).isEqualTo("Amoxicillin 500 mg capsule");
+        assertThat(event.get("dose").asText()).isEqualTo("1 capsule");
+        assertThat(event.get("frequency").asText()).isEqualTo("Three times a day");
+        assertThat(event.get("durationDays").asText()).isEqualTo("7");
+        assertThat(event.get("quantity").asText()).isEqualTo("21");
+        assertThat(event.get("safetyOverrideReason").asText()).startsWith("Tolerated");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM clinical_orders WHERE encounter_id = ?", Integer.class,
+                UUID.fromString(id))).isEqualTo(2);
+    }
+
+    static Map<String, Object> medication(String code, String override) {
+        Map<String, Object> m = new HashMap<>();
+        m.put("orderType", "MEDICATION");
+        m.put("itemCode", code);
+        m.put("itemName", code);
+        m.put("priority", "ROUTINE");
+        m.put("dose", "1 capsule");
+        m.put("route", "ORAL");
+        m.put("frequency", "Three times a day");
+        m.put("durationDays", 7);
+        m.put("quantity", "21");
+        m.put("safetyOverrideReason", override);
+        return m;
+    }
+
+    /** MedicineChanged as the pharmacy publishes it, through the consumer. */
+    void medicine(UUID id, String code, String name, String drugClass, boolean active, long version) throws Exception {
+        Map<String, Object> payload = new HashMap<>();
+        payload.put("medicineId", id.toString());
+        payload.put("organizationId", org.toString());
+        payload.put("code", code);
+        payload.put("name", name);
+        payload.put("unitOfIssue", "CAPSULE");
+        payload.put("drugClass", drugClass);
+        payload.put("controlled", false);
+        payload.put("active", active);
+        payload.put("version", version);
+        ConsumerRecord<String, String> r = new ConsumerRecord<>("selam.medicine", 0, 0, id.toString(),
+                json.writeValueAsString(payload));
+        r.headers().add(OutboxPublisher.EVENT_TYPE, "MedicineChanged".getBytes(StandardCharsets.UTF_8));
+        r.headers().add(OutboxPublisher.EVENT_VERSION, "1".getBytes(StandardCharsets.UTF_8));
+        r.headers().add(OutboxPublisher.OCCURRED_AT, NOW.toString().getBytes(StandardCharsets.UTF_8));
+        medicines.onMedicine(r);
     }
 
     /** LabTestChanged as the laboratory publishes it, through the consumer. */

@@ -7,6 +7,7 @@ import { FacilityDirectory } from '../../core/organization/facility-directory.se
 import { PatientSummary, TriageLevel, dayAndTime, words } from '../appointments/appointment.models';
 import { AppointmentService, refusal } from '../appointments/appointment.service';
 import { LabOrdersPanelComponent } from '../laboratory/lab-orders-panel.component';
+import { PrescriptionsPanelComponent } from '../pharmacy/prescriptions-panel.component';
 import { FLAG_TEXT, VITAL_FIELDS, Vital, Vitals } from '../triage/triage.models';
 import {
   CodingSystem, Diagnosis, DiagnosisRank, Encounter, EncounterSummary, Note, SECTIONS, Section
@@ -38,7 +39,7 @@ interface SectionState {
 @Component({
   selector: 'selam-consultation',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, LabOrdersPanelComponent],
+  imports: [CommonModule, FormsModule, RouterLink, LabOrdersPanelComponent, PrescriptionsPanelComponent],
   template: `
     <div class="flex flex-col gap-5 max-w-5xl">
       <div class="flex flex-wrap items-center gap-3">
@@ -195,6 +196,7 @@ interface SectionState {
         </section>
 
         <selam-lab-orders [encounterId]="e.id" [open]="open(e)" [zone]="zone()" />
+        <selam-prescriptions [encounterId]="e.id" [open]="open(e)" [zone]="zone()" />
 
         <!-- Signing and cancelling -->
         @if (open(e) && canSign) {

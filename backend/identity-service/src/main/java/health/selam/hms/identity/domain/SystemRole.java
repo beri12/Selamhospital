@@ -30,7 +30,8 @@ public enum SystemRole {
             "patient.read", "patient.register", "patient.update", "appointment.manage", "queue.manage")),
     MEDICAL_RECORDS("Medical records officer", false, 10, Set.of(
             "patient.read", "patient.update", "patient.merge")),
-    PHARMACIST("Pharmacist", true, 10, Set.of("patient.read", "pharmacy.dispense", "stock.manage")),
+    PHARMACIST("Pharmacist", true, 10, Set.of("patient.read", "pharmacy.dispense", "stock.manage",
+            "formulary.manage")),
     LAB_TECHNICIAN("Laboratory technician", true, 10, Set.of("patient.read", "lab.collect", "lab.process")),
     PATHOLOGIST("Pathologist", true, 10, Set.of("patient.read", "lab.collect", "lab.process", "lab.verify",
             "lab.catalogue.manage")),

@@ -8,10 +8,18 @@ import { FacilityDirectory } from '../../core/organization/facility-directory.se
 import { ConsultationComponent } from './consultation.component';
 import { Encounter } from './consultation.models';
 import { LabOrdersPanelComponent } from '../laboratory/lab-orders-panel.component';
+import { PrescriptionsPanelComponent } from '../pharmacy/prescriptions-panel.component';
 
-/** The laboratory panel has its own spec; here it only has to be placed with the encounter. */
+/** The laboratory and prescription panels have their own specs; here they only have to be placed with the encounter. */
 @Component({ selector: 'selam-lab-orders', standalone: true, template: '' })
 class LabPanelStub {
+  @Input() encounterId!: string;
+  @Input() open = false;
+  @Input() zone: string | undefined;
+}
+
+@Component({ selector: 'selam-prescriptions', standalone: true, template: '' })
+class PrescriptionsPanelStub {
   @Input() encounterId!: string;
   @Input() open = false;
   @Input() zone: string | undefined;
@@ -46,7 +54,7 @@ function setUp(route: { id?: string; query?: Record<string, string> }, permissio
     ]
   });
   TestBed.overrideComponent(ConsultationComponent, {
-    remove: { imports: [LabOrdersPanelComponent] }, add: { imports: [LabPanelStub] }
+    remove: { imports: [LabOrdersPanelComponent, PrescriptionsPanelComponent] }, add: { imports: [LabPanelStub, PrescriptionsPanelStub] }
   });
   const router = TestBed.inject(Router);
   const navigate = spyOn(router, 'navigate').and.resolveTo(true);

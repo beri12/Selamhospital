@@ -21,6 +21,8 @@ const NAV: NavItem[] = [
   { path: '/appointments', label: 'Appointments', permissions: ['appointment.manage', 'queue.manage'] },
   { path: '/queue', label: 'Queue', permissions: ['queue.manage', 'queue.call', 'triage.record'] },
   { path: '/laboratory', label: 'Laboratory', permissions: ['lab.collect', 'lab.process', 'lab.verify'] },
+  { path: '/pharmacy', label: 'Pharmacy', permissions: ['pharmacy.dispense'] },
+  { path: '/pharmacy/stock', label: 'Pharmacy stock', permissions: ['stock.manage'] },
   { path: '/organisation', label: 'Organisation', permissions: ['facility.manage'] },
   { path: '/clinic-sessions', label: 'Clinic sessions', permissions: ['schedule.manage'] },
   { path: '/catalogue', label: 'Services and prices', permissions: ['tariff.manage', 'billing.approve'] }
@@ -52,7 +54,7 @@ const NAV: NavItem[] = [
           </div>
 
           @for (item of nav(); track item.path) {
-            <a [routerLink]="item.path" routerLinkActive="bg-teal text-white font-bold"
+            <a [routerLink]="item.path" routerLinkActive="bg-teal text-white font-bold" [routerLinkActiveOptions]="{ exact: item.path === '/pharmacy' }"
                class="flex items-center gap-3 min-h-[42px] px-3 rounded-field text-[13.5px] text-[#9FB6BF] no-underline">
               {{ item.label }}
             </a>

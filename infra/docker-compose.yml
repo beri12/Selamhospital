@@ -200,9 +200,13 @@ services:
       DB_USER: ${POSTGRES_USER:-selam}
       DB_PASSWORD: ${POSTGRES_PASSWORD:-change_me_locally}
       KAFKA_BOOTSTRAP: kafka:9092
+      JWT_JWK_SET_URI: http://identity-service:8081/.well-known/jwks.json
+      JWT_ISSUER: ${JWT_ISSUER:-http://localhost:8080}
+      PATIENT_SERVICE_URL: http://patient-service:8082
     ports: ["8086:8086"]
     depends_on:
       postgres: { condition: service_healthy }
+      kafka: { condition: service_started }
 
   billing-service:
     build: { context: ../backend, dockerfile: billing-service/Dockerfile }

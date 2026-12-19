@@ -71,6 +71,21 @@ export const routes: Routes = [
     loadComponent: () => import('./features/laboratory/lab-tests.component').then((m) => m.LabTestsComponent)
   },
   {
+    path: 'pharmacy',
+    canActivate: [permissionGuard('pharmacy.dispense')],
+    loadComponent: () => import('./features/pharmacy/dispensing.component').then((m) => m.DispensingComponent)
+  },
+  {
+    path: 'pharmacy/stock',
+    canActivate: [permissionGuard('stock.manage', 'pharmacy.dispense')],
+    loadComponent: () => import('./features/pharmacy/stock.component').then((m) => m.StockComponent)
+  },
+  {
+    path: 'pharmacy/medicines',
+    canActivate: [permissionGuard('formulary.manage')],
+    loadComponent: () => import('./features/pharmacy/medicines.component').then((m) => m.MedicinesComponent)
+  },
+  {
     path: 'organisation',
     canActivate: [permissionGuard('facility.manage')],
     loadComponent: () =>
