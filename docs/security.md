@@ -2,10 +2,14 @@
 
 ## Authentication
 
-OpenID Connect through Keycloak. Access tokens are short lived, refresh tokens
-are bound to a device registration, and multi factor authentication is required
-for every clinical and financial role. Shared workstations lock after ten idle
-minutes.
+The identity service issues the platform's tokens (see
+`decisions/0004-identity-service-issues-tokens.md`). Passwords are hashed with
+Argon2id. Access tokens are RS256, last fifteen minutes, and are verified by every
+service against the published key set. Refresh tokens rotate on every use, and
+presenting a used one revokes the whole session. Five failed attempts lock an
+account for fifteen minutes. Time-based one-time codes are available to every
+user; making them mandatory for clinical and financial roles is the next step
+and is not yet enforced. Shared workstations lock after ten idle minutes.
 
 ## Authorisation
 

@@ -47,7 +47,7 @@ Requirements: Docker and Docker Compose, JDK 21, Maven 3.9, Node 20.
 
 ```bash
 cp .env.example .env
-make infra-up          # PostgreSQL, Kafka, Redis, MinIO, Keycloak, MailHog
+make infra-up          # PostgreSQL, Kafka, Redis, MinIO, MailHog
 make backend-build     # mvn -T 1C clean package
 make backend-up        # start the services that are implemented
 make frontend-dev      # Angular dev server on http://localhost:4200
@@ -75,7 +75,7 @@ Default local ports
 | Kafka | 9092 |
 | Redis | 6379 |
 | MinIO | 9000 and 9001 |
-| Keycloak | 8090 |
+| Keycloak (optional `federation` profile) | 8090 |
 
 ## Service boundaries
 
@@ -94,11 +94,20 @@ outage. See `docs/mobile.md`.
 
 ## Status
 
-The repository is a working skeleton with the patient, clinical, laboratory,
-pharmacy and billing paths implemented end to end, the mobile core and its
-clinical rules implemented and tested in Dart, and the remaining services
-scaffolded with their module layout, configuration and migration folder in
-place. See `docs/roadmap.md` for the release sequence.
+Measured on 19 December 2026; see `docs/assessment/2026-12-architecture-assessment.md`.
+
+- Working and tested over HTTP: identity (sign-in, tokens, MFA, sessions, user
+  administration), patient registration with duplicate detection and facility
+  isolation, gateway routing and edge security.
+- Domain rules written and unit tested, no tested HTTP path yet: clinical,
+  laboratory, pharmacy, billing.
+- Schema only: appointment, admission, insurance, notification, audit.
+- Every data-owning service starts against PostgreSQL and applies its migrations
+  (`mvn verify` runs this check).
+- The mobile core's clinical rules are tested in Dart. The apps have not been
+  built in this assessment.
+
+The assessment's section 10 gives the build order.
 
 ## Licence
 

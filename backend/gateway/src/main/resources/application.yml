@@ -9,7 +9,10 @@ spring:
     oauth2:
       resourceserver:
         jwt:
-          issuer-uri: ${JWT_ISSUER_URI:http://localhost:8090/realms/selam}
+          # Tokens are issued by the identity service. Keys come from its key set;
+          # the issuer claim must match exactly.
+          jwk-set-uri: ${JWT_JWK_SET_URI:http://localhost:8081/.well-known/jwks.json}
+          issuer-uri: ${JWT_ISSUER:http://localhost:8081}
   cloud:
     gateway:
       default-filters:
@@ -29,37 +32,48 @@ spring:
       routes:
         - id: identity
           uri: ${IDENTITY_URI:http://localhost:8081}
-          predicates: [Path=/api/v1/auth/**, Path=/api/v1/users/**, Path=/api/v1/roles/**]
+          predicates:
+            - Path=/api/v1/auth/**,/api/v1/users/**,/api/v1/roles/**,/api/v1/permissions/**,/.well-known/jwks.json
         - id: patient
           uri: ${PATIENT_URI:http://localhost:8082}
-          predicates: [Path=/api/v1/patients/**]
+          predicates:
+            - Path=/api/v1/patients/**
         - id: appointment
           uri: ${APPOINTMENT_URI:http://localhost:8083}
-          predicates: [Path=/api/v1/appointments/**, Path=/api/v1/queues/**, Path=/api/v1/doctors/**]
+          predicates:
+            - Path=/api/v1/appointments/**,/api/v1/queues/**,/api/v1/doctors/**
         - id: clinical
           uri: ${CLINICAL_URI:http://localhost:8084}
-          predicates: [Path=/api/v1/encounters/**]
+          predicates:
+            - Path=/api/v1/encounters/**
         - id: laboratory
           uri: ${LABORATORY_URI:http://localhost:8085}
-          predicates: [Path=/api/v1/lab/**]
+          predicates:
+            - Path=/api/v1/lab/**
         - id: pharmacy
           uri: ${PHARMACY_URI:http://localhost:8086}
-          predicates: [Path=/api/v1/pharmacy/**]
+          predicates:
+            - Path=/api/v1/pharmacy/**
         - id: billing
           uri: ${BILLING_URI:http://localhost:8087}
-          predicates: [Path=/api/v1/billing/**, Path=/api/v1/accounting/**]
+          predicates:
+            - Path=/api/v1/billing/**,/api/v1/accounting/**
         - id: admission
           uri: ${ADMISSION_URI:http://localhost:8088}
-          predicates: [Path=/api/v1/admissions/**, Path=/api/v1/beds/**, Path=/api/v1/wards/**]
+          predicates:
+            - Path=/api/v1/admissions/**,/api/v1/beds/**,/api/v1/wards/**
         - id: insurance
           uri: ${INSURANCE_URI:http://localhost:8089}
-          predicates: [Path=/api/v1/insurance/**]
+          predicates:
+            - Path=/api/v1/insurance/**
         - id: mobile-bff
           uri: ${MOBILE_BFF_URI:http://localhost:8093}
-          predicates: [Path=/mobile/v1/**]
+          predicates:
+            - Path=/mobile/v1/**
         - id: ai
           uri: ${AI_URI:http://localhost:8000}
-          predicates: [Path=/api/v1/ai/**]
+          predicates:
+            - Path=/api/v1/ai/**
 
 server:
   port: ${SERVER_PORT:8080}

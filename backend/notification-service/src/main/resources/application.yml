@@ -30,7 +30,10 @@ spring:
     oauth2:
       resourceserver:
         jwt:
-          issuer-uri: ${JWT_ISSUER_URI:http://localhost:8090/realms/selam}
+          # Tokens are issued by the identity service. Keys come from its key set;
+          # the issuer claim must match exactly.
+          jwk-set-uri: ${JWT_JWK_SET_URI:http://localhost:8081/.well-known/jwks.json}
+          issuer-uri: ${JWT_ISSUER:http://localhost:8081}
 
 server:
   port: ${SERVER_PORT:8091}

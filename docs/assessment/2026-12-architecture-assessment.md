@@ -1,0 +1,330 @@
+# Selam HMS: architecture assessment, gap analysis and roadmap
+
+Date: 19 December 2026
+Scope: the whole repository at commit `b166408`, measured against the enterprise
+HMS brief (Angular web, Flutter mobile, Spring Boot microservices, Kafka,
+PostgreSQL per service).
+
+Every statement marked **verified** was checked by building, running or testing
+the code in this session. Everything else is read from the source.
+
+---
+
+## 0. Summary
+
+The repository is a well-reasoned design with careful domain code in a few
+places, but it had never run. The backend did not compile. Once it compiled, no
+service could start. The gateway would have refused every sign-in and could not
+route to four of its services. The README described paths as "implemented end to
+end" that had never been executed.
+
+The domain thinking is good and is kept: database per service, transactional
+outbox, append-only audit, explicit duplicate handling, signed clinical records,
+safety-checked prescribing, idempotent payments, the offline-authority decision,
+and the rule that AI drafts and a clinician decides.
+
+This session made the platform real at its foundation:
+
+| | Before | After (verified) |
+|---|---|---|
+| Backend compiles | No | Yes |
+| Services that boot against PostgreSQL | 0 of 12 | 12 of 12 |
+| Tests run by `mvn verify` | 22 unit, integration tests never run | 80, all passing |
+| Identity service | schema only | sign-in, tokens, MFA, lockout, sessions, user administration |
+| Gateway accepts sign-in | No | Yes |
+| Gateway routes that can match | 9 of 13 | 13 of 13 |
+| Facility isolation proven over HTTP | No | Yes |
+
+The brief describes several years of work for a team. Phase 1 alone is roughly
+fourteen bounded contexts. The rest of this document says what exists, what is
+missing, and the order to build it in.
+
+---
+
+## 1. Existing architecture
+
+```
+Angular workstation  ─┐
+Flutter (3 apps)      ├─> Spring Cloud Gateway ─> domain services ─> PostgreSQL (one DB each)
+Electron shell       ─┘          │                      │
+                                 │                      └─> outbox ─> Kafka ─> consumers
+                          identity JWKS                  (audit, notification, analytics)
+```
+
+- **Backend**: Maven multi-module, Spring Boot 3.3, Java 21. A `common` library
+  provides the response envelope, error mapping, tenant context, outbox, audit
+  aspect and security configuration.
+- **Services present**: identity, patient, appointment, clinical, laboratory,
+  pharmacy, billing, admission, insurance, notification, audit, mobile BFF,
+  gateway.
+- **Data**: one PostgreSQL database per service, created by
+  `infra/sql/01-create-databases.sql`; Flyway migrations per service.
+- **Events**: transactional outbox polled every two seconds into Kafka topics
+  `selam.<aggregate>`. Two event schemas exist under `contracts/events`.
+- **Clients**: Angular 18 standalone components; Flutter melos workspace with
+  `selam_patient`, `selam_clinician` (doctor and nurse together) and
+  `selam_manage`, sharing `selam_core` and `selam_ui`; an Electron shell.
+- **AI**: FastAPI service with note drafting, bed and stock forecasting, and an
+  explicit refusal route for prescribing.
+- **Infrastructure**: Docker Compose for local development, two Kubernetes
+  manifests, Prometheus alert rules, a GitHub Actions pipeline.
+
+## 2. Technology stack assessment
+
+| Brief requires | Repository | Assessment |
+|---|---|---|
+| Angular, TypeScript, Material, RxJS | Angular 18, Material and Tailwind declared | Matches. **No `angular.json` or `tsconfig`**, so it cannot build. |
+| NgRx where justified | Signals only | Acceptable. Signals cover current needs; add NgRx only for shared cross-feature state. |
+| Flutter, Riverpod, GoRouter, Dio | Present in pubspecs | Matches. Drift for local storage, secure storage present. |
+| Three mobile apps: patient, doctor, nurse | patient, clinician (doctor and nurse), manage | **Differs.** See section 6. |
+| No React Native | None | Matches. |
+| Java 21, Spring Boot 3.x | Java 21, Boot 3.3.4 | Matches. Boot 3.3 reached end of open-source support in mid 2025; plan an upgrade to a supported 3.x line. |
+| Spring Cloud Gateway, Config, OpenFeign, discovery | Gateway only | Config server and discovery absent. Not needed yet: environment configuration and Kubernetes DNS cover it. Add a config server only when per-hospital configuration outgrows environment variables. |
+| Flyway, Hibernate, OpenAPI | Present | Matches. One hand-written OpenAPI file; springdoc generates the rest at runtime. |
+| PostgreSQL, Redis, Kafka, S3 | All in compose | Matches. Redis is used by the gateway rate limiter only. |
+| Prometheus, Grafana, OpenTelemetry | Actuator, Prometheus endpoint, alert rules | No Grafana dashboards, no OpenTelemetry exporter configured. |
+| Python FastAPI for AI | Present | Matches. |
+| Identity | Keycloak referenced, **no realm, never wired** | Replaced by the identity service as token issuer. See ADR 0004. |
+
+## 3. Microservice boundary assessment
+
+The brief lists about forty services. Creating forty empty services would be
+worse than having none. The existing boundaries are sound and cover more than
+one brief entry each:
+
+| Existing service | Covers brief services | Verdict |
+|---|---|---|
+| identity | identity | Keep. Implemented this session. |
+| (missing) | organization | **Create in Phase 1.** Facilities, departments, wards and tariffs have no owner. Identity holds a reference copy of organisations only. |
+| patient | patient, consent (part), document (metadata, later) | Keep. |
+| appointment | appointment, reception, queue | Keep. Schema only, **no code**. |
+| clinical | clinical-encounter, emr, triage, diagnosis, prescription (order side) | Keep as one service for now. Triage and EMR share the encounter aggregate; splitting them now would force distributed transactions for a single consultation. Revisit when the EMR grows document and versioning features. |
+| laboratory | laboratory; analyzer integration later | Keep. |
+| pharmacy | pharmacy, dispensing | Keep. No API yet. |
+| billing | billing, payment, revenue integrity | Keep. No API yet. Split payment out only when a second provider adapter makes the boundary clear. |
+| admission | admission, bed management | Keep. Schema only. |
+| insurance | insurance | Keep. Schema only. |
+| notification | notification | Keep. Schema only. |
+| audit | audit | Keep. Schema only; consumer not written. |
+| mobile BFF | (not in the brief) | Keep. Screen-shaped aggregation for Flutter is the right pattern. It currently pulls in JPA from `common` without a database and will not start; `common` must be split so a service without a database can use it. |
+
+Not yet present and not needed until their phase: radiology and PACS, nursing and
+handover (inside admission at first), surgery, CSSD, inventory and procurement,
+HR, telemedicine, remote monitoring, referral, document, reporting and
+analytics, interoperability, offline sync (a client and node concern first, a
+service later).
+
+**Shared library risk.** `common` holds security, tenancy, outbox, audit and
+error mapping, which is appropriate infrastructure. It must stay free of
+business logic, and it should be split into `platform-web` and
+`platform-persistence` so that the gateway-adjacent services can use the first
+without the second.
+
+## 4. Database assessment
+
+Strengths: UUID keys, `organization_id` on every row, facility scoping, check
+constraints on every status, partial indexes for the hot paths (unpublished
+outbox, active queue, MRN uniqueness), `NUMERIC(19,4)` for money, optimistic
+locking on aggregates, append-only audit enforced by rules.
+
+Defects found and fixed this session (all verified by a test that failed first):
+
+1. The outbox payload was bound as `varchar` into `jsonb`. No service could
+   record an event.
+2. Patient duplicate search failed on PostgreSQL with an untyped null, so every
+   registration errored.
+3. Duplicate search compared a normalised phone against the raw column and
+   could never match. V2 adds `phone_normalized`.
+4. Audit V1 declared a primary key that PostgreSQL rejects on a partitioned
+   table. It could never have been applied anywhere, so it was corrected in
+   place; a default partition now catches rows outside the yearly ranges.
+5. Billing mapped `CHAR(3)` currency as `varchar`. Hibernate validation refused
+   to start.
+6. Audit had no outbox or processed-event table.
+
+Remaining concerns:
+
+- Audit partitions exist for 2026 and 2027 only. The default partition prevents
+  failures, but a job that creates next year's partition is needed before
+  2028.
+- `patient_identifiers` uniqueness for MASTER and national identifiers is global
+  across organisations. Two organisations registering the same national
+  identifier will collide. This needs an organisation-scoped index (a new
+  migration) once multi-organisation tenancy is in use.
+- No row-level security. Isolation relies on every query filtering by
+  organisation, which the tests now prove for the patient service. PostgreSQL
+  row-level security per service is a worthwhile second line for Phase 6.
+- Backups: no automation or restore test exists.
+
+## 5. Angular frontend assessment
+
+- **Does not build**: no `angular.json`, `tsconfig.json`, or lockfile, while
+  CI runs `npm ci`.
+- **Sign-in button does nothing.** There is no authentication flow; the
+  `AuthService` holds a session that nothing populates.
+- **Queue board renders hardcoded patient names**, which the brief forbids and
+  which would show fabricated patients in production. It must read the
+  appointment service's queue API, which does not exist yet.
+- Consultation screen has no API calls.
+- Good foundations: role guard, interceptor with correlation and idempotency
+  keys, an offline write queue that replays with the original key, an idle
+  lock for shared workstations, a design-token Tailwind config.
+- Missing: global layout with role navigation, token refresh, error and empty
+  states per feature, i18n (Amharic, Afaan Oromo, Tigrinya), Ethiopian calendar
+  display, accessibility checks, component tests.
+
+## 6. Flutter mobile architecture plan
+
+Current state: a melos workspace with shared `selam_core` (API client, session,
+Drift outbox, NEWS score, result presentation) and `selam_ui` (theme and
+clinical widgets), and three apps. The Dart rules have tests. Flutter is not
+installed in this environment, so none of it was built or run here.
+
+The brief asks for patient, doctor and nurse applications. The repository has
+one clinician app for both doctors and nurses, plus a management app. Proposed
+target, reached without throwing work away:
+
+```
+mobile/
+  packages/
+    selam_core/          networking (Dio), session, secure storage, outbox, sync   (exists)
+    selam_ui/            Material 3 design system, clinical widgets               (exists)
+    selam_auth/          sign-in, MFA, password change, token refresh, biometric unlock   (new)
+    selam_l10n/          ARB files for en, am, om, ti; Ethiopian calendar formatting      (new)
+    selam_notifications/ FCM registration, notification routing, no PHI in payloads        (new)
+    selam_scanning/      mobile_scanner wrapper for patient wristbands and medicine barcodes (new)
+    selam_clinical/      shared doctor and nurse features: patient list, timeline, vitals, alerts (from selam_clinician)
+  apps/
+    selam_patient/       patient app (exists)
+    selam_doctor/        doctor app: appointments, consultation, orders, results, telemedicine (new, from selam_clinician)
+    selam_nurse/         nurse app: ward, beds, MAR, observations, handover, offline rounds   (new, from selam_clinician)
+    selam_manage/        management app (exists; outside the brief, keep or retire — owner's decision)
+```
+
+Rules: apps hold screens and navigation only; every clinical rule stays in
+`selam_core` (already enforced by a CI grep); all apps reach the platform
+through the mobile BFF; offline writes go through the outbox with idempotency
+keys; offline prescribing, dispensing, payment settlement and clinical approval
+are refused in the client and the server.
+
+## 7. Security assessment
+
+Fixed this session (verified):
+
+- No identity provider was wired; nothing could sign in. The identity service
+  now issues RS256 tokens with JWKS, Argon2id passwords, lockout, TOTP,
+  refresh rotation with reuse detection, session revocation, forced first
+  password change, and rank and facility rules against privilege escalation.
+- `TenantFilter` never ran inside the security chain, so the tenant context
+  would have been empty on every request.
+- Roles in the token were never mapped to authorities, so every role check
+  would have denied.
+- A permission denial returned HTTP 500 rather than 403.
+- Gateway: no security configuration; sign-in would have been rejected at the
+  edge. All anonymous traffic shared one rate-limit bucket, so one flood would
+  have blocked sign-in everywhere.
+- A Kafka outage could block every audited request for 60 seconds; now 2.
+
+Open items, in priority order:
+
+1. **Audit delivery is best effort.** `KafkaAuditSink` logs and drops on
+   failure, and blocks up to two seconds when the broker is down. Audit rows
+   should go through each service's outbox so they are never lost and never
+   slow care.
+2. **MFA is optional.** `docs/security.md` requires it for clinical and
+   financial roles. Tokens already carry `amr`; the next step is an enforcement
+   policy with an enrolment grace period.
+3. **Care-relationship checks** (the third of the three checks) and
+   **break-glass** are designed but not implemented. The token carries
+   `break_glass=false` always.
+4. **Cross-branch search** returns organisation-wide results to any
+   authenticated user. It should apply the consent flag and role.
+5. Access tokens remain valid up to 15 minutes after logout or suspension. That
+   is the accepted cost of stateless tokens; reduce the lifetime or add a
+   revocation list if it proves too long.
+6. Self-service password recovery needs the notification service (SMS or
+   email). Administrators can reset passwords today.
+7. Signing-key rotation: one key at a time. JWKS can already publish several;
+   rotation procedure to be written.
+8. No legal or regulatory review has been done. Nothing here should be read as
+   compliance with Ethiopian law, GDPR or any other regime.
+
+## 8. Integration assessment
+
+| Integration | State |
+|---|---|
+| Telebirr | Adapter returns `UNAVAILABLE` when unconfigured and throws if configured. Correct boundary, no client. Needs merchant credentials and the provider's specification. |
+| CBE Birr, POS, bank | Not started. |
+| HL7, FHIR, ASTM analysers | Not started. The laboratory model has result import points. |
+| DICOM, PACS | Not started. |
+| SMS, email, push | Notification schema only. MailHog in compose for local email. |
+| National health information exchange | Not started. No endpoint or specification is assumed. |
+| AI providers | AI service has drafting and forecasting with guardrails; no provider key handling reviewed yet. |
+
+None of these is claimed to work. Each needs credentials, a specification or a
+test environment from the provider.
+
+## 9. Gap analysis against Phase 1
+
+| Phase 1 capability | Backend | API | Angular | Tests | Status |
+|---|---|---|---|---|---|
+| Identity and access | Done | Done | Sign-in in progress | 25 | **Done (backend)** |
+| Organisation and facility | Missing | Missing | Missing | — | Not started |
+| Patient registration, MRN, duplicates | Done | Done | Form exists, unverified | 11 | **Working**; needs card and barcode |
+| Patient card and barcode | Missing | Missing | Missing | — | Not started |
+| Appointments and reception queue | Schema | Missing | Hardcoded board | Boot only | Not started |
+| Triage | Vitals in clinical | Partial | Missing | Rules only | Partial |
+| Doctor consultation, basic EMR | Domain and API | Exists | Static | Rules only | Partial; needs HTTP tests |
+| Basic laboratory | Domain and API | Exists | Worklist | Rules only | Partial; needs HTTP tests |
+| Pharmacy baseline | Domain, no API | Missing | Missing | Rules only | Partial |
+| Billing and cashier | Domain, no API | Missing | Missing | Rules only | Partial |
+| Audit consumer | Schema | n/a | n/a | Boot only | Not started |
+
+## 10. Prioritised roadmap
+
+The brief's six phases stand. Inside Phase 1 the order is set by dependency:
+nothing clinical can be used until people can sign in, and nothing can be
+booked or billed until facilities and tariffs have an owner.
+
+**Phase 1, in order**
+
+1. Identity service. *Done this session.*
+2. Angular builds, signs in, refreshes tokens, shows role navigation.
+3. Organisation service: organisations, hospitals, branches, departments,
+   rooms, service catalogue and tariffs; feeds identity's organisation
+   reference by event.
+4. Audit consumer, with audit moved onto the outbox.
+5. Patient card: printable card with Code 128 MRN and QR of the master
+   identifier; scan-to-open in Angular.
+6. Appointment and reception: schedules, slots, booking, check-in, queue API
+   with live updates; replace the hardcoded queue board.
+7. Triage and consultation over HTTP, with integration tests; encounter linked
+   to the appointment.
+8. Laboratory over HTTP: order from consultation, collect, result, verify,
+   doctor review.
+9. Pharmacy API: verify prescription, dispense from batch, deduct stock.
+10. Billing API: charge capture from completed orders, itemised invoice,
+    split payment, receipt, cashier shift and reconciliation.
+11. End-to-end tests for brief workflows 1, 2, 3, 4, 7 and 13.
+
+**Phases 2 to 6** follow the brief's grouping. Two adjustments:
+
+- Bring the **Flutter split** (section 6) forward to the start of Phase 2, since
+  the nurse app's offline round depends on admission and MAR.
+- Move **MFA enforcement, break-glass and care-relationship checks** into
+  Phase 2, alongside the first inpatient clinical data.
+
+## 11. What was verified in this session
+
+Tests now run by `mvn verify` (unit tests by surefire, `*IT` by failsafe against
+PostgreSQL 16 in Testcontainers):
+
+- identity: 14 unit, 11 HTTP integration
+- patient: 2 unit, 4 registration integration, 5 HTTP access integration
+- gateway: 15 routing and edge security
+- clinical, laboratory, pharmacy, billing: the existing domain rule tests
+- every data-owning service: one boot test that applies all migrations and
+  validates the entity mappings
+
+Not verified here: Flutter (no SDK in this environment), the AI service, the
+Electron shell, the Kubernetes manifests, and any external integration.

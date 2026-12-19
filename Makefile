@@ -4,7 +4,7 @@ SHELL := /bin/bash
         mobile-bootstrap mobile-patient mobile-clinician mobile-test test lint
 
 infra-up:
-	docker compose -f infra/docker-compose.yml up -d postgres kafka redis minio keycloak mailhog
+	docker compose -f infra/docker-compose.yml up -d postgres kafka redis minio mailhog
 
 infra-down:
 	docker compose -f infra/docker-compose.yml down

@@ -46,7 +46,12 @@ services:
     volumes:
       - miniodata:/data
 
+  # Not used by the platform today: the identity service issues tokens (see
+  # docs/decisions/0004-identity-service-issues-tokens.md). Kept for a future
+  # federation with an external identity provider. Start it explicitly with
+  # `docker compose --profile federation up keycloak`.
   keycloak:
+    profiles: ["federation"]
     image: quay.io/keycloak/keycloak:25.0
     command: ["start-dev", "--import-realm"]
     environment:
@@ -65,7 +70,9 @@ services:
     build: { context: ../backend, dockerfile: gateway/Dockerfile }
     environment:
       REDIS_HOST: redis
-      JWT_ISSUER_URI: http://keycloak:8080/realms/selam
+      JWT_JWK_SET_URI: http://identity-service:8081/.well-known/jwks.json
+      JWT_ISSUER: ${JWT_ISSUER:-http://localhost:8080}
+      IDENTITY_URI: http://identity-service:8081
       PATIENT_URI: http://patient-service:8082
       CLINICAL_URI: http://clinical-service:8084
       LABORATORY_URI: http://laboratory-service:8085
@@ -73,7 +80,26 @@ services:
       BILLING_URI: http://billing-service:8087
       MOBILE_BFF_URI: http://mobile-bff-service:8093
     ports: ["8080:8080"]
-    depends_on: [redis, keycloak]
+    depends_on: [redis, identity-service]
+
+  identity-service:
+    build: { context: ../backend, dockerfile: identity-service/Dockerfile }
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/identity_db
+      DB_USER: ${POSTGRES_USER:-selam}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-change_me_locally}
+      KAFKA_BOOTSTRAP: kafka:9092
+      JWT_ISSUER: ${JWT_ISSUER:-http://localhost:8080}
+      JWT_SIGNING_KEY_PEM: ${JWT_SIGNING_KEY_PEM:-}
+      IDENTITY_DATA_KEY: ${IDENTITY_DATA_KEY:-}
+      IDENTITY_ALLOW_EPHEMERAL_KEYS: ${IDENTITY_ALLOW_EPHEMERAL_KEYS:-false}
+      BOOTSTRAP_ORG_CODE: ${BOOTSTRAP_ORG_CODE:-}
+      BOOTSTRAP_ORG_NAME: ${BOOTSTRAP_ORG_NAME:-}
+      BOOTSTRAP_ADMIN_USERNAME: ${BOOTSTRAP_ADMIN_USERNAME:-}
+      BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:-}
+    ports: ["8081:8081"]
+    depends_on:
+      postgres: { condition: service_healthy }
 
   patient-service:
     build: { context: ../backend, dockerfile: patient-service/Dockerfile }
@@ -82,7 +108,8 @@ services:
       PATIENT_DB_USER: ${POSTGRES_USER:-selam}
       PATIENT_DB_PASSWORD: ${POSTGRES_PASSWORD:-change_me_locally}
       KAFKA_BOOTSTRAP: kafka:9092
-      JWT_ISSUER_URI: http://keycloak:8080/realms/selam
+      JWT_JWK_SET_URI: http://identity-service:8081/.well-known/jwks.json
+      JWT_ISSUER: ${JWT_ISSUER:-http://localhost:8080}
     ports: ["8082:8082"]
     depends_on:
       postgres: { condition: service_healthy }
@@ -94,7 +121,8 @@ services:
       DB_USER: ${POSTGRES_USER:-selam}
       DB_PASSWORD: ${POSTGRES_PASSWORD:-change_me_locally}
       KAFKA_BOOTSTRAP: kafka:9092
-      JWT_ISSUER_URI: http://keycloak:8080/realms/selam
+      JWT_JWK_SET_URI: http://identity-service:8081/.well-known/jwks.json
+      JWT_ISSUER: ${JWT_ISSUER:-http://localhost:8080}
     ports: ["8084:8084"]
     depends_on:
       postgres: { condition: service_healthy }
@@ -136,7 +164,8 @@ services:
     build: { context: ../backend, dockerfile: mobile-bff-service/Dockerfile }
     environment:
       REDIS_HOST: redis
-      JWT_ISSUER_URI: http://keycloak:8080/realms/selam
+      JWT_JWK_SET_URI: http://identity-service:8081/.well-known/jwks.json
+      JWT_ISSUER: ${JWT_ISSUER:-http://localhost:8080}
       PATIENT_URI: http://patient-service:8082
       APPOINTMENT_URI: http://appointment-service:8083
       CLINICAL_URI: http://clinical-service:8084
