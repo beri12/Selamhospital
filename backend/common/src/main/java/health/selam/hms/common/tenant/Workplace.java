@@ -1,8 +1,7 @@
-package health.selam.hms.clinical;
+package health.selam.hms.common.tenant;
 
 import health.selam.hms.common.error.AccessDeniedDomainException;
 import health.selam.hms.common.error.ConflictException;
-import health.selam.hms.common.tenant.TenantContext;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;

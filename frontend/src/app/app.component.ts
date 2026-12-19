@@ -20,7 +20,7 @@ const NAV: NavItem[] = [
   { path: '/reception', label: 'Patients', roles: ['RECEPTIONIST', 'HOSPITAL_ADMIN', 'BRANCH_ADMIN', 'ORG_ADMIN', 'SUPER_ADMIN'] },
   { path: '/appointments', label: 'Appointments', permissions: ['appointment.manage', 'queue.manage'] },
   { path: '/queue', label: 'Queue', permissions: ['queue.manage', 'queue.call', 'triage.record'] },
-  { path: '/laboratory', label: 'Laboratory', roles: ['LAB_TECHNICIAN', 'PATHOLOGIST'] },
+  { path: '/laboratory', label: 'Laboratory', permissions: ['lab.collect', 'lab.process', 'lab.verify'] },
   { path: '/organisation', label: 'Organisation', permissions: ['facility.manage'] },
   { path: '/clinic-sessions', label: 'Clinic sessions', permissions: ['schedule.manage'] },
   { path: '/catalogue', label: 'Services and prices', permissions: ['tariff.manage', 'billing.approve'] }

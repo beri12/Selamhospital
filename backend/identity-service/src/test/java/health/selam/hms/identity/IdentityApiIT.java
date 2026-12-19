@@ -434,6 +434,16 @@ class IdentityApiIT {
         String doctor = read(login("abebe.doctor", doctorPassword, null)).get("data").get("user")
                 .get("permissions").toString();
         assertThat(doctor).contains("queue.call").doesNotContain("schedule.manage");
+
+        // Laboratory, added later by migration: nurses collect specimens; pathologists keep the catalogue.
+        String nursePassword = createUserAndActivate(adminToken, "tigist.nurse", List.of("NURSE"), List.of(BOLE), BOLE);
+        String nurse = read(login("tigist.nurse", nursePassword, null)).get("data").get("user")
+                .get("permissions").toString();
+        assertThat(nurse).contains("lab.collect").doesNotContain("lab.process", "lab.catalogue.manage");
+        String pathPassword = createUserAndActivate(adminToken, "lemlem.path", List.of("PATHOLOGIST"), List.of(BOLE), BOLE);
+        String pathologist = read(login("lemlem.path", pathPassword, null)).get("data").get("user")
+                .get("permissions").toString();
+        assertThat(pathologist).contains("lab.collect", "lab.process", "lab.verify", "lab.catalogue.manage");
     }
 
     // helpers

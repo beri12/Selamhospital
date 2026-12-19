@@ -276,7 +276,7 @@ Open items, in priority order:
 |---|---|
 | Telebirr | Adapter returns `UNAVAILABLE` when unconfigured and throws if configured. Correct boundary, no client. Needs merchant credentials and the provider's specification. |
 | CBE Birr, POS, bank | Not started. |
-| HL7, FHIR, ASTM analysers | Not started. The laboratory model has result import points. |
+| HL7, FHIR, ASTM analysers | Not started. Results are entered by hand; the unused equipment and quality-control tables are kept for it. |
 | DICOM, PACS | Not started. |
 | SMS, email, push | Notification schema only. MailHog in compose for local email. |
 | National health information exchange | Not started. No endpoint or specification is assumed. |
@@ -296,7 +296,7 @@ test environment from the provider.
 | Appointments and reception queue | Done | Done | Done | 4 unit, 7 HTTP, 2 Kafka, 4 board web | **Done**; see `docs/appointments.md`. Reminders and cross-instance live fan-out not yet |
 | Triage | Done | Done | Done | 4 HTTP, 1 Kafka, queue rules, 3 web | **Done**; see `docs/triage.md`. Level is the nurse's; adult bands only; facility scale not configured |
 | Doctor consultation, basic EMR | Done | Done | Done | 5 HTTP, 7 web, browser check | **Done**; see `docs/consultation.md`. Codes checked for shape only; no allergies, prescriptions or order screen yet |
-| Basic laboratory | Domain and API | Exists | Worklist | Rules only | Partial; needs HTTP tests |
+| Basic laboratory | Done | Done | Done | 4 unit, 6 HTTP, 1 Kafka, 6 web, browser check | **Done**; see `docs/laboratory.md`. No analyser interface, label printing or charging yet |
 | Pharmacy baseline | Domain, no API | Missing | Missing | Rules only | Partial |
 | Billing and cashier | Domain, no API | Missing | Missing | Rules only | Partial |
 | Audit consumer and search | Done | Done | Missing | 2 Kafka, 5 aspect | **Done (backend)**; no screen yet |
@@ -324,7 +324,7 @@ booked or billed until facilities and tariffs have an owner.
    HTTP, with integration tests; encounter linked to the ticket, appointment
    and triage, signed by its doctor, addenda after. *Done.*
 8. Laboratory over HTTP: order from consultation, collect, result, verify,
-   doctor review.
+   doctor review. *Done.*
 9. Pharmacy API: verify prescription, dispense from batch, deduct stock.
 10. Billing API: charge capture from completed orders, itemised invoice,
     split payment, receipt, cashier shift and reconciliation.
@@ -347,11 +347,12 @@ PostgreSQL 16 in Testcontainers):
 - patient: 7 unit, 4 registration integration, 6 HTTP access integration, 4 card integration, 2 facility events with Kafka
 - gateway: 30 routing and edge security
 - appointment: 4 slot planner, 7 HTTP integration (booking, rules, concurrency, live stream, facility isolation, triage events), 3 reference and triage events with Kafka
-- clinical: 4 triage and 5 consultation HTTP integration (recording, versions, signing, database guards, facility isolation, orders)
-- Angular: 32 Karma specs, including the consultation, the triage form, the queue board, the live stream client and the offline rule for live-only writes
+- clinical: 4 triage and 5 consultation HTTP integration (recording, versions, signing, database guards, facility isolation, orders checked against the laboratory catalogue)
+- laboratory: 4 rule tests (ranges, flags, overlaps, barcodes), 6 HTTP integration (catalogue, workflow, critical values, amendments, refusals, isolation and database guards), 1 order consumer with Kafka
+- Angular: 38 Karma specs, including the laboratory worklist and consultation panel, the consultation, the triage form, the queue board, the live stream client and the offline rule for live-only writes
 - audit: 2 end-to-end integration with Kafka and PostgreSQL in Testcontainers
 - common: 5 audit aspect
-- clinical, laboratory, pharmacy, billing: the existing domain rule tests
+- pharmacy, billing: the existing domain rule tests
 - every data-owning service: one boot test that applies all migrations and
   validates the entity mappings
 

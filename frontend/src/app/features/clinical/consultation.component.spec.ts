@@ -1,12 +1,21 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { signal } from '@angular/core';
+import { Component, Input, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { FacilityDirectory } from '../../core/organization/facility-directory.service';
 import { ConsultationComponent } from './consultation.component';
 import { Encounter } from './consultation.models';
+import { LabOrdersPanelComponent } from '../laboratory/lab-orders-panel.component';
+
+/** The laboratory panel has its own spec; here it only has to be placed with the encounter. */
+@Component({ selector: 'selam-lab-orders', standalone: true, template: '' })
+class LabPanelStub {
+  @Input() encounterId!: string;
+  @Input() open = false;
+  @Input() zone: string | undefined;
+}
 
 const ME = 'u-dawit';
 
@@ -35,6 +44,9 @@ function setUp(route: { id?: string; query?: Record<string, string> }, permissio
         hasPermission: (p: string) => permissions.includes(p) } },
       { provide: FacilityDirectory, useValue: { byId: signal(new Map([['f1', { id: 'f1', timeZone: 'Africa/Addis_Ababa' }]])) } }
     ]
+  });
+  TestBed.overrideComponent(ConsultationComponent, {
+    remove: { imports: [LabOrdersPanelComponent] }, add: { imports: [LabPanelStub] }
   });
   const router = TestBed.inject(Router);
   const navigate = spyOn(router, 'navigate').and.resolveTo(true);

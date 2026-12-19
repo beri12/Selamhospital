@@ -147,6 +147,22 @@ public final class EventMessage {
         return out;
     }
 
+    public boolean bool(String field) {
+        JsonNode v = payload.get(field);
+        if (v == null || !v.isBoolean()) {
+            throw new InvalidEventException("The field " + field + " is not true or false.");
+        }
+        return v.booleanValue();
+    }
+
+    public long wholeNumber(String field) {
+        JsonNode v = payload.get(field);
+        if (v == null || !v.isIntegralNumber() || !v.canConvertToLong()) {
+            throw new InvalidEventException("The field " + field + " is not a whole number.");
+        }
+        return v.longValue();
+    }
+
     public List<UUID> uuidList(String field) {
         List<UUID> out = new ArrayList<>();
         for (String s : textList(field, 36)) {

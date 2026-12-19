@@ -132,18 +132,29 @@ whether the user may see the patient. Every read and write is audited.
 Events go out on `selam.clinical` through the outbox, keyed by encounter:
 `EncounterStarted`, `EncounterSigned`, `EncounterCancelled` and `OrderPlaced`.
 They carry identifiers and status only: no note text, no diagnosis, no vital
-signs. `OrderPlaced` carries the order type, item code and priority, and no
-longer the item name. Nothing consumes these events yet.
+signs. `OrderPlaced` (version 2) carries the order type, item code, priority,
+and the ordering clinician's id and name and the time; not the item name. The
+laboratory service reads laboratory orders from it (see `laboratory.md`).
+Nothing else consumes these events yet.
 
 ## Orders
 
 `POST /api/v1/encounters/{id}/orders` (needs `order.place`) still accepts
 laboratory, imaging, medication and procedure orders on an open consultation.
-It is now limited to the facility and checks the patient. Medication orders
+It is limited to the facility and checks the patient. Medication orders
 pass the existing allergy check, but no allergy can be recorded through any
-API yet, so the check has nothing to compare against. No screen places
-orders, and the laboratory and pharmacy services do not receive them yet.
-That is roadmap items 8 and 9.
+API yet, so the check has nothing to compare against.
+
+A laboratory order must name a test in the laboratory's catalogue that is
+offered. The clinical service keeps a copy of the catalogue from the
+laboratory's `LabTestChanged` events (`selam.lab-test`), refuses an unknown
+code with `LAB_TEST_UNKNOWN` and one no longer offered with
+`LAB_TEST_INACTIVE`, and stores the laboratory's name for the test. The
+consultation screen's **Laboratory** panel places these orders and shows
+their progress and released results (`laboratory.md`).
+
+The pharmacy service does not receive medication orders yet, and no screen
+places them. That is roadmap item 9.
 
 ## Not done yet
 
@@ -152,7 +163,7 @@ That is roadmap items 8 and 9.
   signed consultation.
 - Diagnosis code lookup, and a facility code list.
 - Allergies, problem list and medication history.
-- Prescriptions, and laboratory orders from the screen.
+- Prescriptions. Imaging and procedure orders from the screen.
 - Break-glass access, and care-relationship checks beyond the facility.
 - Inpatient and emergency encounters. Only outpatient consultations from the
   queue have a screen.

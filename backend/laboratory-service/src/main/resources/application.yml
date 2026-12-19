@@ -44,6 +44,15 @@ server:
 selam:
   events:
     topic-prefix: selam
+  facilities:
+    # Keep a copy of the organisation's facilities from selam.facility, for
+    # barcodes (facility code, local date). Its error handler serves every
+    # listener here, including the clinical order consumer.
+    reference: true
+  patients:
+    # Patients are checked here, as the signed-in user, before collecting or
+    # reading, and give the sex and age that choose a reference range.
+    service-url: ${PATIENT_SERVICE_URL:http://localhost:8082}
   facility-mode: ${FACILITY_MODE:cloud}
 
 management:

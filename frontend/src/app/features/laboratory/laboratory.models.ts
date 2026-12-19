@@ -1,0 +1,175 @@
+/** The laboratory service's shapes, as its API returns them. */
+
+export type Stage = 'collect' | 'receive' | 'enter' | 'verify' | 'released';
+export type Priority = 'ROUTINE' | 'URGENT' | 'STAT';
+export type Flag = 'NORMAL' | 'LOW' | 'HIGH' | 'PANIC_LOW' | 'PANIC_HIGH';
+
+export interface RangeDef {
+  sex: 'FEMALE' | 'MALE' | null;
+  ageFromYears: number | null;
+  ageToYears: number | null;
+  low: number | string | null;
+  high: number | string | null;
+  criticalLow: number | string | null;
+  criticalHigh: number | string | null;
+  label?: string;
+}
+
+export interface AnalyteDef {
+  code: string;
+  name: string;
+  resultType: 'NUMERIC' | 'TEXT';
+  unit: string | null;
+  decimals: number | null;
+  ranges: RangeDef[];
+}
+
+export interface LabTest {
+  id: string;
+  code: string;
+  name: string;
+  specimenType: string;
+  department: string;
+  turnaroundMinutes: number;
+  active: boolean;
+  version: number;
+  analytes: AnalyteDef[];
+}
+
+export interface TestRequest {
+  code: string;
+  name: string;
+  specimenType: string;
+  department: string;
+  turnaroundMinutes: number;
+  active: boolean;
+  analytes: AnalyteDef[];
+  version: number | null;
+}
+
+export interface Sample {
+  id: string;
+  barcode: string;
+  specimenType: string;
+  status: 'COLLECTED' | 'RECEIVED' | 'REJECTED';
+  collectedAt: string;
+  collectedByName: string | null;
+  receivedAt: string | null;
+  receivedByName: string | null;
+  rejectionReason: string | null;
+  rejectedAt: string | null;
+}
+
+export interface Result {
+  id: string;
+  entryId: string;
+  analyteCode: string;
+  analyteName: string;
+  numericValue: number | null;
+  textValue: string | null;
+  unit: string | null;
+  referenceLow: number | null;
+  referenceHigh: number | null;
+  rangeLabel: string | null;
+  flag: Flag | null;
+  status: 'ENTERED' | 'VERIFIED';
+  enteredByName: string | null;
+  enteredAt: string;
+  verifiedByName: string | null;
+  verifiedAt: string | null;
+  criticalCalledAt: string | null;
+  criticalCalledTo: string | null;
+  amendmentReason: string | null;
+}
+
+export interface LabOrder {
+  id: string;
+  clinicalOrderId: string | null;
+  encounterId: string;
+  patientId: string;
+  testId: string | null;
+  testCode: string;
+  testName: string;
+  specimenType: string | null;
+  priority: Priority;
+  status: 'AWAITING_COLLECTION' | 'COLLECTED' | 'RECEIVED' | 'RESULTED' | 'RELEASED' | 'REFUSED';
+  refusedReason: string | null;
+  orderedAt: string;
+  orderingClinicianName: string | null;
+  releasedAt: string | null;
+  amended: boolean;
+  awaitingReview: boolean;
+  reviewedByName: string | null;
+  reviewedAt: string | null;
+  pendingEntry: boolean;
+  criticalPending: boolean;
+  samples: Sample[];
+  results: Result[];
+}
+
+export interface WorklistRow {
+  id: string;
+  patientId: string;
+  encounterId: string;
+  testCode: string;
+  testName: string;
+  specimenType: string | null;
+  priority: Priority;
+  status: string;
+  orderedAt: string;
+  orderingClinicianName: string | null;
+  barcode: string | null;
+  amendment: boolean;
+  criticalPending: boolean;
+  releasedAt: string | null;
+}
+
+export interface ResultValue {
+  analyteCode: string;
+  numericValue?: string | null;
+  textValue?: string | null;
+}
+
+export interface ClinicalOrder {
+  id: string;
+  orderType: string;
+  itemCode: string;
+  itemName: string;
+  priority: Priority;
+  status: string;
+  orderedAt: string;
+}
+
+export const STATUS_TEXT: Record<LabOrder['status'], string> = {
+  AWAITING_COLLECTION: 'To collect',
+  COLLECTED: 'Collected',
+  RECEIVED: 'In the laboratory',
+  RESULTED: 'Results being checked',
+  RELEASED: 'Released',
+  REFUSED: 'Refused by the laboratory'
+};
+
+export const FLAG_TEXT: Record<Flag, string> = {
+  NORMAL: 'Normal', LOW: 'Low', HIGH: 'High', PANIC_LOW: 'Critically low', PANIC_HIGH: 'Critically high'
+};
+
+export function critical(flag: Flag | null | undefined): boolean {
+  return flag === 'PANIC_LOW' || flag === 'PANIC_HIGH';
+}
+
+/** Tailwind classes for a flag; critical values are also marked in words, never by colour alone. */
+export function flagStyle(flag: Flag | null | undefined): string {
+  if (critical(flag)) return 'bg-[#C0392B] text-white';
+  if (flag === 'LOW' || flag === 'HIGH') return 'bg-[#FDF2E3] text-[#8A4B00] border border-[#F0D2A8]';
+  if (flag === 'NORMAL') return 'bg-canvas text-slate';
+  return '';
+}
+
+/** "12 to 16 g/dL", "under 5", "over 3", or empty when there is no range. */
+export function rangeText(r: Pick<Result, 'referenceLow' | 'referenceHigh' | 'unit'>): string {
+  const unit = r.unit ? ` ${r.unit}` : '';
+  if (r.referenceLow != null && r.referenceHigh != null) return `${r.referenceLow} to ${r.referenceHigh}${unit}`;
+  if (r.referenceHigh != null) return `up to ${r.referenceHigh}${unit}`;
+  if (r.referenceLow != null) return `from ${r.referenceLow}${unit}`;
+  return '';
+}

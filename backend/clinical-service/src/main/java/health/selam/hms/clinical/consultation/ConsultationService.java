@@ -1,6 +1,6 @@
 package health.selam.hms.clinical.consultation;
 
-import health.selam.hms.clinical.Workplace;
+import health.selam.hms.common.tenant.Workplace;
 import health.selam.hms.clinical.consultation.ConsultationDtos.AddendumRequest;
 import health.selam.hms.clinical.consultation.ConsultationDtos.CancelRequest;
 import health.selam.hms.clinical.consultation.ConsultationDtos.DiagnosisRequest;

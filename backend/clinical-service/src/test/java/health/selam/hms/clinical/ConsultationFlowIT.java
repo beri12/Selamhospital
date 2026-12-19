@@ -4,10 +4,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import health.selam.hms.clinical.labtests.LabTestConsumer;
+import health.selam.hms.common.outbox.OutboxPublisher;
+import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -17,6 +21,8 @@ import org.springframework.http.ResponseEntity;
 
 /** The doctor's consultation over HTTP: notes, diagnoses, signing, addenda and the rules around them. */
 class ConsultationFlowIT extends ClinicalIT {
+
+    @org.springframework.beans.factory.annotation.Autowired LabTestConsumer labTests;
 
     UUID dawitId;
     String dawit;       // the doctor at Bole
@@ -245,14 +251,30 @@ class ConsultationFlowIT extends ClinicalIT {
     }
 
     @Test
-    @DisplayName("Orders come from an open consultation, by those who may order")
-    void orders() {
+    @DisplayName("Orders come from an open consultation, by those who may order; laboratory tests from its catalogue")
+    void orders() throws Exception {
+        UUID fbc = UUID.randomUUID();
+        labTest(fbc, "FBC", "Full blood count", true, 3);
+        labTest(fbc, "FBC", "Old name", false, 2); // an older version arriving late changes nothing
+        labTest(UUID.randomUUID(), "ESR", "ESR", false, 0);
         UUID patient = PATIENTS.patient("ACTIVE", 38);
         String id = data(post("/api/v1/encounters", dawit, start(patient, null))).get("id").asText();
-        Map<String, Object> order = Map.of("orderType", "LABORATORY", "itemCode", "FBC", "itemName", "Full blood count",
+        assertThat(code(post("/api/v1/encounters/" + id + "/orders", dawit, Map.of("orderType", "LABORATORY",
+                "itemCode", "NOPE", "itemName", "Something", "priority", "ROUTINE")))).isEqualTo("LAB_TEST_UNKNOWN");
+        assertThat(code(post("/api/v1/encounters/" + id + "/orders", dawit, Map.of("orderType", "LABORATORY",
+                "itemCode", "ESR", "itemName", "ESR", "priority", "ROUTINE")))).isEqualTo("LAB_TEST_INACTIVE");
+        Map<String, Object> order = Map.of("orderType", "LABORATORY", "itemCode", "FBC", "itemName", "FBC please",
                 "priority", "ROUTINE");
         ResponseEntity<String> placed = post("/api/v1/encounters/" + id + "/orders", dawit, order);
         assertThat(placed.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        assertThat(data(placed).get("itemName").asText()).isEqualTo("Full blood count");
+        JsonNode event = json.readTree(jdbc.queryForObject("""
+                SELECT payload::text FROM outbox_event WHERE event_type = 'OrderPlaced' AND aggregate_id = ?
+                AND event_version = 2""", String.class, UUID.fromString(id)));
+        assertThat(event.get("orderedBy").asText()).isEqualTo(dawitId.toString());
+        assertThat(event.get("orderedByName").asText()).isEqualTo("Dr Dawit Haile");
+        assertThat(event.get("orderedAt").asText()).isEqualTo(NOW.toString());
+        assertThat(event.get("itemCode").asText()).isEqualTo("FBC");
         assertThat(post("/api/v1/encounters/" + id + "/orders", meron, order).getStatusCode())
                 .isEqualTo(HttpStatus.FORBIDDEN);
         assertThat(code(post("/api/v1/encounters/" + id + "/orders", piassaDoctor, order)))
@@ -262,6 +284,24 @@ class ConsultationFlowIT extends ClinicalIT {
         data(diagnose(id, dawit, "ICD-11", "BA00", "Essential hypertension", "PRIMARY"));
         data(post("/api/v1/encounters/" + id + "/sign", dawit, Map.of("confirmed", true)));
         assertThat(code(post("/api/v1/encounters/" + id + "/orders", dawit, order))).isEqualTo("ENCOUNTER_CLOSED");
+    }
+
+    /** LabTestChanged as the laboratory publishes it, through the consumer. */
+    void labTest(UUID testId, String code, String name, boolean active, long version) throws Exception {
+        Map<String, Object> payload = new HashMap<>();
+        payload.put("testId", testId.toString());
+        payload.put("organizationId", org.toString());
+        payload.put("code", code);
+        payload.put("name", name);
+        payload.put("specimenType", "EDTA whole blood");
+        payload.put("active", active);
+        payload.put("version", version);
+        ConsumerRecord<String, String> r = new ConsumerRecord<>("selam.lab-test", 0, 0, testId.toString(),
+                json.writeValueAsString(payload));
+        r.headers().add(OutboxPublisher.EVENT_TYPE, "LabTestChanged".getBytes(StandardCharsets.UTF_8));
+        r.headers().add(OutboxPublisher.EVENT_VERSION, "1".getBytes(StandardCharsets.UTF_8));
+        r.headers().add(OutboxPublisher.OCCURRED_AT, NOW.toString().getBytes(StandardCharsets.UTF_8));
+        labTests.onLabTest(r);
     }
 
     static Map<String, Object> start(UUID patient, UUID ticket) {

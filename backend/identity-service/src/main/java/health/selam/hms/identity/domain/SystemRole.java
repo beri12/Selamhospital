@@ -25,14 +25,15 @@ public enum SystemRole {
             "patient.read", "patient.register", "triage.record", "encounter.document", "encounter.sign",
             "order.place", "prescription.write", "queue.call")),
     NURSE("Nurse", true, 10, Set.of("patient.read", "patient.register", "triage.record", "encounter.document",
-            "queue.call")),
+            "queue.call", "lab.collect")),
     RECEPTIONIST("Receptionist", false, 10, Set.of(
             "patient.read", "patient.register", "patient.update", "appointment.manage", "queue.manage")),
     MEDICAL_RECORDS("Medical records officer", false, 10, Set.of(
             "patient.read", "patient.update", "patient.merge")),
     PHARMACIST("Pharmacist", true, 10, Set.of("patient.read", "pharmacy.dispense", "stock.manage")),
-    LAB_TECHNICIAN("Laboratory technician", true, 10, Set.of("patient.read", "lab.process")),
-    PATHOLOGIST("Pathologist", true, 10, Set.of("patient.read", "lab.process", "lab.verify")),
+    LAB_TECHNICIAN("Laboratory technician", true, 10, Set.of("patient.read", "lab.collect", "lab.process")),
+    PATHOLOGIST("Pathologist", true, 10, Set.of("patient.read", "lab.collect", "lab.process", "lab.verify",
+            "lab.catalogue.manage")),
     RADIOLOGIST("Radiologist", true, 10, Set.of("patient.read", "imaging.report")),
     CASHIER("Cashier", false, 10, Set.of("patient.read", "billing.invoice", "billing.collect")),
     ACCOUNTANT("Accountant", false, 10, Set.of("billing.invoice", "billing.approve", "tariff.manage", "report.read")),

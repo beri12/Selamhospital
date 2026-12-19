@@ -57,6 +57,9 @@ public class ClinicalOrder {
     @Column(name = "ordered_by", nullable = false)
     private UUID orderedBy;
 
+    @Column(name = "ordered_by_name", length = 160)
+    private String orderedByName;
+
     @Column(name = "ordered_at", nullable = false)
     private Instant orderedAt;
 
@@ -67,7 +70,8 @@ public class ClinicalOrder {
 
     public static ClinicalOrder place(UUID id, UUID encounterId, UUID patientId, UUID organizationId,
                                       UUID facilityId, OrderType type, String code, String name,
-                                      String instructions, OrderPriority priority, UUID orderedBy) {
+                                      String instructions, OrderPriority priority, UUID orderedBy,
+                                      String orderedByName, Instant orderedAt) {
         ClinicalOrder o = new ClinicalOrder();
         o.id = id;
         o.encounterId = encounterId;
@@ -81,7 +85,8 @@ public class ClinicalOrder {
         o.priority = priority;
         o.status = OrderStatus.PLACED;
         o.orderedBy = orderedBy;
-        o.orderedAt = Instant.now();
+        o.orderedByName = orderedByName;
+        o.orderedAt = orderedAt;
         return o;
     }
 
@@ -107,6 +112,7 @@ public class ClinicalOrder {
     public OrderPriority getPriority() { return priority; }
     public OrderStatus getStatus() { return status; }
     public UUID getOrderedBy() { return orderedBy; }
+    public String getOrderedByName() { return orderedByName; }
     public Instant getOrderedAt() { return orderedAt; }
     public String getOverrideReason() { return overrideReason; }
 }

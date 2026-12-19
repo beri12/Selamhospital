@@ -1,6 +1,6 @@
 package health.selam.hms.clinical.orders;
 
-import health.selam.hms.clinical.Workplace;
+import health.selam.hms.common.tenant.Workplace;
 import health.selam.hms.clinical.consultation.ConsultationService;
 import health.selam.hms.clinical.consultation.EncounterStore;
 import health.selam.hms.clinical.consultation.EncounterStore.EncounterRow;
@@ -13,6 +13,11 @@ import health.selam.hms.common.error.NotFoundException;
 import health.selam.hms.common.outbox.OutboxRecorder;
 import health.selam.hms.common.patient.PatientDirectory;
 import health.selam.hms.common.tenant.TenantContext;
+import health.selam.hms.clinical.labtests.LabTestReferences;
+import health.selam.hms.clinical.labtests.LabTestReferences.LabTest;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -25,7 +30,9 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Orders placed from a consultation. A medication order passes the allergy
  * check first; a blocked one goes ahead only with a written reason, stored on
- * the order. No other service acts on these orders yet.
+ * the order. A laboratory order names a test the laboratory offers, from the
+ * copy of its catalogue kept here; the laboratory service acts on it from the
+ * OrderPlaced event.
  */
 @Service
 public class OrderService {
@@ -37,14 +44,18 @@ public class OrderService {
     private final PrescribingSafetyService safety;
     private final PatientDirectory patients;
     private final OutboxRecorder outbox;
+    private final LabTestReferences labTests;
+    private final Clock clock;
 
     public OrderService(EncounterStore encounters, ClinicalOrderRepository orders, PrescribingSafetyService safety,
-                        PatientDirectory patients, OutboxRecorder outbox) {
+                        PatientDirectory patients, OutboxRecorder outbox, LabTestReferences labTests, Clock clock) {
         this.encounters = encounters;
         this.orders = orders;
         this.safety = safety;
         this.patients = patients;
         this.outbox = outbox;
+        this.labTests = labTests;
+        this.clock = clock;
     }
 
     @Transactional
@@ -56,6 +67,17 @@ public class OrderService {
         patients.requireActive(encounter.patientId());
         if (!encounter.open()) {
             throw new ConflictException("ENCOUNTER_CLOSED", "Orders are placed from an open consultation only.");
+        }
+
+        String itemName = request.itemName().strip();
+        if (request.orderType() == OrderType.LABORATORY) {
+            LabTest test = labTests.byCode(p.organizationId(), request.itemCode()).orElseThrow(() ->
+                    new ConflictException("LAB_TEST_UNKNOWN", "The laboratory does not offer a test with the code "
+                            + request.itemCode() + ". Choose one from the laboratory's list."));
+            if (!test.active()) {
+                throw new ConflictException("LAB_TEST_INACTIVE", test.name() + " is not offered at present.");
+            }
+            itemName = test.name();
         }
 
         String warning = null;
@@ -71,7 +93,8 @@ public class OrderService {
 
         ClinicalOrder order = ClinicalOrder.place(UUID.randomUUID(), encounterId, encounter.patientId(),
                 p.organizationId(), encounter.facilityId(), request.orderType(), request.itemCode(),
-                request.itemName(), request.instructions(), request.priority(), p.userId());
+                itemName, request.instructions(), request.priority(), p.userId(), Workplace.signedInName(),
+                Instant.now(clock).truncatedTo(ChronoUnit.MICROS));
         if (!isBlank(request.safetyOverrideReason())) {
             order.recordSafetyOverride(request.safetyOverrideReason());
             log.warn("Safety override on order {} by {}", order.getId(), p.userId());
@@ -87,7 +110,10 @@ public class OrderService {
         event.put("orderType", order.getOrderType().name());
         event.put("itemCode", order.getItemCode());
         event.put("priority", order.getPriority().name());
-        outbox.record(ConsultationService.AGGREGATE, encounterId, "OrderPlaced", 1, event);
+        event.put("orderedBy", p.userId().toString());
+        event.put("orderedByName", order.getOrderedByName());
+        event.put("orderedAt", order.getOrderedAt().toString());
+        outbox.record(ConsultationService.AGGREGATE, encounterId, "OrderPlaced", 2, event);
         return OrderDtos.OrderResponse.from(order, warning);
     }
 

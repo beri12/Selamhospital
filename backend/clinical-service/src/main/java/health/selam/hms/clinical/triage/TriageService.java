@@ -1,6 +1,6 @@
 package health.selam.hms.clinical.triage;
 
-import health.selam.hms.clinical.Workplace;
+import health.selam.hms.common.tenant.Workplace;
 import health.selam.hms.clinical.domain.VitalSignRules;
 import health.selam.hms.clinical.triage.TriageDtos.RecordTriageRequest;
 import health.selam.hms.clinical.triage.TriageDtos.TriageView;

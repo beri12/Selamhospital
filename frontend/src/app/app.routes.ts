@@ -61,9 +61,14 @@ export const routes: Routes = [
   },
   {
     path: 'laboratory',
-    canActivate: [roleGuard('LAB_TECHNICIAN', 'PATHOLOGIST')],
+    canActivate: [permissionGuard('lab.collect', 'lab.process', 'lab.verify')],
     loadComponent: () =>
       import('./features/laboratory/worklist.component').then((m) => m.WorklistComponent)
+  },
+  {
+    path: 'laboratory/tests',
+    canActivate: [permissionGuard('lab.catalogue.manage')],
+    loadComponent: () => import('./features/laboratory/lab-tests.component').then((m) => m.LabTestsComponent)
   },
   {
     path: 'organisation',

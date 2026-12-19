@@ -6,6 +6,7 @@ import { AuthService } from '../../core/auth/auth.service';
 import { FacilityDirectory } from '../../core/organization/facility-directory.service';
 import { PatientSummary, TriageLevel, dayAndTime, words } from '../appointments/appointment.models';
 import { AppointmentService, refusal } from '../appointments/appointment.service';
+import { LabOrdersPanelComponent } from '../laboratory/lab-orders-panel.component';
 import { FLAG_TEXT, VITAL_FIELDS, Vital, Vitals } from '../triage/triage.models';
 import {
   CodingSystem, Diagnosis, DiagnosisRank, Encounter, EncounterSummary, Note, SECTIONS, Section
@@ -37,7 +38,7 @@ interface SectionState {
 @Component({
   selector: 'selam-consultation',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink],
+  imports: [CommonModule, FormsModule, RouterLink, LabOrdersPanelComponent],
   template: `
     <div class="flex flex-col gap-5 max-w-5xl">
       <div class="flex flex-wrap items-center gap-3">
@@ -193,6 +194,8 @@ interface SectionState {
           }
         </section>
 
+        <selam-lab-orders [encounterId]="e.id" [open]="open(e)" [zone]="zone()" />
+
         <!-- Signing and cancelling -->
         @if (open(e) && canSign) {
           @if (isMine(e)) {
@@ -303,7 +306,7 @@ export class ConsultationComponent implements OnInit {
   readonly busy = signal(false);
   readonly error = signal<string | null>(null);
   readonly otherConsultations = computed(() => this.consultations().filter((c) => c.id !== this.encounter()?.id));
-  private readonly zone = computed(() => {
+  readonly zone = computed(() => {
     const id = this.auth.facilityId();
     return id ? this.directory.byId().get(id)?.timeZone : undefined;
   });
