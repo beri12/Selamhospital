@@ -28,6 +28,10 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import health.selam.hms.patient.facility.FacilityReference;
+import health.selam.hms.patient.facility.FacilityReferences;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -35,12 +39,13 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Printing patient cards, and opening a record from a card at the desk.
  *
- * Both barcodes on the card carry the master identifier, not the MRN. MRNs are
- * numbered per facility and every facility starts at MRN-000001, so an MRN
- * barcode scanned at another branch would open a different person there. The
- * master identifier is unique across the organisation and carries a check
- * character. A typed MRN is still accepted, but only at the facility that
- * issued it.
+ * Both barcodes on the card carry the master identifier, not the MRN. It is
+ * unique across the organisation and carries a check character, so a misread
+ * scan is refused rather than opening someone else. MRNs from before facility
+ * codes (MRN-000123) repeat at every facility, and older cards show them. A
+ * typed MRN is accepted too: one with a facility code (BOLE-000123) from
+ * anywhere in the organisation, one from before facility codes only at the
+ * facility that issued it.
  */
 @Service
 public class PatientCardService {
@@ -48,13 +53,19 @@ public class PatientCardService {
     /** A chain of merges longer than this is a data problem, not something to follow silently. */
     private static final int LONGEST_MERGE_CHAIN = 5;
 
+    /** Facility code (letters, digits, hyphens), a hyphen, then the number. The last hyphen splits them. */
+    private static final Pattern MRN_SHAPE = Pattern.compile("([A-Z0-9][A-Z0-9-]*)-([0-9]{6,})");
+    private static final String LEGACY_MRN_PREFIX = "MRN";
+
     private final PatientRepository patients;
     private final PatientIdentifierRepository identifiers;
     private final PatientCardIssueRepository cards;
     private final Clock clock;
+    private final FacilityReferences facilities;
 
     public PatientCardService(PatientRepository patients, PatientIdentifierRepository identifiers,
-                              PatientCardIssueRepository cards, Clock clock) {
+                              PatientCardIssueRepository cards, Clock clock, FacilityReferences facilities) {
+        this.facilities = facilities;
         this.patients = patients;
         this.identifiers = identifiers;
         this.cards = cards;
@@ -135,12 +146,8 @@ public class PatientCardService {
                 matched = IdentifierType.MASTER.name();
             }
             case NOT_MASTER -> {
-                if (principal.facilityId() == null) {
-                    throw new ConflictException("NO_FACILITY_SELECTED",
-                            "An MRN belongs to one facility. Choose the facility you are working at first.");
-                }
-                found = identifiers.findAtFacility(principal.organizationId(), principal.facilityId(),
-                                IdentifierType.MRN, value)
+                UUID facility = mrnFacility(principal, value);
+                found = identifiers.findAtFacility(principal.organizationId(), facility, IdentifierType.MRN, value)
                         .orElseThrow(PatientCardService::unknownNumber);
                 matched = IdentifierType.MRN.name();
             }
@@ -161,6 +168,32 @@ public class PatientCardService {
         }
         requireAccess(current);
         return new LookupResponse(current.getId(), matched, mergedFrom, PatientResponse.from(current));
+    }
+
+    /**
+     * Which facility issued an MRN. BOLE-000123 names its facility by code, so
+     * it resolves from any desk in the organisation. MRN-000123, from before
+     * facility codes, only means something where it was issued, so it is read
+     * at the facility the user is working at.
+     */
+    private UUID mrnFacility(TenantContext.Principal principal, String value) {
+        Matcher m = MRN_SHAPE.matcher(value);
+        if (!m.matches()) {
+            throw invalid();
+        }
+        String prefix = m.group(1);
+        Optional<FacilityReference> byCode = facilities.findByCode(principal.organizationId(), prefix);
+        if (byCode.isPresent()) {
+            return byCode.get().facilityId();
+        }
+        if (!LEGACY_MRN_PREFIX.equals(prefix)) {
+            throw unknownNumber();
+        }
+        if (principal.facilityId() == null) {
+            throw new ConflictException("NO_FACILITY_SELECTED",
+                    "An MRN written MRN-... belongs to one facility. Choose the facility you are working at first.");
+        }
+        return principal.facilityId();
     }
 
     /** The MRN of the facility printing the card, else the one from the patient's home facility, else the oldest. */

@@ -13,6 +13,7 @@ import health.selam.hms.patient.service.PatientService;
 import java.time.LocalDate;
 import java.util.Set;
 import java.util.UUID;
+import health.selam.hms.patient.facility.FacilityReferences;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -43,16 +44,21 @@ class PatientRegistrationIT {
         registry.add("spring.datasource.username", postgres::getUsername);
         registry.add("spring.datasource.password", postgres::getPassword);
         registry.add("spring.kafka.bootstrap-servers", () -> "localhost:9092");
+        registry.add("spring.kafka.listener.auto-startup", () -> "false");
     }
 
     @Autowired
     private PatientService service;
+
+    @Autowired
+    private FacilityReferences facilities;
 
     private final UUID organizationId = UUID.randomUUID();
     private final UUID facilityId = UUID.randomUUID();
 
     @BeforeEach
     void setTenant() {
+        TestFacilities.open(facilities, organizationId, facilityId, "REG-1");
         TenantContext.set(new TenantContext.Principal(
                 UUID.randomUUID(), organizationId, facilityId, Set.of(facilityId),
                 Set.of("RECEPTIONIST"), false));
@@ -75,7 +81,8 @@ class PatientRegistrationIT {
 
         assertThat(response.id()).isNotNull();
         assertThat(response.fullName()).isEqualTo("Hanna Bekele Tadesse");
-        assertThat(response.identifiers()).anyMatch(i -> i.type().equals("MRN"));
+        // The MRN names its facility by code, so it means the same at every desk.
+        assertThat(response.identifiers()).anyMatch(i -> i.type().equals("MRN") && i.value().matches("REG-1-\\d{6}"));
         assertThat(response.identifiers()).anyMatch(i -> i.type().equals("MASTER"));
     }
 

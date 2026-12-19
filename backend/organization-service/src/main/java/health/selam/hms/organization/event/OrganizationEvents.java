@@ -18,7 +18,16 @@ public final class OrganizationEvents {
     public record FacilityRegistered(UUID facilityId, UUID organizationId, UUID parentId, String code, String name,
                                      String type, String timeZone) {}
 
-    public record FacilityChanged(UUID facilityId, UUID organizationId, String name, String status, String timeZone) {}
+    /**
+     * Version 2 carries the facility's whole state, not just what changed. The
+     * facility topic is compacted, so this may be the only event a new consumer
+     * ever sees for a facility, and it must be enough on its own.
+     */
+    public record FacilityChanged(UUID facilityId, UUID organizationId, UUID parentId, String code, String name,
+                                  String type, String status, String timeZone) {}
+
+    /** Version of {@link FacilityChanged}: 2 added parentId, code and type. */
+    public static final int FACILITY_CHANGED_VERSION = 2;
 
     public record TariffApproved(UUID tariffId, UUID organizationId, UUID serviceId, String serviceCode,
                                  UUID facilityId, String payerCategory, BigDecimal amount, String currency,

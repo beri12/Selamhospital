@@ -223,6 +223,23 @@ class OrganizationApiIT {
         ResponseEntity<String> inactiveDept = call(HttpMethod.POST, "/api/v1/departments/" + opd + "/locations",
                 boleAdmin, Map.of("code", "OPD-2", "name", "Room 2", "type", "CONSULTATION_ROOM"));
         assertThat(code(inactiveDept)).isEqualTo("DEPARTMENT_INACTIVE");
+
+        // Closing a branch publishes its whole state, so a consumer that has only this event still knows it.
+        UUID lab = UUID.fromString(read(call(HttpMethod.GET, "/api/v1/facilities/" + branch + "/departments",
+                admin, null)).path("data").get(0).path("id").asText());
+        call(HttpMethod.POST, "/api/v1/departments/" + lab + "/deactivate", admin, null);
+        assertThat(call(HttpMethod.POST, "/api/v1/facilities/" + branch + "/deactivate", admin, null)
+                .getStatusCode()).isEqualTo(HttpStatus.OK);
+        Map<String, Object> changed = jdbc.queryForMap("""
+                SELECT event_version, payload->>'code' AS code, payload->>'status' AS status,
+                       payload->>'type' AS type, payload->>'parentId' AS parent
+                FROM outbox_event WHERE aggregate_id = ? AND event_type = 'FacilityChanged'
+                ORDER BY occurred_at DESC LIMIT 1""", branch);
+        assertThat(changed.get("event_version")).isEqualTo(2);
+        assertThat(changed.get("status")).isEqualTo("INACTIVE");
+        assertThat(changed.get("code")).isNotNull();
+        assertThat(changed.get("type")).isNotNull();
+        assertThat(changed.get("parent")).isEqualTo(bole.toString());
     }
 
     @Test

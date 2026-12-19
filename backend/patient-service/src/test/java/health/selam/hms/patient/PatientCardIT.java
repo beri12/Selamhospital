@@ -13,6 +13,9 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import health.selam.hms.patient.facility.FacilityReference;
+import health.selam.hms.patient.facility.FacilityReferences;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -64,6 +67,7 @@ class PatientCardIT {
         registry.add("spring.datasource.username", postgres::getUsername);
         registry.add("spring.datasource.password", postgres::getPassword);
         registry.add("spring.kafka.producer.properties.max.block.ms", () -> "50");
+        registry.add("spring.kafka.listener.auto-startup", () -> "false");
     }
 
     @TestConfiguration
@@ -86,12 +90,39 @@ class PatientCardIT {
     @Autowired
     JdbcTemplate jdbc;
 
+    @Autowired
+    FacilityReferences facilities;
+
     final UUID org = UUID.randomUUID();
     final UUID bole = UUID.randomUUID();
     final UUID piassa = UUID.randomUUID();
 
+    @BeforeEach
+    void facilitiesKnown() {
+        TestFacilities.open(facilities, org, bole, "BOLE");
+        TestFacilities.open(facilities, org, piassa, "PIASSA");
+    }
+
     String at(UUID facility, String role) {
         return token(KEYS, ISSUER, org, facility, List.of(facility), List.of(role));
+    }
+
+    @Test
+    @DisplayName("Registration needs a facility the organisation service has announced, and an open one")
+    void registrationNeedsAKnownOpenFacility() {
+        UUID unknown = UUID.randomUUID();
+        assertThat(code(send(HttpMethod.POST, "/api/v1/patients", at(unknown, "RECEPTIONIST"),
+                registration("Abel", "Mamo")))).isEqualTo("FACILITY_NOT_KNOWN");
+
+        // Another organisation's facility is unknown here, even if the token names it.
+        String borrowed = token(KEYS, ISSUER, UUID.randomUUID(), bole, List.of(bole), List.of("RECEPTIONIST"));
+        assertThat(code(send(HttpMethod.POST, "/api/v1/patients", borrowed, registration("Abel", "Mamo"))))
+                .isEqualTo("FACILITY_NOT_KNOWN");
+
+        facilities.apply(new FacilityReference(piassa, org, null, "PIASSA", "Piassa hospital", "HOSPITAL",
+                "INACTIVE"), java.time.Instant.parse("2026-06-01T00:00:00Z"));
+        assertThat(code(send(HttpMethod.POST, "/api/v1/patients", at(piassa, "RECEPTIONIST"),
+                registration("Abel", "Mamo")))).isEqualTo("FACILITY_INACTIVE");
     }
 
     @Test
@@ -138,7 +169,7 @@ class PatientCardIT {
     }
 
     @Test
-    @DisplayName("A card number opens the right record: the master identifier anywhere, an MRN only where it was issued")
+    @DisplayName("A card number or an MRN opens the right record from any desk; old MRNs only where they were issued")
     void lookUpByCardNumber() throws Exception {
         String boleDesk = at(bole, "RECEPTIONIST");
         String piassaDesk = at(piassa, "RECEPTIONIST");
@@ -147,10 +178,19 @@ class PatientCardIT {
         String master = identifier(tsion, "MASTER");
         String boleMrn = identifier(tsion, "MRN");
 
-        // Both branches number from one: the same MRN names two different people.
-        assertThat(boleMrn).isEqualTo(identifier(dawit, "MRN"));
+        // Both branches number from one, but each MRN names its facility, so they never collide.
+        assertThat(boleMrn).isEqualTo("BOLE-000001");
+        assertThat(identifier(dawit, "MRN")).isEqualTo("PIASSA-000001");
         assertThat(lookedUp(boleDesk, boleMrn)).isEqualTo(tsion.path("id").asText());
-        assertThat(lookedUp(piassaDesk, boleMrn)).isEqualTo(dawit.path("id").asText());
+        assertThat(lookedUp(boleDesk, "bole-000001")).isEqualTo(tsion.path("id").asText());
+        // Typed at Piassa, the Bole MRN finds Tsion's record, and the usual branch rule decides.
+        assertThat(get("/api/v1/patients/lookup?identifier=" + boleMrn, piassaDesk).getStatusCode())
+                .isEqualTo(HttpStatus.FORBIDDEN);
+        String bothBranches = token(KEYS, ISSUER, org, piassa, List.of(bole, piassa), List.of("RECEPTIONIST"));
+        assertThat(lookedUp(bothBranches, boleMrn)).isEqualTo(tsion.path("id").asText());
+        assertThat(code(get("/api/v1/patients/lookup?identifier=KALITY-000001", boleDesk)))
+                .isEqualTo("CARD_NUMBER_NOT_FOUND");
+        assertThat(code(get("/api/v1/patients/lookup?identifier=Tsion", boleDesk))).isEqualTo("CARD_NUMBER_INVALID");
 
         assertThat(lookedUp(boleDesk, master)).isEqualTo(tsion.path("id").asText());
         assertThat(lookedUp(boleDesk, "  " + master.toLowerCase() + "\t")).isEqualTo(tsion.path("id").asText());
@@ -172,6 +212,13 @@ class PatientCardIT {
         ResponseEntity<String> elsewhere = get("/api/v1/patients/lookup?identifier=" + master, stranger);
         assertThat(elsewhere.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
         assertThat(code(elsewhere)).isEqualTo("CARD_NUMBER_NOT_FOUND");
+
+        // An MRN from before facility codes means something only where it was issued.
+        jdbc.update("UPDATE patient_identifiers SET identifier_value = 'MRN-000001' WHERE identifier_value = ? "
+                + "AND facility_id = ?::uuid", boleMrn, bole.toString());
+        assertThat(lookedUp(boleDesk, "MRN-000001")).isEqualTo(tsion.path("id").asText());
+        assertThat(code(get("/api/v1/patients/lookup?identifier=MRN-000001", piassaDesk)))
+                .isEqualTo("CARD_NUMBER_NOT_FOUND");
 
         // A card printed before the check character existed still opens its record.
         jdbc.update("UPDATE patient_identifiers SET identifier_value = 'SLM-0A1B2C3D' "
@@ -203,6 +250,13 @@ class PatientCardIT {
     // ---------------------------------------------------------------------------------------------
 
     JsonNode register(String token, String first, String last) {
+        ResponseEntity<String> r = send(HttpMethod.POST, "/api/v1/patients?acceptPossibleDuplicate=true", token,
+                registration(first, last));
+        assertThat(r.getStatusCode()).as(r.getBody()).isEqualTo(HttpStatus.CREATED);
+        return read(r).path("data");
+    }
+
+    static Map<String, Object> registration(String first, String last) {
         Map<String, Object> body = new HashMap<>();
         body.put("firstName", first);
         body.put("lastName", last);
@@ -212,9 +266,7 @@ class PatientCardIT {
         body.put("phone", "+2519" + (10000000 + (int) (Math.random() * 89999999)));
         body.put("consentToShareAcrossBranches", true);
         body.put("consentToSms", false);
-        ResponseEntity<String> r = send(HttpMethod.POST, "/api/v1/patients?acceptPossibleDuplicate=true", token, body);
-        assertThat(r.getStatusCode()).as(r.getBody()).isEqualTo(HttpStatus.CREATED);
-        return read(r).path("data");
+        return body;
     }
 
     static String identifier(JsonNode patient, String type) {

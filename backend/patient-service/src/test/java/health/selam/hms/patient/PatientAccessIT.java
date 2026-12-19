@@ -15,6 +15,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import health.selam.hms.patient.facility.FacilityReferences;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -70,6 +72,7 @@ class PatientAccessIT {
         registry.add("spring.datasource.url", postgres::getJdbcUrl);
         registry.add("spring.datasource.username", postgres::getUsername);
         registry.add("spring.datasource.password", postgres::getPassword);
+        registry.add("spring.kafka.listener.auto-startup", () -> "false");
     }
 
     /** Stands in for the identity service's key set, which is fetched over HTTP in a running system. */
@@ -94,6 +97,15 @@ class PatientAccessIT {
 
     @Autowired
     private ObjectMapper json;
+
+    @Autowired
+    private FacilityReferences facilities;
+
+    @BeforeEach
+    void facilitiesKnown() {
+        TestFacilities.open(facilities, ORG, BOLE, "BOLE");
+        TestFacilities.open(facilities, ORG, PIASSA, "PIASSA");
+    }
 
     @Test
     @DisplayName("No token, a token from another signer, or another issuer: all 401")

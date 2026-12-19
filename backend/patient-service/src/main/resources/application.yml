@@ -29,6 +29,10 @@ spring:
         enable.idempotence: true
         max.block.ms: ${KAFKA_MAX_BLOCK_MS:2000}
         max.in.flight.requests.per.connection: 1
+    consumer:
+      group-id: patient-service
+      auto-offset-reset: earliest
+      enable-auto-commit: false
   security:
     oauth2:
       resourceserver:

@@ -7,6 +7,8 @@ import health.selam.hms.common.error.NotFoundException;
 import health.selam.hms.common.outbox.OutboxRecorder;
 import health.selam.hms.common.tenant.TenantContext;
 import health.selam.hms.patient.domain.IdentifierType;
+import health.selam.hms.patient.facility.FacilityReference;
+import health.selam.hms.patient.facility.FacilityReferences;
 import health.selam.hms.patient.domain.MasterIdentifier;
 import health.selam.hms.patient.repository.PatientIdentifierRepository;
 import health.selam.hms.patient.domain.Patient;
@@ -38,13 +40,16 @@ public class PatientService {
     private final MedicalRecordNumberGenerator mrnGenerator;
     private final OutboxRecorder outbox;
     private final PatientIdentifierRepository identifiers;
+    private final FacilityReferences facilities;
 
     public PatientService(PatientRepository repository,
                           DuplicateDetectionService duplicates,
                           MedicalRecordNumberGenerator mrnGenerator,
                           OutboxRecorder outbox,
-                          PatientIdentifierRepository identifiers) {
+                          PatientIdentifierRepository identifiers,
+                          FacilityReferences facilities) {
         this.identifiers = identifiers;
+        this.facilities = facilities;
         this.repository = repository;
         this.duplicates = duplicates;
         this.mrnGenerator = mrnGenerator;
@@ -62,7 +67,11 @@ public class PatientService {
     public PatientResponse register(RegisterPatientRequest request, boolean acceptPossibleDuplicate) {
         TenantContext.Principal principal = TenantContext.require();
         UUID facilityId = request.primaryFacilityId() != null ? request.primaryFacilityId() : principal.facilityId();
+        if (facilityId == null) {
+            throw new ConflictException("NO_FACILITY_SELECTED", "Choose the facility you are working at first.");
+        }
         requireFacilityAccess(facilityId);
+        FacilityReference facility = facilities.requireOpen(principal.organizationId(), facilityId);
 
         List<DuplicateCandidate> candidates = duplicates.findCandidates(principal.organizationId(), request);
         boolean strongMatch = candidates.stream().anyMatch(c -> c.scorePercent() >= 85);
@@ -78,7 +87,7 @@ public class PatientService {
                 request.dateOfBirth(), request.dateOfBirthEstimated(), request.sex(),
                 request.phone(), request.email(), request.nationalIdentifier(), request.preferredLanguage());
 
-        String mrn = mrnGenerator.next(facilityId, "MRN");
+        String mrn = mrnGenerator.next(facilityId, facility.code());
         String master = unusedMasterIdentifier();
         patient.addIdentifier(new PatientIdentifier(UUID.randomUUID(), facilityId, IdentifierType.MRN, mrn));
         patient.addIdentifier(new PatientIdentifier(UUID.randomUUID(), null, IdentifierType.MASTER, master));

@@ -63,10 +63,21 @@ Written to the outbox in the same transaction and published to Kafka:
 
 | Topic | Event | For |
 |---|---|---|
-| `selam.facility` | `FacilityRegistered`, `FacilityChanged` | identity (checking assignments), every service showing facility names |
-| `selam.tariff` | `TariffApproved`, `TariffClosed` | billing's price cache |
+| `selam.facility` (compacted) | `FacilityRegistered` v1, `FacilityChanged` v2 | the patient service (MRN prefixes, refusing unknown or closed facilities); identity (checking assignments, not yet) |
+| `selam.tariff` | `TariffApproved`, `TariffClosed` | billing's price cache (not yet) |
 
-Nothing consumes them yet.
+Every message is keyed by its aggregate, so one facility's events stay in
+order. Every message carries these headers from the shared outbox publisher:
+`selam_event_id`, `selam_event_type`, `selam_event_version`,
+`selam_organization_id`, `selam_occurred_at`, and `selam_correlation_id` when
+there is one.
+
+**Every facility event carries the facility's whole state:** id,
+organisation, parent, code, name, type, and status and time zone.
+`FacilityChanged` version 1 carried only name, status and time zone. Version 2
+adds parent, code and type. The topic is compacted, which keeps only the
+latest event per facility, so that event must be enough on its own for a
+service that starts years later. Facility codes never change.
 
 ## Facility switching
 

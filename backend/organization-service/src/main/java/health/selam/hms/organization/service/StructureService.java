@@ -281,9 +281,10 @@ public class StructureService {
     }
 
     private void recordChange(Facility f) {
-        outbox.record(OrganizationEvents.FACILITY, f.getId(), "FacilityChanged", 1,
-                new OrganizationEvents.FacilityChanged(f.getId(), f.getOrganizationId(), f.getName(),
-                        f.getStatus().name(), f.getTimeZone()));
+        outbox.record(OrganizationEvents.FACILITY, f.getId(), "FacilityChanged",
+                OrganizationEvents.FACILITY_CHANGED_VERSION,
+                new OrganizationEvents.FacilityChanged(f.getId(), f.getOrganizationId(), f.getParentId(),
+                        f.getCode(), f.getName(), f.getType().name(), f.getStatus().name(), f.getTimeZone()));
     }
 
     private static void requireActive(Facility facility) {

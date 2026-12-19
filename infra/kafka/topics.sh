@@ -10,6 +10,17 @@ create () {
     --config retention.ms="${4:-2592000000}" --config min.insync.replicas=1
 }
 
+# Reference data: compacted, so the latest event for every key is kept for as
+# long as the topic exists. A service started years later still learns every
+# facility. Each event therefore carries the whole state of its aggregate.
+create_compacted () {
+  kafka-topics.sh --bootstrap-server "$BROKER" --create --if-not-exists \
+    --topic "$1" --partitions "${2:-3}" --replication-factor "${3:-1}" \
+    --config cleanup.policy=compact --config min.insync.replicas=1
+}
+
+create_compacted selam.facility 3 1
+create selam.tariff 3 1 31536000000
 create selam.patient 6 1 7776000000
 create selam.clinical 12 1 7776000000
 create selam.laboratory 6 1 7776000000
