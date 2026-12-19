@@ -13,7 +13,7 @@ import health.selam.hms.patient.service.PatientService;
 import java.time.LocalDate;
 import java.util.Set;
 import java.util.UUID;
-import health.selam.hms.patient.facility.FacilityReferences;
+import health.selam.hms.common.facility.FacilityReferences;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;

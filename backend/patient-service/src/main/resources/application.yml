@@ -52,6 +52,10 @@ selam:
   events:
     topic-prefix: selam
     publish-interval-ms: 2000
+  facilities:
+    # Keep a copy of the organisation's facilities from selam.facility
+    # (health.selam.hms.common.facility). Needs the facility_reference table.
+    reference: true
   facility-mode: ${FACILITY_MODE:cloud}
 
 management:

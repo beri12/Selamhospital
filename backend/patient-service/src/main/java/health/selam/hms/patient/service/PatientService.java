@@ -7,8 +7,8 @@ import health.selam.hms.common.error.NotFoundException;
 import health.selam.hms.common.outbox.OutboxRecorder;
 import health.selam.hms.common.tenant.TenantContext;
 import health.selam.hms.patient.domain.IdentifierType;
-import health.selam.hms.patient.facility.FacilityReference;
-import health.selam.hms.patient.facility.FacilityReferences;
+import health.selam.hms.common.facility.FacilityReference;
+import health.selam.hms.common.facility.FacilityReferences;
 import health.selam.hms.patient.domain.MasterIdentifier;
 import health.selam.hms.patient.repository.PatientIdentifierRepository;
 import health.selam.hms.patient.domain.Patient;
@@ -71,7 +71,8 @@ public class PatientService {
             throw new ConflictException("NO_FACILITY_SELECTED", "Choose the facility you are working at first.");
         }
         requireFacilityAccess(facilityId);
-        FacilityReference facility = facilities.requireOpen(principal.organizationId(), facilityId);
+        FacilityReference facility = facilities.requireOpen(principal.organizationId(), facilityId,
+                "Patients cannot be registered there.");
 
         List<DuplicateCandidate> candidates = duplicates.findCandidates(principal.organizationId(), request);
         boolean strongMatch = candidates.stream().anyMatch(c -> c.scorePercent() >= 85);

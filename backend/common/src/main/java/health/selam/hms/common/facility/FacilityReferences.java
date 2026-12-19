@@ -1,10 +1,14 @@
-package health.selam.hms.patient.facility;
+package health.selam.hms.common.facility;
 
 import health.selam.hms.common.error.ConflictException;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.Collection;
+import java.util.HashSet;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
@@ -12,6 +16,7 @@ import org.springframework.stereotype.Repository;
 
 /** Reads and keeps the facility_reference table. */
 @Repository
+@ConditionalOnProperty(prefix = "selam.facilities", name = "reference", havingValue = "true")
 public class FacilityReferences {
 
     private static final RowMapper<FacilityReference> ROW = (rs, n) -> new FacilityReference(
@@ -61,17 +66,33 @@ public class FacilityReferences {
     }
 
     /**
-     * The facility a patient is being registered at: it must be one the
-     * organisation service has told us about, in the caller's organisation,
-     * and open. Anything else is refused, because the MRN would have no
-     * facility code and could be confused with another facility's.
+     * Of these facilities, the ones known to be closed. A facility not known
+     * here is not in the answer.
      */
-    public FacilityReference requireOpen(UUID organizationId, UUID facilityId) {
+    public Set<UUID> closedAmong(UUID organizationId, Collection<UUID> facilityIds) {
+        if (facilityIds.isEmpty()) {
+            return Set.of();
+        }
+        return new HashSet<>(jdbc.queryForList("""
+                SELECT facility_id FROM facility_reference
+                WHERE organization_id = :org AND facility_id IN (:ids) AND status <> 'ACTIVE'""",
+                new MapSqlParameterSource("org", organizationId).addValue("ids", facilityIds), UUID.class));
+    }
+
+    /**
+     * A facility something new is about to happen at: it must be one the
+     * organisation service has told us about, in the caller's organisation,
+     * and open.
+     *
+     * @param refused what cannot be done at a closed facility, as a sentence,
+     *                such as "Patients cannot be registered there."
+     */
+    public FacilityReference requireOpen(UUID organizationId, UUID facilityId, String refused) {
         FacilityReference f = find(organizationId, facilityId).orElseThrow(() -> new ConflictException(
-                "FACILITY_NOT_KNOWN", "Patient registration does not know this facility yet. If it was set up "
-                        + "in the last few minutes, try again shortly; otherwise ask an administrator to check it."));
+                "FACILITY_NOT_KNOWN", "This facility is not known here yet. If it was set up in the last few "
+                        + "minutes, try again shortly; otherwise ask an administrator to check it."));
         if (!f.active()) {
-            throw new ConflictException("FACILITY_INACTIVE", f.name() + " is closed. Patients cannot be registered there.");
+            throw new ConflictException("FACILITY_INACTIVE", f.name() + " is closed. " + refused);
         }
         return f;
     }

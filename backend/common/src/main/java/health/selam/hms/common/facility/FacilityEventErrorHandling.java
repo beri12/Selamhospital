@@ -1,9 +1,10 @@
-package health.selam.hms.patient.facility;
+package health.selam.hms.common.facility;
 
 import org.apache.kafka.common.TopicPartition;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.kafka.core.KafkaTemplate;
@@ -14,13 +15,18 @@ import org.springframework.util.backoff.ExponentialBackOff;
 /**
  * An unreadable event goes straight to the dead letter topic with the reason in
  * its headers. Anything else, such as the database being down, is retried with
- * growing pauses until it succeeds: skipping a facility event would leave
- * registration refusing a facility that exists, or accepting one that closed.
+ * growing pauses until it succeeds: skipping a facility event would leave a
+ * service refusing a facility that exists, or accepting one that closed.
+ *
+ * This is the error handler of every listener in the service, so a service
+ * that turns facility references on must not also declare its own.
  */
 @Configuration
-public class EventConsumerConfig {
+@ConditionalOnProperty(prefix = "selam.facilities", name = "reference", havingValue = "true")
 
-    private static final Logger log = LoggerFactory.getLogger(EventConsumerConfig.class);
+public class FacilityEventErrorHandling {
+
+    private static final Logger log = LoggerFactory.getLogger(FacilityEventErrorHandling.class);
 
     @Bean
     DefaultErrorHandler eventErrorHandler(KafkaTemplate<String, String> kafka,

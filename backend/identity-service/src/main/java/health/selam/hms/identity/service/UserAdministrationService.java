@@ -42,6 +42,9 @@ import org.springframework.transaction.annotation.Transactional;
  * 2. Facility. An administrator below organisation level can only grant
  *    facilities they hold themselves, and can only act on users whose every
  *    facility they hold.
+ *
+ * Every facility granted must also exist in the organisation and be open
+ * ({@link FacilityAccess}).
  */
 @Service
 public class UserAdministrationService {
@@ -59,12 +62,14 @@ public class UserAdministrationService {
     private final MfaService mfa;
     private final OutboxRecorder outbox;
     private final SecurityEvents securityEvents;
+    private final FacilityAccess facilityAccess;
 
     public UserAdministrationService(UserRepository users, RoleRepository roles, PermissionRepository permissions,
                                      SessionRepository sessions, LoginAttemptRepository attempts,
                                      PasswordEncoder passwordEncoder, PasswordPolicy passwordPolicy,
                                      AuthenticationService authentication, MfaService mfa,
-                                     OutboxRecorder outbox, SecurityEvents securityEvents) {
+                                     OutboxRecorder outbox, SecurityEvents securityEvents,
+                                     FacilityAccess facilityAccess) {
         this.users = users;
         this.roles = roles;
         this.permissions = permissions;
@@ -76,6 +81,7 @@ public class UserAdministrationService {
         this.mfa = mfa;
         this.outbox = outbox;
         this.securityEvents = securityEvents;
+        this.facilityAccess = facilityAccess;
     }
 
     @Transactional
@@ -89,6 +95,7 @@ public class UserAdministrationService {
         Set<Role> granted = resolveGrantableRoles(actor, request.roles());
         Set<UUID> facilities = request.facilityIds() == null ? Set.of() : request.facilityIds();
         requireGrantableFacilities(actor, facilities, request.primaryFacilityId());
+        facilityAccess.requireGrantable(actor.organizationId(), facilities);
 
         String temporary = passwordPolicy.generateTemporary();
         UserAccount user = UserAccount.create(UUID.randomUUID(), actor.organizationId(), username,
@@ -202,6 +209,14 @@ public class UserAdministrationService {
         UserAccount user = load(userId);
         requireCanManage(actor, user, true);
         requireGrantableFacilities(actor, facilityIds, primary);
+        // Only what is being added is checked: a facility that closed while the
+        // user held it can stay, so removing other access is never blocked by it.
+        Set<UUID> added = new HashSet<>(facilityIds);
+        added.removeAll(user.facilityIds());
+        if (primary != null && !primary.equals(user.primaryFacility().orElse(null))) {
+            added.add(primary);
+        }
+        facilityAccess.requireGrantable(actor.organizationId(), added);
         user.replaceFacilities(facilityIds, primary);
         recordAccessChange(user);
         return UserDtos.UserView.from(user, Instant.now());

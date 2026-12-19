@@ -1,4 +1,4 @@
-package health.selam.hms.patient.facility;
+package health.selam.hms.common.facility;
 
 /** An event that will never be readable. It goes to the dead letter topic, unchanged, with this message. */
 public class InvalidEventException extends RuntimeException {

@@ -15,6 +15,7 @@ import java.util.ArrayList;
 import java.util.Base64;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.security.oauth2.jose.jws.SignatureAlgorithm;
 import org.springframework.security.oauth2.jwt.JwsHeader;
@@ -48,7 +49,11 @@ public class TokenService {
         this.refreshTokens = refreshTokens;
     }
 
-    public IssuedTokens issue(UserAccount user, AccessSession session, Instant now) {
+    /**
+     * @param allowedFacilities the facilities the user can work at now: those
+     *                          assigned, less any known to be closed
+     */
+    public IssuedTokens issue(UserAccount user, AccessSession session, Set<UUID> allowedFacilities, Instant now) {
         Instant accessExpiry = now.plus(props.accessTokenTtl());
         List<String> amr = new ArrayList<>(List.of("pwd"));
         if (session.isMfaVerified()) {
@@ -63,7 +68,7 @@ public class TokenService {
                 .expiresAt(accessExpiry)
                 .claim("sid", session.getId().toString())
                 .claim("organization_id", user.getOrganizationId().toString())
-                .claim("allowed_facilities", user.facilityIds().stream().map(UUID::toString).toList())
+                .claim("allowed_facilities", allowedFacilities.stream().map(UUID::toString).toList())
                 .claim("roles", List.copyOf(user.roleCodes()))
                 .claim("permissions", List.copyOf(user.permissionCodes()))
                 .claim("name", user.getFullName())

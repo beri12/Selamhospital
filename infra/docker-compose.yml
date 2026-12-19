@@ -102,6 +102,7 @@ services:
     ports: ["8081:8081"]
     depends_on:
       postgres: { condition: service_healthy }
+      kafka: { condition: service_started }
 
   organization-service:
     build: { context: ../backend, dockerfile: organization-service/Dockerfile }

@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import health.selam.hms.common.facility.FacilityReference;
+import health.selam.hms.common.facility.FacilityReferences;
 import health.selam.hms.identity.security.Totp;
 import java.time.Instant;
 import java.util.HashMap;
@@ -26,6 +28,7 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.containers.PostgreSQLContainer;
@@ -46,6 +49,9 @@ class IdentityApiIT {
     private static final String ADMIN_PASSWORD = "a long admin pass phrase";
     private static final UUID BOLE = UUID.randomUUID();
     private static final UUID PIASSA = UUID.randomUUID();
+    private static final UUID KALITY = UUID.randomUUID();   // closed
+    private static final UUID ELSEWHERE = UUID.randomUUID(); // another organisation's
+    private static final Instant SEEDED = Instant.parse("2026-01-01T00:00:00Z");
 
     // Started here rather than by the extension: with one test instance per class,
     // Spring builds the context before the extension would start the container.
@@ -63,6 +69,8 @@ class IdentityApiIT {
         registry.add("selam.identity.keys.allow-ephemeral", () -> "true");
         // No broker in this test: fail fast instead of waiting on Kafka for every audit record.
         registry.add("spring.kafka.producer.properties.max.block.ms", () -> "50");
+        // Facilities are seeded below; FacilityEventsIT covers them arriving from Kafka.
+        registry.add("spring.kafka.listener.auto-startup", () -> "false");
         registry.add("selam.identity.bootstrap.organization-code", () -> ORG);
         registry.add("selam.identity.bootstrap.organization-name", () -> "Addis General Hospital Group");
         registry.add("selam.identity.bootstrap.admin-username", () -> ADMIN);
@@ -75,12 +83,29 @@ class IdentityApiIT {
     @Autowired
     private ObjectMapper json;
 
+    @Autowired
+    private FacilityReferences facilities;
+
+    @Autowired
+    private JdbcTemplate jdbc;
+
     private String adminToken;
+
+    private UUID orgId;
 
     @BeforeAll
     void noRedirects() {
         // HttpURLConnection cannot read a 401 body; the java.net.http client can.
         http.getRestTemplate().setRequestFactory(new org.springframework.http.client.JdkClientHttpRequestFactory());
+    }
+
+    @BeforeAll
+    void facilities() {
+        orgId = jdbc.queryForObject("SELECT id FROM organizations_ref WHERE code = ?", UUID.class, ORG);
+        facility(BOLE, orgId, "BOLE", "ACTIVE", SEEDED);
+        facility(PIASSA, orgId, "PIASSA", "ACTIVE", SEEDED);
+        facility(KALITY, orgId, "KALITY", "INACTIVE", SEEDED);
+        facility(ELSEWHERE, UUID.randomUUID(), "OTHER", "ACTIVE", SEEDED);
     }
 
     @Test
@@ -322,6 +347,66 @@ class IdentityApiIT {
     }
 
     @Test
+    @Order(14)
+    @DisplayName("Only known, open facilities of the organisation can be assigned; a closed one leaves the token")
+    void facilityChecks() throws Exception {
+        assertThat(code(post("/api/v1/users", adminToken,
+                user("f.unknown", List.of("NURSE"), List.of(UUID.randomUUID()), null))))
+                .isEqualTo("FACILITY_NOT_KNOWN");
+        assertThat(code(post("/api/v1/users", adminToken,
+                user("f.foreign", List.of("NURSE"), List.of(ELSEWHERE), null))))
+                .as("another organisation's facility").isEqualTo("FACILITY_NOT_KNOWN");
+        ResponseEntity<String> closed = post("/api/v1/users", adminToken,
+                user("f.closed", List.of("NURSE"), List.of(BOLE, KALITY), BOLE));
+        assertThat(closed.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(code(closed)).isEqualTo("FACILITY_INACTIVE");
+        assertThat(userExists("f.closed")).as("nothing half created").isFalse();
+
+        String password = createUserAndActivate(adminToken, "meron.nurse", List.of("NURSE"),
+                List.of(BOLE, PIASSA), BOLE);
+        JsonNode signedIn = read(login("meron.nurse", password, null)).get("data");
+        assertThat(signedIn.get("user").get("facilityId").asText()).isEqualTo(BOLE.toString());
+        assertThat(claim(signedIn, "allowed_facilities")).containsExactlyInAnyOrder(BOLE.toString(), PIASSA.toString());
+
+        // Bole closes. At the next refresh the session moves to Piassa and Bole leaves the token.
+        facility(BOLE, orgId, "BOLE", "INACTIVE", SEEDED.plusSeconds(60));
+        JsonNode refreshed = read(post("/api/v1/auth/refresh", null,
+                Map.of("refreshToken", signedIn.get("refreshToken").asText()))).get("data");
+        assertThat(refreshed.get("user").get("facilityId").asText()).isEqualTo(PIASSA.toString());
+        assertThat(claim(refreshed, "allowed_facilities")).containsExactly(PIASSA.toString());
+        assertThat(claim(refreshed, "facility_id")).containsExactly(PIASSA.toString());
+        assertThat(refreshed.get("user").get("allowedFacilities").toString()).doesNotContain(BOLE.toString());
+        String token = refreshed.get("accessToken").asText();
+
+        ResponseEntity<String> switchBack = post("/api/v1/auth/facility", token, Map.of("facilityId", BOLE.toString()));
+        assertThat(switchBack.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(code(switchBack)).isEqualTo("FACILITY_INACTIVE");
+        Map<String, Object> atBole = new HashMap<>(Map.of("organizationCode", ORG, "username", "meron.nurse",
+                "password", password, "facilityId", BOLE.toString()));
+        assertThat(code(post("/api/v1/auth/login", null, atBole))).isEqualTo("FACILITY_INACTIVE");
+        assertThat(read(login("meron.nurse", password, null)).get("data").get("user").get("facilityId").asText())
+                .as("the primary is closed, so sign-in picks the other").isEqualTo(PIASSA.toString());
+
+        // The assignment stays, so access can still be narrowed around it; adding a closed facility cannot.
+        String id = userIdOf("meron.nurse");
+        ResponseEntity<String> narrowed = put("/api/v1/users/" + id + "/facilities", adminToken,
+                facilitiesBody(List.of(BOLE), BOLE));
+        assertThat(narrowed.getStatusCode()).as(narrowed.getBody()).isEqualTo(HttpStatus.OK);
+        assertThat(code(put("/api/v1/users/" + id + "/facilities", adminToken,
+                facilitiesBody(List.of(BOLE, KALITY), BOLE)))).isEqualTo("FACILITY_INACTIVE");
+        assertThat(code(put("/api/v1/users/" + id + "/facilities", adminToken,
+                facilitiesBody(List.of(BOLE, PIASSA), PIASSA)))).as("back to Piassa as primary").isNull();
+        assertThat(code(put("/api/v1/users/" + id + "/facilities", adminToken,
+                facilitiesBody(List.of(BOLE, PIASSA), BOLE)))).as("a closed facility cannot become primary")
+                .isEqualTo("FACILITY_INACTIVE");
+
+        // Bole reopens: access returns with no one reassigning staff.
+        facility(BOLE, orgId, "BOLE", "ACTIVE", SEEDED.plusSeconds(120));
+        JsonNode reopened = read(login("meron.nurse", password, null)).get("data");
+        assertThat(claim(reopened, "allowed_facilities")).containsExactlyInAnyOrder(BOLE.toString(), PIASSA.toString());
+    }
+
+    @Test
     @Order(13)
     @DisplayName("Drafting and approving prices are separate permissions, both held by accountants")
     void pricingPermissions() {
@@ -343,6 +428,42 @@ class IdentityApiIT {
                 "username", username, "currentPassword", temporary, "newPassword", chosen));
         assertThat(changed.getStatusCode()).as(changed.getBody()).isEqualTo(HttpStatus.OK);
         return chosen;
+    }
+
+    private void facility(UUID id, UUID org, String code, String status, Instant at) {
+        facilities.apply(new FacilityReference(id, org, null, code, code + " branch", "BRANCH", status), at);
+    }
+
+    private boolean userExists(String username) {
+        return jdbc.queryForObject("SELECT COUNT(*) FROM users WHERE username = ?", Integer.class, username) > 0;
+    }
+
+    private Map<String, Object> facilitiesBody(List<UUID> facilityIds, UUID primary) {
+        Map<String, Object> body = new HashMap<>();
+        body.put("facilityIds", facilityIds);
+        body.put("primaryFacilityId", primary);
+        return body;
+    }
+
+    /** A claim of the access token, read without checking the signature (the services check it). */
+    private List<String> claim(JsonNode tokens, String name) throws Exception {
+        String payload = tokens.get("accessToken").asText().split("\\.")[1];
+        JsonNode claims = json.readTree(java.util.Base64.getUrlDecoder().decode(payload));
+        JsonNode value = claims.get(name);
+        if (value == null) {
+            return List.of();
+        }
+        List<String> out = new java.util.ArrayList<>();
+        if (value.isArray()) {
+            value.forEach(v -> out.add(v.asText()));
+        } else {
+            out.add(value.asText());
+        }
+        return out;
+    }
+
+    private ResponseEntity<String> put(String path, String token, Object body) {
+        return http.exchange(path, HttpMethod.PUT, new HttpEntity<>(body, headers(token)), String.class);
     }
 
     private Map<String, Object> user(String username, List<String> roles, List<UUID> facilities, UUID primary) {

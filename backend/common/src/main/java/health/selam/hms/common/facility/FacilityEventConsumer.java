@@ -1,4 +1,4 @@
-package health.selam.hms.patient.facility;
+package health.selam.hms.common.facility;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -11,11 +11,18 @@ import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.common.header.Header;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Component;
 
 /**
  * Keeps facility_reference in step with the organisation service.
+ *
+ * Off unless the service sets {@code selam.facilities.reference=true}. A
+ * service that turns it on owns a facility_reference table in its own schema
+ * (see the patient service's V4 migration) and consumes selam.facility from
+ * the beginning, which is compacted so the latest state of every facility is
+ * always there to read.
  *
  * FacilityRegistered (version 1) and FacilityChanged (version 2) both carry the
  * facility's whole state. An event type this service does not use is skipped.
@@ -24,6 +31,7 @@ import org.springframework.stereotype.Component;
  * the same way rather than guessed at.
  */
 @Component
+@ConditionalOnProperty(prefix = "selam.facilities", name = "reference", havingValue = "true")
 public class FacilityEventConsumer {
 
     private static final Logger log = LoggerFactory.getLogger(FacilityEventConsumer.class);
@@ -36,8 +44,9 @@ public class FacilityEventConsumer {
         this.mapper = mapper;
     }
 
-    @KafkaListener(id = "patient-facility-reference", topics = "${selam.patient.facility-topic:selam.facility}",
-            groupId = "${spring.kafka.consumer.group-id:patient-service}")
+    @KafkaListener(id = "${spring.application.name}-facility-reference",
+            topics = "${selam.facilities.topic:selam.facility}",
+            groupId = "${spring.kafka.consumer.group-id:${spring.application.name}}")
     public void onMessage(ConsumerRecord<String, String> message) {
         String type = header(message, OutboxPublisher.EVENT_TYPE);
         if (type == null) {

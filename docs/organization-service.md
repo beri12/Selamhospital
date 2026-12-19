@@ -63,7 +63,7 @@ Written to the outbox in the same transaction and published to Kafka:
 
 | Topic | Event | For |
 |---|---|---|
-| `selam.facility` (compacted) | `FacilityRegistered` v1, `FacilityChanged` v2 | the patient service (MRN prefixes, refusing unknown or closed facilities); identity (checking assignments, not yet) |
+| `selam.facility` (compacted) | `FacilityRegistered` v1, `FacilityChanged` v2 | the patient service (MRN prefixes, refusing unknown or closed facilities); identity (what can be assigned, what a token carries) |
 | `selam.tariff` | `TariffApproved`, `TariffClosed` | billing's price cache (not yet) |
 
 Every message is keyed by its aggregate, so one facility's events stay in
@@ -78,6 +78,14 @@ organisation, parent, code, name, type, and status and time zone.
 adds parent, code and type. The topic is compacted, which keeps only the
 latest event per facility, so that event must be enough on its own for a
 service that starts years later. Facility codes never change.
+
+A service keeps its copy with the shared consumer in
+`common/.../facility`: set `selam.facilities.reference=true` and add a
+`facility_reference` table to its own schema (the patient service's V4 or
+identity's V4 migration). The consumer skips event types it does not use,
+ignores an event older than the state it holds, and sends unreadable events
+to `selam.dlq`. It installs the service's Kafka error handler, so a service
+that turns it on declares no other.
 
 ## Facility switching
 

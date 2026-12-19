@@ -1,8 +1,8 @@
-package health.selam.hms.patient.facility;
+package health.selam.hms.common.facility;
 
 import java.util.UUID;
 
-/** A facility as the patient service knows it. */
+/** A facility as a service other than the organisation service knows it. */
 public record FacilityReference(UUID facilityId, UUID organizationId, UUID parentId, String code, String name,
                                 String type, String status) {
 

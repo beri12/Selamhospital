@@ -29,7 +29,7 @@ This session made the platform real at its foundation:
 |---|---|---|
 | Backend compiles | No | Yes |
 | Services that boot against PostgreSQL | 0 of 12 | 12 of 12 |
-| Tests run by `mvn verify` | 22 unit, integration tests never run | 120, all passing |
+| Tests run by `mvn verify` | 22 unit, integration tests never run | 122, all passing |
 | Identity service | schema only | sign-in, tokens, MFA, lockout, sessions, user administration |
 | Gateway accepts sign-in | No | Yes |
 | Gateway routes that can match | 9 of 13 | 13 of 13 |
@@ -227,6 +227,10 @@ Fixed this session (verified):
   now issues RS256 tokens with JWKS, Argon2id passwords, lockout, TOTP,
   refresh rotation with reuse detection, session revocation, forced first
   password change, and rank and facility rules against privilege escalation.
+- Identity accepted any facility identifier an administrator typed, and kept
+  closed facilities in tokens. It now keeps a copy of the organisation's
+  facilities from `selam.facility`, grants only known, open ones, and leaves
+  closed ones out of tokens (`docs/security.md`, Authorisation).
 - `TenantFilter` never ran inside the security chain, so the tenant context
   would have been empty on every request.
 - Roles in the token were never mapped to authorities, so every role check
@@ -253,21 +257,16 @@ Open items, in priority order:
    `break_glass=false` always.
 3. **Cross-branch search** returns organisation-wide results to any
    authenticated user. It should apply the consent flag and role.
-4. **Facility assignments are not checked against the organisation
-   service.** Identity accepts any facility identifier an administrator
-   assigns. Identity should consume `FacilityRegistered` and `FacilityChanged`
-   and refuse unknown or inactive facilities, as the patient service now does
-   for registration (`patient-service/.../facility`).
-5. Access tokens remain valid up to 15 minutes after logout or suspension. That
+4. Access tokens remain valid up to 15 minutes after logout or suspension. That
    is the accepted cost of stateless tokens; reduce the lifetime or add a
    revocation list if it proves too long.
-6. Self-service password recovery needs the notification service (SMS or
+5. Self-service password recovery needs the notification service (SMS or
    email). Administrators can reset passwords today.
-7. Signing-key rotation: one key at a time. JWKS can already publish several;
+6. Signing-key rotation: one key at a time. JWKS can already publish several;
    rotation procedure to be written.
-8. Requests refused by `@PreAuthorize` before any audited method runs are not
+7. Requests refused by `@PreAuthorize` before any audited method runs are not
    in the audit trail. A security-layer handler should record them.
-9. No legal or regulatory review has been done. Nothing here should be read as
+8. No legal or regulatory review has been done. Nothing here should be read as
    compliance with Ethiopian law, GDPR or any other regime.
 
 ## 8. Integration assessment
@@ -289,7 +288,7 @@ test environment from the provider.
 
 | Phase 1 capability | Backend | API | Angular | Tests | Status |
 |---|---|---|---|---|---|
-| Identity and access | Done | Done | Sign-in done | 25 + 7 web | **Done (backend)** |
+| Identity and access | Done | Done | Sign-in done | 29 + 7 web | **Done (backend)**; facility assignments checked against the organisation |
 | Organisation, facilities, catalogue, tariffs | Done | Done | Done | 8 unit, 3 HTTP | **Done**; billing does not read prices yet |
 | Patient registration, MRN, duplicates | Done | Done | Form exists, verified in browser | 11 | **Working** |
 | Patient card and barcode | Done | Done | Done | 5 unit, 4 HTTP, 2 Kafka, 5 web, browser check | **Done**; see `docs/patient-card.md`. MRNs carry the facility code |
@@ -313,7 +312,7 @@ booked or billed until facilities and tariffs have an owner.
 2. Angular builds, signs in, refreshes tokens, shows role navigation. *Done.*
 3. Organisation service: hospitals, branches, departments, rooms, service
    catalogue and tariffs, with facility switching in the workstation. *Done.*
-   Still to do: identity checks assignments against its facilities.
+   Identity checks assignments against its facilities. *Done.*
 4. Audit consumer, with audit moved onto the outbox. *Done.*
 5. Patient card: printable card, both barcodes carrying the master identifier
    with a check character, and scan-to-open in
@@ -341,7 +340,7 @@ booked or billed until facilities and tariffs have an owner.
 Tests now run by `mvn verify` (unit tests by surefire, `*IT` by failsafe against
 PostgreSQL 16 in Testcontainers):
 
-- identity: 14 unit, 13 HTTP integration
+- identity: 14 unit, 14 HTTP integration, 1 facility events with Kafka
 - organisation: 8 tariff rule, 3 HTTP integration
 - patient: 7 unit, 4 registration integration, 5 HTTP access integration, 4 card integration, 2 facility events with Kafka
 - gateway: 22 routing and edge security

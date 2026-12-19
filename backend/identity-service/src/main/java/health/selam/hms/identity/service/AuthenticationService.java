@@ -61,6 +61,7 @@ public class AuthenticationService {
     private final SecretCipher cipher;
     private final SecurityEvents securityEvents;
     private final IdentityProperties props;
+    private final FacilityAccess facilityAccess;
     private final String dummyHash;
 
     public AuthenticationService(OrganizationRepository organizations, UserRepository users,
@@ -68,7 +69,7 @@ public class AuthenticationService {
                                  MfaRepository mfa, LoginAttemptRepository attempts,
                                  PasswordEncoder passwordEncoder, PasswordPolicy passwordPolicy,
                                  TokenService tokens, SecretCipher cipher, SecurityEvents securityEvents,
-                                 IdentityProperties props) {
+                                 IdentityProperties props, FacilityAccess facilityAccess) {
         this.organizations = organizations;
         this.users = users;
         this.sessions = sessions;
@@ -81,6 +82,7 @@ public class AuthenticationService {
         this.cipher = cipher;
         this.securityEvents = securityEvents;
         this.props = props;
+        this.facilityAccess = facilityAccess;
         // Compared against when the user does not exist, so a missing account
         // costs the same time as a wrong password and cannot be told apart.
         this.dummyHash = passwordEncoder.encode("not-a-real-password-" + UUID.randomUUID());
@@ -120,7 +122,8 @@ public class AuthenticationService {
             mfaVerified = true;
         }
 
-        UUID facilityId = chooseFacility(user, request.facilityId());
+        Set<UUID> workable = facilityAccess.workable(user);
+        UUID facilityId = chooseFacility(user, request.facilityId(), workable);
         AccessSession session = sessions.save(new AccessSession(UUID.randomUUID(), user.getId(),
                 user.getOrganizationId(), facilityId, client.deviceId(), client.ipAddress(), client.userAgent(),
                 mfaVerified, now));
@@ -129,13 +132,13 @@ public class AuthenticationService {
         securityEvents.record("SIGN_IN", user.getId(), user.getOrganizationId(), facilityId, user.getId());
         log.info("User {} signed in, session {}", user.getId(), session.getId());
 
-        return response(user, session, tokens.issue(user, session, now), totp.isPresent());
+        return response(user, session, workable, tokens.issue(user, session, workable, now), totp.isPresent());
     }
 
     /**
      * Exchanges a refresh token for a new pair. Roles, permissions and
-     * facilities are read again, so an administrator's change reaches the user
-     * within one access token lifetime.
+     * facilities are read again, so an administrator's change, or a facility
+     * closing, reaches the user within one access token lifetime.
      */
     @Transactional(noRollbackFor = DomainException.class)
     public AuthDtos.TokenResponse refresh(String presentedToken) {
@@ -167,13 +170,19 @@ public class AuthenticationService {
 
         token.markRotated(now);
         session.touch(now);
-        if (session.getFacilityId() != null && !user.hasFacility(session.getFacilityId())) {
-            // The facility was withdrawn since sign-in. The session continues at the primary facility.
-            session.moveToFacility(user.primaryFacility().orElse(null));
+        Set<UUID> workable = facilityAccess.workable(user);
+        if (session.getFacilityId() != null && !workable.contains(session.getFacilityId())) {
+            // The facility was withdrawn or closed since sign-in. The session
+            // continues at the primary facility, or another the user still has.
+            UUID from = session.getFacilityId();
+            UUID to = facilityAccess.defaultFacility(user, workable).orElse(null);
+            session.moveToFacility(to);
+            securityEvents.record("FACILITY_WITHDRAWN", user.getId(), user.getOrganizationId(), to, user.getId());
+            log.info("Session {} moved from facility {} to {}: no longer workable", session.getId(), from, to);
         }
         boolean enrolled = mfa.findByUserIdAndMethodType(user.getId(), MfaMethod.TOTP)
                 .filter(MfaMethod::isConfirmed).isPresent();
-        return response(user, session, tokens.issue(user, session, now), enrolled);
+        return response(user, session, workable, tokens.issue(user, session, workable, now), enrolled);
     }
 
     /**
@@ -192,10 +201,8 @@ public class AuthenticationService {
         if (user.signInBlocker(now).isPresent()) {
             throw new UnauthorizedException("SESSION_ENDED", "This session has ended. Sign in again.");
         }
-        if (!user.hasFacility(facilityId)) {
-            throw new DomainException("FACILITY_NOT_ASSIGNED", "You are not assigned to that facility.",
-                    HttpStatus.FORBIDDEN);
-        }
+        Set<UUID> workable = facilityAccess.workable(user);
+        facilityAccess.requireWorkable(user, facilityId, workable);
         UUID from = session.getFacilityId();
         refreshTokens.revokeSession(session.getId(), now);
         session.moveToFacility(facilityId);
@@ -204,7 +211,7 @@ public class AuthenticationService {
         log.info("Session {} moved from facility {} to {}", session.getId(), from, facilityId);
         boolean enrolled = mfa.findByUserIdAndMethodType(user.getId(), MfaMethod.TOTP)
                 .filter(MfaMethod::isConfirmed).isPresent();
-        return response(user, session, tokens.issue(user, session, now), enrolled);
+        return response(user, session, workable, tokens.issue(user, session, workable, now), enrolled);
     }
 
     @Transactional
@@ -257,7 +264,7 @@ public class AuthenticationService {
                 .orElseThrow(() -> new NotFoundException("USER_NOT_FOUND", "No such user."));
         boolean enrolled = mfa.findByUserIdAndMethodType(userId, MfaMethod.TOTP)
                 .filter(MfaMethod::isConfirmed).isPresent();
-        return profile(user, facilityId, sessionId, enrolled);
+        return profile(user, facilityAccess.workable(user), facilityId, sessionId, enrolled);
     }
 
     @Transactional(readOnly = true)
@@ -336,28 +343,26 @@ public class AuthenticationService {
         user.changePassword(passwordEncoder.encode(newPassword), now);
     }
 
-    private UUID chooseFacility(UserAccount user, UUID requested) {
+    private UUID chooseFacility(UserAccount user, UUID requested, Set<UUID> workable) {
         if (requested != null) {
-            if (!user.hasFacility(requested)) {
-                throw new DomainException("FACILITY_NOT_ASSIGNED",
-                        "You are not assigned to that facility.", HttpStatus.FORBIDDEN);
-            }
+            facilityAccess.requireWorkable(user, requested, workable);
             return requested;
         }
-        return user.primaryFacility().orElse(null);
+        return facilityAccess.defaultFacility(user, workable).orElse(null);
     }
 
-    private AuthDtos.TokenResponse response(UserAccount user, AccessSession session,
+    private AuthDtos.TokenResponse response(UserAccount user, AccessSession session, Set<UUID> workable,
                                             TokenService.IssuedTokens issued, boolean mfaEnrolled) {
         return new AuthDtos.TokenResponse(issued.accessToken(), "Bearer",
                 Duration.between(Instant.now(), issued.accessTokenExpiresAt()).toSeconds(),
                 issued.accessTokenExpiresAt(), issued.refreshToken(), issued.refreshTokenExpiresAt(),
-                profile(user, session.getFacilityId(), session.getId(), mfaEnrolled));
+                profile(user, workable, session.getFacilityId(), session.getId(), mfaEnrolled));
     }
 
-    private static AuthDtos.UserProfile profile(UserAccount user, UUID facilityId, UUID sessionId, boolean mfaEnrolled) {
+    private static AuthDtos.UserProfile profile(UserAccount user, Set<UUID> workable, UUID facilityId,
+                                                UUID sessionId, boolean mfaEnrolled) {
         return new AuthDtos.UserProfile(user.getId(), user.getUsername(), user.getFullName(),
-                user.getOrganizationId(), facilityId, List.copyOf(user.facilityIds()),
+                user.getOrganizationId(), facilityId, List.copyOf(workable),
                 List.copyOf(user.roleCodes()), List.copyOf(user.permissionCodes()), mfaEnrolled, sessionId);
     }
 

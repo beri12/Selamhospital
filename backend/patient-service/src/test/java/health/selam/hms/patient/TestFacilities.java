@@ -1,7 +1,7 @@
 package health.selam.hms.patient;
 
-import health.selam.hms.patient.facility.FacilityReference;
-import health.selam.hms.patient.facility.FacilityReferences;
+import health.selam.hms.common.facility.FacilityReference;
+import health.selam.hms.common.facility.FacilityReferences;
 import java.time.Instant;
 import java.util.UUID;
 

@@ -17,6 +17,22 @@ Three checks must all pass before a clinical read or write:
 
 1. Role. Does this role hold the capability.
 2. Facility. Is the user assigned to the facility that owns the record.
+
+Facility assignments are checked against the organisation's facilities.
+Identity keeps a copy of them from the organisation service's events.
+- **Granting:** an administrator can grant only a facility that is in that
+  copy, belongs to the organisation and is open. Otherwise the request is
+  refused with `FACILITY_NOT_KNOWN` or `FACILITY_INACTIVE`.
+- **Closing:** a facility that closes stays assigned but leaves the access
+  token at the next refresh, within fifteen minutes. A session working there
+  moves to the user's primary facility or another open one, and signing in or
+  switching to it is refused (`FACILITY_INACTIVE`). If it reopens, access
+  returns without reassigning anyone.
+- **Not yet known:** an assigned facility identity has not heard of keeps
+  working. These are assignments made before this check, or while the first
+  events are still arriving. Withholding them would sign staff out of a
+  working branch because a message is late, and every service still checks
+  its own records.
 3. Care relationship. Is the user part of the care team for this patient, or
    does the action carry a break glass justification.
 
