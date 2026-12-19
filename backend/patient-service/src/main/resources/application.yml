@@ -1,0 +1,66 @@
+spring:
+  application:
+    name: patient-service
+  datasource:
+    url: ${PATIENT_DB_URL:jdbc:postgresql://localhost:5432/patient_db}
+    username: ${PATIENT_DB_USER:patient_service}
+    password: ${PATIENT_DB_PASSWORD:change_me_locally}
+    hikari:
+      maximum-pool-size: 20
+      pool-name: patient-pool
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+    properties:
+      hibernate:
+        jdbc.time_zone: UTC
+        format_sql: false
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: true
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP:localhost:9092}
+    producer:
+      acks: all
+      retries: 10
+      properties:
+        enable.idempotence: true
+        max.in.flight.requests.per.connection: 1
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${JWT_ISSUER_URI:http://localhost:8090/realms/selam}
+
+server:
+  port: ${SERVER_PORT:8082}
+  shutdown: graceful
+  error:
+    include-stacktrace: never
+
+selam:
+  events:
+    topic-prefix: selam
+    publish-interval-ms: 2000
+  facility-mode: ${FACILITY_MODE:cloud}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  tracing:
+    sampling:
+      probability: 0.1
+
+logging:
+  pattern:
+    level: "%5p [${spring.application.name:},%X{correlationId:-}]"
+  level:
+    health.selam: INFO

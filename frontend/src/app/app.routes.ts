@@ -1,0 +1,39 @@
+import { Routes } from '@angular/router';
+import { roleGuard } from './core/auth/role.guard';
+
+/**
+ * Each role lands where its work is, which is what the role map on the design
+ * canvas describes. A receptionist opens on registration, a laboratory
+ * technician on the sample worklist.
+ */
+export const routes: Routes = [
+  { path: '', pathMatch: 'full', redirectTo: 'reception' },
+
+  {
+    path: 'reception',
+    canActivate: [roleGuard('RECEPTIONIST', 'HOSPITAL_ADMIN')],
+    loadComponent: () =>
+      import('./features/reception/registration.component').then((m) => m.RegistrationComponent)
+  },
+  {
+    path: 'queue',
+    canActivate: [roleGuard('RECEPTIONIST', 'NURSE', 'DOCTOR')],
+    loadComponent: () =>
+      import('./features/reception/queue-board.component').then((m) => m.QueueBoardComponent)
+  },
+  {
+    path: 'consultation/:encounterId',
+    canActivate: [roleGuard('DOCTOR')],
+    loadComponent: () =>
+      import('./features/clinical/consultation.component').then((m) => m.ConsultationComponent)
+  },
+  {
+    path: 'laboratory',
+    canActivate: [roleGuard('LAB_TECHNICIAN', 'PATHOLOGIST')],
+    loadComponent: () =>
+      import('./features/laboratory/worklist.component').then((m) => m.WorklistComponent)
+  },
+  { path: 'sign-in', loadComponent: () => import('./features/auth/sign-in.component').then((m) => m.SignInComponent) },
+  { path: 'not-permitted', loadComponent: () => import('./features/auth/not-permitted.component').then((m) => m.NotPermittedComponent) },
+  { path: '**', redirectTo: 'reception' }
+];

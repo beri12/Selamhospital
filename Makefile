@@ -1,0 +1,50 @@
+SHELL := /bin/bash
+
+.PHONY: infra-up infra-down backend-build backend-up backend-down frontend-dev \
+        mobile-bootstrap mobile-patient mobile-clinician mobile-test test lint
+
+infra-up:
+	docker compose -f infra/docker-compose.yml up -d postgres kafka redis minio keycloak mailhog
+
+infra-down:
+	docker compose -f infra/docker-compose.yml down
+
+backend-build:
+	cd backend && mvn -T 1C -q clean package -DskipTests
+
+backend-test:
+	cd backend && mvn -q verify
+
+backend-up:
+	docker compose -f infra/docker-compose.yml up -d gateway identity-service patient-service clinical-service laboratory-service pharmacy-service billing-service
+
+backend-down:
+	docker compose -f infra/docker-compose.yml stop gateway identity-service patient-service clinical-service laboratory-service pharmacy-service billing-service
+
+frontend-dev:
+	cd frontend && npm install && npm run start
+
+mobile-bootstrap:
+	cd mobile && dart pub global activate melos && melos bootstrap
+
+mobile-patient:
+	cd mobile/apps/selam_patient && flutter run
+
+mobile-clinician:
+	cd mobile/apps/selam_clinician && flutter run
+
+mobile-test:
+	cd mobile && melos run test
+
+mobile-analyze:
+	cd mobile && melos run analyze
+
+ai-dev:
+	cd ai-service && python -m venv .venv && . .venv/bin/activate && pip install -r requirements.txt && uvicorn app.main:app --reload --port 8000
+
+test: backend-test mobile-test
+	cd frontend && npm run test -- --watch=false
+
+lint:
+	cd backend && mvn -q spotless:check || true
+	cd frontend && npm run lint

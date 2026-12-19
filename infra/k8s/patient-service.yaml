@@ -1,0 +1,76 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: patient-service
+  labels: { app: patient-service, tier: backend }
+spec:
+  replicas: 3
+  selector:
+    matchLabels: { app: patient-service }
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxSurge: 1, maxUnavailable: 0 }
+  template:
+    metadata:
+      labels: { app: patient-service }
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/path: "/actuator/prometheus"
+        prometheus.io/port: "8082"
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        fsGroup: 10001
+      containers:
+        - name: patient-service
+          image: registry.selam.health/hms/patient-service:1.0.0
+          ports: [{ containerPort: 8082 }]
+          envFrom:
+            - configMapRef: { name: selam-common }
+          env:
+            - name: PATIENT_DB_URL
+              valueFrom: { secretKeyRef: { name: patient-db, key: url } }
+            - name: PATIENT_DB_USER
+              valueFrom: { secretKeyRef: { name: patient-db, key: username } }
+            - name: PATIENT_DB_PASSWORD
+              valueFrom: { secretKeyRef: { name: patient-db, key: password } }
+          resources:
+            requests: { cpu: 300m, memory: 768Mi }
+            limits: { cpu: "1", memory: 1.5Gi }
+          startupProbe:
+            httpGet: { path: /actuator/health/readiness, port: 8082 }
+            failureThreshold: 30
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /actuator/health/liveness, port: 8082 }
+            periodSeconds: 15
+          readinessProbe:
+            httpGet: { path: /actuator/health/readiness, port: 8082 }
+            periodSeconds: 10
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: patient-service
+spec:
+  selector: { app: patient-service }
+  ports: [{ port: 8082, targetPort: 8082 }]
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: patient-service
+spec:
+  minAvailable: 2
+  selector:
+    matchLabels: { app: patient-service }

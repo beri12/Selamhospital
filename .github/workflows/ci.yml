@@ -1,0 +1,86 @@
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { java-version: '21', distribution: 'temurin', cache: maven }
+      - name: Build and unit test
+        run: cd backend && mvn -B -q verify
+      - name: Check migrations are forward only
+        run: |
+          # A migration that has been applied in an environment is never edited.
+          # The check compares file hashes against the last release tag.
+          git fetch --tags --quiet || true
+          if git rev-parse --verify --quiet refs/tags/last-release >/dev/null; then
+            changed=$(git diff --name-only refs/tags/last-release -- '**/db/migration/*.sql' || true)
+            if [ -n "$changed" ]; then
+              echo "These migrations already shipped and must not be edited:"
+              echo "$changed"
+              exit 1
+            fi
+          fi
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: surefire-reports, path: backend/**/target/surefire-reports/** }
+
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '20', cache: npm, cache-dependency-path: frontend/package-lock.json }
+      - run: cd frontend && npm ci
+      - run: cd frontend && npm run lint
+      - run: cd frontend && npm run test -- --watch=false --browsers=ChromeHeadless
+      - run: cd frontend && npm run build
+
+  mobile:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: { flutter-version: '3.24.x', channel: stable, cache: true }
+      - run: dart pub global activate melos
+      - run: cd mobile && melos bootstrap
+      - run: cd mobile && melos run analyze
+      - run: cd mobile && melos run test
+      - name: Build the patient APK
+        run: cd mobile/apps/selam_patient && flutter build apk --debug
+      - name: Check no clinical rule was reimplemented in a screen
+        run: |
+          # Scoring and result presentation live in selam_core. A copy in an
+          # app is how two screens start disagreeing about the same patient.
+          if grep -rn "calculateNewsScore\|presentResult" mobile/apps --include=*.dart \
+             | grep -v "import" | grep -v "_test.dart" | grep "=.*{" ; then
+            echo "A clinical rule looks reimplemented inside an app. Move it to selam_core."
+            exit 1
+          fi
+
+  ai-service:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: cd ai-service && pip install -r requirements.txt pytest
+      - run: cd ai-service && python -m pytest tests -q
+
+  security:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Secret scan
+        uses: gitleaks/gitleaks-action@v2
+        env: { GITHUB_TOKEN: '${{ secrets.GITHUB_TOKEN }}' }
+      - name: Dependency review
+        uses: actions/dependency-review-action@v4
+        if: github.event_name == 'pull_request'

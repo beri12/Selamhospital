@@ -1,0 +1,46 @@
+spring:
+  application:
+    name: mobile-bff-service
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${JWT_ISSUER_URI:http://localhost:8090/realms/selam}
+
+server:
+  port: ${SERVER_PORT:8093}
+  shutdown: graceful
+  compression:
+    enabled: true
+    mime-types: application/json
+    min-response-size: 1024
+
+selam:
+  services:
+    patient: ${PATIENT_URI:http://patient-service:8082}
+    appointment: ${APPOINTMENT_URI:http://appointment-service:8083}
+    clinical: ${CLINICAL_URI:http://clinical-service:8084}
+    laboratory: ${LABORATORY_URI:http://laboratory-service:8085}
+    billing: ${BILLING_URI:http://billing-service:8087}
+
+resilience4j:
+  circuitbreaker:
+    instances:
+      domain:
+        slidingWindowSize: 20
+        failureRateThreshold: 50
+        waitDurationInOpenState: 20s
+  timelimiter:
+    instances:
+      domain:
+        timeoutDuration: 3s
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus

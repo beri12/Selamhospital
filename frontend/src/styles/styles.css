@@ -1,0 +1,30 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Values that are not utilities, taken from the design canvas. */
+:root {
+  --rail-width: 232px;
+  --topbar-height: 64px;
+  --banner-height: 72px;
+}
+
+/* Tabular numbers everywhere a column of values is read down the page. */
+.tabular-nums { font-variant-numeric: tabular-nums; }
+
+/* Focus is always visible. A clinician working by keyboard must see where they are. */
+:focus-visible {
+  outline: 3px solid #0B6E6A;
+  outline-offset: 2px;
+}
+
+/* Amharic and Tigrinya need more line height than Latin script. */
+:lang(am), :lang(ti) {
+  font-family: 'Noto Sans Ethiopic', Inter, sans-serif;
+  line-height: 1.75;
+}
+
+@media print {
+  nav, header, .no-print { display: none !important; }
+  body { background: #FFFFFF; }
+}

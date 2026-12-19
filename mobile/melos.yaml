@@ -1,0 +1,25 @@
+name: selam_mobile
+
+packages:
+  - apps/**
+  - packages/**
+
+command:
+  bootstrap:
+    runPubGetInParallel: true
+
+scripts:
+  analyze:
+    run: melos exec -- flutter analyze --fatal-infos --fatal-warnings
+    description: Static analysis across every package.
+
+  test:
+    run: melos exec --dir-exists=test -- flutter test
+    description: Unit and widget tests.
+
+  format:
+    run: melos exec -- dart format --set-exit-if-changed .
+
+  generate:
+    run: melos exec --depends-on=build_runner -- dart run build_runner build --delete-conflicting-outputs
+    description: Drift tables and Riverpod providers.

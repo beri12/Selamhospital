@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Creates the domain topics with sensible retention for a hospital.
+# Clinical events are kept long enough to rebuild a read model, audit longer.
+set -e
+BROKER=${1:-localhost:9092}
+
+create () {
+  kafka-topics.sh --bootstrap-server "$BROKER" --create --if-not-exists \
+    --topic "$1" --partitions "${2:-6}" --replication-factor "${3:-1}" \
+    --config retention.ms="${4:-2592000000}" --config min.insync.replicas=1
+}
+
+create selam.patient 6 1 7776000000
+create selam.clinical 12 1 7776000000
+create selam.laboratory 6 1 7776000000
+create selam.pharmacy 6 1 7776000000
+create selam.billing 6 1 15552000000
+create selam.insurance 3 1 15552000000
+create selam.admission 3 1 7776000000
+create selam.appointment 6 1 2592000000
+create selam.notification 3 1 604800000
+create selam.audit 12 1 31536000000
+create selam.dlq 3 1 31536000000
+
+echo "Topics created on $BROKER"

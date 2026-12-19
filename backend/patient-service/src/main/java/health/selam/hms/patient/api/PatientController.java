@@ -1,0 +1,93 @@
+package health.selam.hms.patient.api;
+
+import health.selam.hms.common.api.ApiResponse;
+import health.selam.hms.common.api.PageResponse;
+import health.selam.hms.patient.dto.DuplicateCandidate;
+import health.selam.hms.patient.dto.MergeRequest;
+import health.selam.hms.patient.dto.PatientResponse;
+import health.selam.hms.patient.dto.RegisterPatientRequest;
+import health.selam.hms.patient.dto.UpdatePatientRequest;
+import health.selam.hms.patient.service.PatientService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import java.util.List;
+import java.util.UUID;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@RequestMapping("/api/v1/patients")
+@Tag(name = "Patients", description = "Registration, search, identifiers and merges")
+public class PatientController {
+
+    private final PatientService service;
+
+    public PatientController(PatientService service) {
+        this.service = service;
+    }
+
+    @PostMapping
+    @PreAuthorize("hasAnyRole('RECEPTIONIST', 'NURSE', 'DOCTOR', 'HOSPITAL_ADMIN')")
+    @Operation(summary = "Register a patient and issue a medical record number")
+    public ResponseEntity<ApiResponse<PatientResponse>> register(
+            @Valid @RequestBody RegisterPatientRequest request,
+            @RequestParam(defaultValue = "false") boolean acceptPossibleDuplicate) {
+        PatientResponse created = service.register(request, acceptPossibleDuplicate);
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(ApiResponse.ok(created, "Patient registered"));
+    }
+
+    @PostMapping("/duplicate-check")
+    @PreAuthorize("hasAnyRole('RECEPTIONIST', 'HOSPITAL_ADMIN')")
+    @Operation(summary = "Look for possible duplicates before registering")
+    public ApiResponse<List<DuplicateCandidate>> duplicateCheck(@Valid @RequestBody RegisterPatientRequest request) {
+        return ApiResponse.ok(service.checkForDuplicates(request));
+    }
+
+    @GetMapping("/{patientId}")
+    @PreAuthorize("isAuthenticated()")
+    @Operation(summary = "Read one patient")
+    public ApiResponse<PatientResponse> findById(@PathVariable UUID patientId) {
+        return ApiResponse.ok(service.findById(patientId));
+    }
+
+    @GetMapping("/search")
+    @PreAuthorize("isAuthenticated()")
+    @Operation(summary = "Search by name, phone or national identifier")
+    public ApiResponse<PageResponse<PatientResponse>> search(
+            @RequestParam String term,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        Page<PatientResponse> result = service.search(term,
+                PageRequest.of(page, Math.min(size, 100), Sort.by("lastName", "firstName")));
+        return ApiResponse.ok(PageResponse.from(result));
+    }
+
+    @PatchMapping("/{patientId}")
+    @PreAuthorize("hasAnyRole('RECEPTIONIST', 'MEDICAL_RECORDS', 'HOSPITAL_ADMIN')")
+    @Operation(summary = "Update demographic details")
+    public ApiResponse<PatientResponse> update(@PathVariable UUID patientId,
+                                               @Valid @RequestBody UpdatePatientRequest request) {
+        return ApiResponse.ok(service.update(patientId, request), "Patient updated");
+    }
+
+    @PostMapping("/merge")
+    @PreAuthorize("hasAnyRole('MEDICAL_RECORDS', 'HOSPITAL_ADMIN')")
+    @Operation(summary = "Merge a duplicate into a surviving record")
+    public ApiResponse<PatientResponse> merge(@Valid @RequestBody MergeRequest request) {
+        return ApiResponse.ok(service.merge(request), "Records merged");
+    }
+}

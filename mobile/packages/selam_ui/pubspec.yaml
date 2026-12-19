@@ -1,0 +1,19 @@
+name: selam_ui
+description: Design tokens, theme and shared widgets for every Selam application.
+version: 1.0.0
+publish_to: none
+
+environment:
+  sdk: ">=3.4.0 <4.0.0"
+  flutter: ">=3.22.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  selam_core:
+    path: ../selam_core
+
+dev_dependencies:
+  flutter_lints: ^4.0.0
+  flutter_test:
+    sdk: flutter

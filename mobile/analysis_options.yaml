@@ -1,0 +1,22 @@
+include: package:flutter_lints/flutter.yaml
+
+analyzer:
+  errors:
+    # A clinical interface may not ship with a missing semantics label or a
+    # dangling future, so these are errors rather than hints.
+    missing_required_param: error
+    unawaited_futures: error
+    avoid_print: error
+  exclude:
+    - "**/*.g.dart"
+    - "**/*.freezed.dart"
+
+linter:
+  rules:
+    - always_declare_return_types
+    - avoid_dynamic_calls
+    - prefer_const_constructors
+    - prefer_final_locals
+    - require_trailing_commas
+    - use_build_context_synchronously
+    - sort_pub_dependencies

@@ -1,0 +1,34 @@
+groups:
+  - name: selam-clinical
+    rules:
+      - alert: OutboxBacklogGrowing
+        expr: sum(selam_outbox_pending) by (service) > 500
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "Events are not draining from {{ $labels.service }}"
+          description: "A branch may be offline, or the broker is unreachable. Clinical work continues locally."
+
+      - alert: PanicResultNotAcknowledged
+        expr: selam_lab_panic_unacknowledged_minutes > 30
+        for: 1m
+        labels: { severity: critical }
+        annotations:
+          summary: "A panic laboratory value has not been acknowledged"
+          description: "Escalate to the duty clinician immediately."
+
+      - alert: PaymentsPending
+        expr: sum(selam_payments_pending) > 10
+        for: 15m
+        labels: { severity: warning }
+        annotations:
+          summary: "Mobile money payments are stuck in pending"
+          description: "Check the provider status page before any counter takes a second payment."
+
+      - alert: SyncFailuresAtBranch
+        expr: sum(selam_sync_failed_total) by (facility) > 0
+        for: 5m
+        labels: { severity: critical }
+        annotations:
+          summary: "Records at {{ $labels.facility }} failed to synchronise"
+          description: "They are held locally and need reconciliation by the IT administrator."

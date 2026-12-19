@@ -1,0 +1,53 @@
+package health.selam.hms.patient.repository;
+
+import health.selam.hms.patient.domain.Patient;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+/**
+ * Every query is filtered on the organisation. There is deliberately no
+ * findById that ignores tenancy, because that is how cross tenant leaks happen.
+ */
+public interface PatientRepository extends JpaRepository<Patient, UUID> {
+
+    Optional<Patient> findByIdAndOrganizationId(UUID id, UUID organizationId);
+
+    @Query("""
+           select p from Patient p
+           where p.organizationId = :org
+             and p.status <> health.selam.hms.patient.domain.PatientStatus.MERGED
+             and (
+               lower(p.firstName) like lower(concat('%', :term, '%'))
+               or lower(p.lastName) like lower(concat('%', :term, '%'))
+               or p.phone like concat('%', :term, '%')
+               or p.nationalIdentifier like concat('%', :term, '%')
+             )
+           """)
+    Page<Patient> search(@Param("org") UUID organizationId, @Param("term") String term, Pageable pageable);
+
+    @Query("""
+           select p from Patient p
+           where p.organizationId = :org
+             and p.status <> health.selam.hms.patient.domain.PatientStatus.MERGED
+             and (
+               (:phone is not null and p.phone = :phone)
+               or (:nationalId is not null and p.nationalIdentifier = :nationalId)
+               or (:dob is not null and p.dateOfBirth = :dob and lower(p.lastName) = lower(:lastName))
+             )
+           """)
+    List<Patient> findPossibleDuplicates(@Param("org") UUID organizationId,
+                                         @Param("phone") String phone,
+                                         @Param("nationalId") String nationalIdentifier,
+                                         @Param("dob") LocalDate dateOfBirth,
+                                         @Param("lastName") String lastName);
+
+    @Query("select count(p) from Patient p where p.organizationId = :org and p.primaryFacilityId = :facility")
+    long countAtFacility(@Param("org") UUID organizationId, @Param("facility") UUID facilityId);
+}

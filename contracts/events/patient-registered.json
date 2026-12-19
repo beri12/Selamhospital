@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://selam.health/events/patient-registered/v1.json",
+  "title": "PatientRegistered",
+  "description": "Published when a patient record is created. Carries identifiers only, never clinical detail.",
+  "type": "object",
+  "required": ["eventId", "eventType", "eventVersion", "organizationId", "facilityId", "aggregateId", "occurredAt", "payload"],
+  "properties": {
+    "eventId": { "type": "string", "format": "uuid" },
+    "eventType": { "const": "PatientRegistered" },
+    "eventVersion": { "type": "integer", "const": 1 },
+    "organizationId": { "type": "string", "format": "uuid" },
+    "facilityId": { "type": "string", "format": "uuid" },
+    "aggregateId": { "type": "string", "format": "uuid" },
+    "correlationId": { "type": "string" },
+    "occurredAt": { "type": "string", "format": "date-time" },
+    "payload": {
+      "type": "object",
+      "required": ["patientId", "medicalRecordNumber"],
+      "properties": {
+        "patientId": { "type": "string", "format": "uuid" },
+        "medicalRecordNumber": { "type": "string" },
+        "masterIdentifier": { "type": "string" }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

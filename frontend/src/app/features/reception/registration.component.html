@@ -1,0 +1,144 @@
+<!-- Markup follows the Reception artboard on the design canvas. -->
+<div class="flex flex-wrap gap-5 items-start">
+
+  <section class="flex-[999_1_640px] min-w-0 bg-white border border-line rounded-card overflow-hidden">
+    <div class="flex flex-wrap border-b border-line">
+      @for (s of ['identity', 'contact', 'payer', 'visit']; track s; let i = $index) {
+        <button type="button"
+                (click)="step.set($any(s))"
+                [class.bg-teal-soft]="step() === s"
+                class="flex-[1_1_150px] min-h-[60px] px-[18px] flex items-center gap-3 text-left border-b-[3px]"
+                [class.border-teal]="step() === s"
+                [class.border-transparent]="step() !== s">
+          <span class="w-[26px] h-[26px] rounded-full text-xs font-bold flex items-center justify-center"
+                [class]="step() === s ? 'bg-teal text-white' : 'bg-canvas text-mute'">{{ i + 1 }}</span>
+          <span class="text-sm font-semibold" [class]="step() === s ? 'text-teal-deep' : 'text-slate'">{{ s | titlecase }}</span>
+        </button>
+      }
+    </div>
+
+    <form [formGroup]="form" class="p-7 flex flex-col gap-6">
+      <div class="grid grid-cols-3 gap-[18px]">
+        <label class="flex flex-col gap-2">
+          <span class="text-xs font-semibold text-slate">Given name</span>
+          <input formControlName="firstName" type="text"
+                 class="min-h-[44px] px-3 border border-line rounded-field text-sm">
+          @if (form.controls.firstName.touched && form.controls.firstName.invalid) {
+            <span class="text-xs font-semibold text-critical">A given name is required</span>
+          }
+        </label>
+
+        <label class="flex flex-col gap-2">
+          <span class="text-xs font-semibold text-slate">Father name</span>
+          <input formControlName="middleName" type="text"
+                 class="min-h-[44px] px-3 border border-line rounded-field text-sm">
+        </label>
+
+        <label class="flex flex-col gap-2">
+          <span class="text-xs font-semibold text-slate">Grandfather name</span>
+          <input formControlName="lastName" type="text"
+                 class="min-h-[44px] px-3 border border-line rounded-field text-sm">
+        </label>
+
+        <label class="flex flex-col gap-2">
+          <span class="text-xs font-semibold text-slate">Date of birth</span>
+          <input formControlName="dateOfBirth" type="date"
+                 class="min-h-[44px] px-3 border border-line rounded-field text-sm tabular-nums">
+        </label>
+
+        <label class="flex flex-col gap-2">
+          <span class="text-xs font-semibold text-slate">Sex</span>
+          <select formControlName="sex" class="min-h-[44px] px-3 border border-line rounded-field text-sm">
+            <option value="FEMALE">Female</option>
+            <option value="MALE">Male</option>
+            <option value="NOT_RECORDED">Not recorded</option>
+          </select>
+        </label>
+
+        <label class="flex flex-col gap-2">
+          <span class="text-xs font-semibold text-slate">Mobile</span>
+          <input formControlName="phone" type="tel" inputmode="tel"
+                 class="min-h-[44px] px-3 border border-line rounded-field text-sm tabular-nums">
+          @if (form.controls.phone.touched && form.controls.phone.invalid) {
+            <span class="text-xs font-semibold text-critical">Enter 7 to 20 digits</span>
+          }
+        </label>
+
+        <label class="flex flex-col gap-2">
+          <span class="text-xs font-semibold text-slate">Fayda national ID</span>
+          <input formControlName="nationalIdentifier" type="text"
+                 class="min-h-[44px] px-3 border border-line rounded-field text-sm tabular-nums">
+        </label>
+
+        <label class="flex flex-col gap-2">
+          <span class="text-xs font-semibold text-slate">Preferred language</span>
+          <select formControlName="preferredLanguage" class="min-h-[44px] px-3 border border-line rounded-field text-sm">
+            <option value="am">Amharic</option>
+            <option value="om">Afaan Oromoo</option>
+            <option value="ti">Tigrinya</option>
+            <option value="en">English</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="border-t border-line pt-5 flex flex-col gap-3">
+        <h2 class="text-[15px] font-bold">Consent</h2>
+        <label class="flex gap-3 items-start text-sm text-slate">
+          <input type="checkbox" formControlName="consentToShareAcrossBranches" class="w-[18px] h-[18px] mt-0.5">
+          <span>Patient consents to the sharing of their record between Selam branches for treatment.</span>
+        </label>
+        <label class="flex gap-3 items-start text-sm text-slate">
+          <input type="checkbox" formControlName="consentToSms" class="w-[18px] h-[18px] mt-0.5">
+          <span>Patient consents to appointment and result notifications by SMS.</span>
+        </label>
+      </div>
+
+      <div class="flex gap-3 justify-end">
+        <button type="button" (click)="submit(false)" [disabled]="saving()"
+                class="min-h-[44px] px-[18px] rounded-control bg-teal text-white text-sm font-bold disabled:opacity-60">
+          {{ saving() ? 'Saving' : 'Register and issue ticket' }}
+        </button>
+      </div>
+    </form>
+  </section>
+
+  <aside class="flex-[1_1_340px] min-w-[300px] flex flex-col gap-4">
+    @if (duplicates().length > 0) {
+      <div class="bg-[#FBEEE1] border border-[#EBD3B8] border-l-4 border-l-caution rounded-card p-[18px]">
+        <h2 class="text-sm font-bold text-[#8A4A12] mb-2">
+          Possible duplicates, {{ duplicates().length }} found
+        </h2>
+        <p class="text-[13px] text-[#6E4216] mb-3 leading-relaxed">
+          Register a new record only after checking these.
+        </p>
+        @for (d of duplicates(); track d.patientId) {
+          <div class="bg-white border border-[#EBD3B8] rounded-[10px] p-3 mb-2 flex items-center gap-3">
+            <div class="flex-1 min-w-0">
+              <div class="text-sm font-bold">{{ d.fullName }}</div>
+              <div class="text-xs text-mute tabular-nums">{{ d.mrn }} &nbsp;{{ d.detail }}</div>
+            </div>
+            <span class="text-xs font-bold text-[#8A4A12] tabular-nums">{{ d.scorePercent }} percent</span>
+          </div>
+        }
+        @if (strongMatch) {
+          <button type="button" (click)="submit(true)"
+                  class="w-full min-h-[40px] rounded-field border border-caution bg-white text-[#8A4A12] text-[13px] font-bold">
+            This is a different person, register anyway
+          </button>
+        }
+      </div>
+    }
+
+    @if (registered(); as patient) {
+      <div class="bg-white border border-line rounded-card p-[18px] flex flex-col gap-3">
+        <h2 class="text-sm font-bold">Registered</h2>
+        <div class="text-[15px] font-bold">{{ patient.fullName }}</div>
+        <div class="text-[13px] text-mute tabular-nums">{{ mrnOf(patient) }}</div>
+        <button type="button"
+                class="min-h-[44px] rounded-control border border-teal text-teal text-sm font-semibold">
+          Print card and queue ticket
+        </button>
+      </div>
+    }
+  </aside>
+</div>

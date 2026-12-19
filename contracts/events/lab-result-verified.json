@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://selam.health/events/lab-result-verified/v1.json",
+  "title": "LabResultVerified",
+  "description": "A result has been verified and released. The value itself stays in the laboratory service and is fetched over the API by a consumer that is allowed to see it.",
+  "type": "object",
+  "required": ["eventId", "eventType", "eventVersion", "organizationId", "occurredAt", "payload"],
+  "properties": {
+    "eventId": { "type": "string", "format": "uuid" },
+    "eventType": { "const": "LabResultVerified" },
+    "eventVersion": { "type": "integer", "const": 1 },
+    "organizationId": { "type": "string", "format": "uuid" },
+    "facilityId": { "type": "string", "format": "uuid" },
+    "occurredAt": { "type": "string", "format": "date-time" },
+    "payload": {
+      "type": "object",
+      "required": ["labOrderId", "patientId", "encounterId", "analyteCode"],
+      "properties": {
+        "labOrderId": { "type": "string", "format": "uuid" },
+        "patientId": { "type": "string", "format": "uuid" },
+        "encounterId": { "type": "string", "format": "uuid" },
+        "analyteCode": { "type": "string" },
+        "abnormalFlag": {
+          "type": "string",
+          "enum": ["NORMAL", "LOW", "HIGH", "PANIC_LOW", "PANIC_HIGH"]
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

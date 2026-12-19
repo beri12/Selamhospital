@@ -1,0 +1,152 @@
+openapi: 3.0.3
+info:
+  title: Selam HMS, patient registry
+  version: "1.0.0"
+  description: >
+    Registration, search, identifiers and merges. Every endpoint is scoped to
+    the organisation in the access token, and facility owned records are further
+    scoped to the facilities the user is assigned to.
+servers:
+  - url: https://api.selam.health/api/v1
+    description: Central cloud
+  - url: https://bole.selam.local/api/v1
+    description: Hospital local gateway, used when the wide area link is down
+security:
+  - bearerAuth: []
+paths:
+  /patients:
+    post:
+      summary: Register a patient
+      operationId: registerPatient
+      parameters:
+        - name: acceptPossibleDuplicate
+          in: query
+          schema: { type: boolean, default: false }
+          description: Set when the user has reviewed the matches and confirmed this is a different person.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RegisterPatientRequest' }
+      responses:
+        '201':
+          description: Registered
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PatientEnvelope' }
+        '409':
+          description: A very similar record already exists
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+  /patients/search:
+    get:
+      summary: Search by name, phone or national identifier
+      operationId: searchPatients
+      parameters:
+        - { name: term, in: query, required: true, schema: { type: string, minLength: 2 } }
+        - { name: page, in: query, schema: { type: integer, default: 0 } }
+        - { name: size, in: query, schema: { type: integer, default: 20, maximum: 100 } }
+      responses:
+        '200':
+          description: A page of patients
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PatientPageEnvelope' }
+  /patients/{patientId}:
+    get:
+      summary: Read one patient
+      operationId: getPatient
+      parameters:
+        - { name: patientId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The patient
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PatientEnvelope' }
+        '403':
+          description: The record belongs to a facility you are not assigned to
+        '404':
+          description: No patient with that identifier
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    RegisterPatientRequest:
+      type: object
+      required: [firstName, lastName]
+      properties:
+        firstName: { type: string, maxLength: 100 }
+        middleName: { type: string, maxLength: 100, description: Father name }
+        lastName: { type: string, maxLength: 100, description: Grandfather name }
+        dateOfBirth: { type: string, format: date }
+        dateOfBirthEstimated: { type: boolean, default: false }
+        sex: { type: string, enum: [FEMALE, MALE, OTHER, NOT_RECORDED] }
+        phone: { type: string, example: "+251 91 234 5678" }
+        email: { type: string, format: email }
+        nationalIdentifier: { type: string, description: Fayda national identity number }
+        preferredLanguage: { type: string, enum: [am, om, ti, en] }
+        primaryFacilityId: { type: string, format: uuid }
+        consentToShareAcrossBranches: { type: boolean }
+        consentToSms: { type: boolean }
+    Patient:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        fullName: { type: string }
+        dateOfBirth: { type: string, format: date }
+        ageYears: { type: integer }
+        sex: { type: string }
+        status: { type: string, enum: [ACTIVE, INACTIVE, DECEASED, MERGED] }
+        identifiers:
+          type: array
+          items:
+            type: object
+            properties:
+              type: { type: string, enum: [MRN, MASTER, FAYDA, PASSPORT, INSURANCE_MEMBER, LEGACY_PAPER] }
+              value: { type: string }
+              facilityId: { type: string, format: uuid }
+    PatientEnvelope:
+      type: object
+      properties:
+        success: { type: boolean }
+        message: { type: string }
+        data: { $ref: '#/components/schemas/Patient' }
+        timestamp: { type: string, format: date-time }
+        correlationId: { type: string }
+    PatientPageEnvelope:
+      type: object
+      properties:
+        success: { type: boolean }
+        data:
+          type: object
+          properties:
+            items:
+              type: array
+              items: { $ref: '#/components/schemas/Patient' }
+            page: { type: integer }
+            size: { type: integer }
+            totalItems: { type: integer }
+            totalPages: { type: integer }
+    ErrorEnvelope:
+      type: object
+      properties:
+        success: { type: boolean, example: false }
+        error:
+          type: object
+          properties:
+            code: { type: string, example: POSSIBLE_DUPLICATE }
+            message: { type: string }
+            details:
+              type: array
+              items:
+                type: object
+                properties:
+                  field: { type: string }
+                  message: { type: string }
+        timestamp: { type: string, format: date-time }
+        correlationId: { type: string }
