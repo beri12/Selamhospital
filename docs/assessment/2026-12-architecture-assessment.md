@@ -295,7 +295,7 @@ test environment from the provider.
 | Patient card and barcode | Done | Done | Done | 5 unit, 4 HTTP, 2 Kafka, 5 web, browser check | **Done**; see `docs/patient-card.md`. MRNs carry the facility code |
 | Appointments and reception queue | Done | Done | Done | 4 unit, 7 HTTP, 2 Kafka, 4 board web | **Done**; see `docs/appointments.md`. Reminders and cross-instance live fan-out not yet |
 | Triage | Done | Done | Done | 4 HTTP, 1 Kafka, queue rules, 3 web | **Done**; see `docs/triage.md`. Level is the nurse's; adult bands only; facility scale not configured |
-| Doctor consultation, basic EMR | Domain and API | Exists | Static | Rules only | Partial; needs HTTP tests |
+| Doctor consultation, basic EMR | Done | Done | Done | 5 HTTP, 7 web, browser check | **Done**; see `docs/consultation.md`. Codes checked for shape only; no allergies, prescriptions or order screen yet |
 | Basic laboratory | Domain and API | Exists | Worklist | Rules only | Partial; needs HTTP tests |
 | Pharmacy baseline | Domain, no API | Missing | Missing | Rules only | Partial |
 | Billing and cashier | Domain, no API | Missing | Missing | Rules only | Partial |
@@ -321,7 +321,8 @@ booked or billed until facilities and tariffs have an owner.
 6. Appointment and reception: schedules, slots, booking, check-in, queue API
    with live updates; replace the hardcoded queue board. *Done.*
 7. Triage over HTTP, with the queue following it. *Done.* Consultation over
-   HTTP, with integration tests; encounter linked to the appointment and triage.
+   HTTP, with integration tests; encounter linked to the ticket, appointment
+   and triage, signed by its doctor, addenda after. *Done.*
 8. Laboratory over HTTP: order from consultation, collect, result, verify,
    doctor review.
 9. Pharmacy API: verify prescription, dispense from batch, deduct stock.
@@ -346,8 +347,8 @@ PostgreSQL 16 in Testcontainers):
 - patient: 7 unit, 4 registration integration, 6 HTTP access integration, 4 card integration, 2 facility events with Kafka
 - gateway: 30 routing and edge security
 - appointment: 4 slot planner, 7 HTTP integration (booking, rules, concurrency, live stream, facility isolation, triage events), 3 reference and triage events with Kafka
-- clinical: 4 triage HTTP integration (recording, child patients, refusals, facility isolation)
-- Angular: 25 Karma specs, including the triage form, the queue board, the live stream client and the offline rule for live-only writes
+- clinical: 4 triage and 5 consultation HTTP integration (recording, versions, signing, database guards, facility isolation, orders)
+- Angular: 32 Karma specs, including the consultation, the triage form, the queue board, the live stream client and the offline rule for live-only writes
 - audit: 2 end-to-end integration with Kafka and PostgreSQL in Testcontainers
 - common: 5 audit aspect
 - clinical, laboratory, pharmacy, billing: the existing domain rule tests

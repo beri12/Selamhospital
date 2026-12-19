@@ -150,6 +150,10 @@ const TRIAGE_STYLE: Record<TriageLevel, string> = {
                         @if (canCall && t.status === 'CALLED') {
                           <button type="button" (click)="act(t, 'start')" [disabled]="busy()" class="min-h-[34px] px-3 rounded-field border border-line text-xs font-semibold disabled:opacity-60">In room</button>
                         }
+                        @if (canConsult && (t.status === 'CALLED' || t.status === 'IN_ROOM')) {
+                          <a routerLink="/consultation" [queryParams]="triageParams(t)" [attr.aria-label]="'Consult ticket ' + t.number"
+                             class="min-h-[34px] px-3 inline-flex items-center rounded-field bg-teal text-white text-xs font-bold">Consult</a>
+                        }
                         @if (canCall && t.status === 'IN_ROOM') {
                           <button type="button" (click)="act(t, 'complete')" [disabled]="busy()" class="min-h-[34px] px-3 rounded-field border border-line text-xs font-semibold disabled:opacity-60">Finished</button>
                         }
@@ -178,6 +182,7 @@ export class QueueBoardComponent implements OnInit {
   readonly canCall = this.auth.hasPermission('queue.call');
   readonly canManage = this.auth.hasPermission('queue.manage');
   readonly canTriage = this.auth.hasPermission('triage.record');
+  readonly canConsult = this.auth.hasPermission('encounter.sign');
   readonly words = words;
 
   readonly clinics = signal<Clinic[]>([]);

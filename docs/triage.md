@@ -124,7 +124,7 @@ board always comes from a stored assessment.
 - An early warning score. `VitalSignRules.earlyWarningScore` exists but is not
   used: it is a simplified score that has not been validated, and it should not
   drive escalation until it is replaced by an approved one.
-- Linking triage to the consultation encounter. That comes with the
-  consultation work.
+- (Done since: a consultation opened from a queue ticket links to that
+  ticket's newest triage; see `docs/consultation.md`.)
 - Triage outside a queue ticket, for example in emergency, is accepted by
   the API without a ticket, but no screen offers it yet.

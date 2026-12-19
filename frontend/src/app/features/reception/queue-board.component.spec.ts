@@ -88,6 +88,23 @@ describe('QueueBoardComponent', () => {
     backend.verify();
   });
 
+  it('offers doctors a consultation for called and in-room tickets only', () => {
+    const { fixture, backend } = setUp(['queue.call', 'encounter.sign']);
+    const links = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('a'));
+    expect(links.some((a) => a.getAttribute('aria-label') === 'Consult ticket OPDGEN-002')).withContext('waiting').toBeFalse();
+    const consult = links.find((a) => a.getAttribute('aria-label') === 'Consult ticket OPDGEN-001')!;
+    expect(consult.getAttribute('href')).toContain('/consultation?');
+    expect(consult.getAttribute('href')).toContain('ticket=t2');
+    backend.verify();
+  });
+
+  it('does not offer a consultation without the right to sign one', () => {
+    const { fixture, backend } = setUp(['queue.call', 'encounter.document']);
+    const links = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('a'));
+    expect(links.some((a) => (a.getAttribute('aria-label') ?? '').startsWith('Consult'))).toBeFalse();
+    backend.verify();
+  });
+
   it('reloads the board when the stream says the queue moved', fakeAsync(() => {
     const { stream, backend, fixture } = setUp(['triage.record']);
     stream.next('changed');

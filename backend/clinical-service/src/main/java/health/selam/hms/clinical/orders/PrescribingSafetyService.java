@@ -1,4 +1,4 @@
-package health.selam.hms.clinical.service;
+package health.selam.hms.clinical.orders;
 
 import health.selam.hms.clinical.domain.Allergy;
 import health.selam.hms.clinical.repository.AllergyRepository;

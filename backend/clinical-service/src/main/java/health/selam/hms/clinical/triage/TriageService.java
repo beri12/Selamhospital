@@ -1,13 +1,12 @@
 package health.selam.hms.clinical.triage;
 
+import health.selam.hms.clinical.Workplace;
 import health.selam.hms.clinical.domain.VitalSignRules;
 import health.selam.hms.clinical.triage.TriageDtos.RecordTriageRequest;
 import health.selam.hms.clinical.triage.TriageDtos.TriageView;
 import health.selam.hms.clinical.triage.TriageDtos.Vitals;
 import health.selam.hms.clinical.triage.TriageDtos.VitalView;
 import health.selam.hms.common.audit.Audited;
-import health.selam.hms.common.error.AccessDeniedDomainException;
-import health.selam.hms.common.error.ConflictException;
 import health.selam.hms.common.error.DomainException;
 import health.selam.hms.common.error.NotFoundException;
 import health.selam.hms.common.facility.FacilityReferences;
@@ -25,9 +24,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -42,7 +38,7 @@ public class TriageService {
 
     public static final String AGGREGATE = "triage";
     /** Adult reference bands are applied from this age; younger or unknown age, values are shown unflagged. */
-    static final int ADULT_FROM_YEARS = 18;
+    public static final int ADULT_FROM_YEARS = 18;
 
     private final TriageStore store;
     private final PatientDirectory patients;
@@ -62,7 +58,7 @@ public class TriageService {
     @Transactional
     @Audited(action = "TRIAGE_RECORD", resourceType = "triage_assessment")
     public TriageView record(RecordTriageRequest r) {
-        TenantContext.Principal p = workplace();
+        TenantContext.Principal p = Workplace.require();
         facilities.requireOpen(p.organizationId(), p.facilityId(), "Patients cannot be triaged there.");
         PatientFacts patient = patients.requireActive(r.patientId());
         boolean adult = patient.ageYears() != null && patient.ageYears() >= ADULT_FROM_YEARS;
@@ -72,7 +68,7 @@ public class TriageService {
         UUID id = UUID.randomUUID();
         store.insert(new TriageStore.NewAssessment(id, p.organizationId(), p.facilityId(), r.patientId(),
                 r.ticketId(), r.appointmentId(), r.chiefComplaint().trim(), r.level(), r.painScore(),
-                blankToNull(r.notes()), adult, p.userId(), signedInName(), now), vitals);
+                blankToNull(r.notes()), adult, p.userId(), Workplace.signedInName(), now), vitals);
 
         // Identifiers and the level only: what the queue needs, and nothing of the complaint or the vitals.
         Map<String, Object> event = new LinkedHashMap<>();
@@ -92,7 +88,7 @@ public class TriageService {
     @Transactional(readOnly = true)
     @Audited(action = "TRIAGE_READ", resourceType = "patient")
     public List<TriageView> ofPatient(UUID patientId) {
-        TenantContext.Principal p = workplace();
+        TenantContext.Principal p = Workplace.require();
         patients.requireVisible(patientId);
         return store.ofPatient(p.organizationId(), p.facilityId(), patientId, 20);
     }
@@ -100,14 +96,14 @@ public class TriageService {
     @Transactional(readOnly = true)
     @Audited(action = "TRIAGE_READ", resourceType = "triage_assessment")
     public TriageView get(UUID id) {
-        TenantContext.Principal p = workplace();
+        TenantContext.Principal p = Workplace.require();
         TriageView t = store.find(p.organizationId(), p.facilityId(), id)
                 .orElseThrow(() -> new NotFoundException("TRIAGE_NOT_FOUND", "No triage assessment with that identifier."));
         patients.requireVisible(t.patientId());
         return t;
     }
 
-    static List<VitalView> measurements(Vitals v, boolean adult) {
+    public static List<VitalView> measurements(Vitals v, boolean adult) {
         List<VitalView> out = new ArrayList<>();
         if (v == null) {
             return out;
@@ -140,22 +136,6 @@ public class TriageService {
                     + kind.range() + "). Check the number.");
         }
         out.add(new VitalView(kind, value, kind.unit(), adult ? VitalSignRules.flagFor(kind.name(), value) : null));
-    }
-
-    private static TenantContext.Principal workplace() {
-        TenantContext.Principal p = TenantContext.require();
-        if (p.facilityId() == null) {
-            throw new ConflictException("NO_FACILITY_SELECTED", "Choose the facility you are working at first.");
-        }
-        if (!TenantContext.canAccessFacility(p.facilityId())) {
-            throw new AccessDeniedDomainException("You are not assigned to that facility.");
-        }
-        return p;
-    }
-
-    private static String signedInName() {
-        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        return auth instanceof JwtAuthenticationToken jwt ? jwt.getToken().getClaimAsString("name") : null;
     }
 
     private static String blankToNull(String s) {

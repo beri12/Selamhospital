@@ -1,0 +1,113 @@
+package health.selam.hms.clinical.orders;
+
+import health.selam.hms.clinical.Workplace;
+import health.selam.hms.clinical.consultation.ConsultationService;
+import health.selam.hms.clinical.consultation.EncounterStore;
+import health.selam.hms.clinical.consultation.EncounterStore.EncounterRow;
+import health.selam.hms.clinical.domain.ClinicalOrder;
+import health.selam.hms.clinical.domain.OrderType;
+import health.selam.hms.clinical.repository.ClinicalOrderRepository;
+import health.selam.hms.common.audit.Audited;
+import health.selam.hms.common.error.ConflictException;
+import health.selam.hms.common.error.NotFoundException;
+import health.selam.hms.common.outbox.OutboxRecorder;
+import health.selam.hms.common.patient.PatientDirectory;
+import health.selam.hms.common.tenant.TenantContext;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Orders placed from a consultation. A medication order passes the allergy
+ * check first; a blocked one goes ahead only with a written reason, stored on
+ * the order. No other service acts on these orders yet.
+ */
+@Service
+public class OrderService {
+
+    private static final Logger log = LoggerFactory.getLogger(OrderService.class);
+
+    private final EncounterStore encounters;
+    private final ClinicalOrderRepository orders;
+    private final PrescribingSafetyService safety;
+    private final PatientDirectory patients;
+    private final OutboxRecorder outbox;
+
+    public OrderService(EncounterStore encounters, ClinicalOrderRepository orders, PrescribingSafetyService safety,
+                        PatientDirectory patients, OutboxRecorder outbox) {
+        this.encounters = encounters;
+        this.orders = orders;
+        this.safety = safety;
+        this.patients = patients;
+        this.outbox = outbox;
+    }
+
+    @Transactional
+    @Audited(action = "ORDER_PLACE", resourceType = "encounter")
+    public OrderDtos.OrderResponse place(UUID encounterId, OrderDtos.PlaceOrderRequest request) {
+        TenantContext.Principal p = Workplace.require();
+        EncounterRow encounter = encounters.lock(p.organizationId(), p.facilityId(), encounterId)
+                .orElseThrow(OrderService::notFound);
+        patients.requireActive(encounter.patientId());
+        if (!encounter.open()) {
+            throw new ConflictException("ENCOUNTER_CLOSED", "Orders are placed from an open consultation only.");
+        }
+
+        String warning = null;
+        if (request.orderType() == OrderType.MEDICATION) {
+            PrescribingSafetyService.SafetyVerdict verdict =
+                    safety.check(encounter.patientId(), p.organizationId(), request.itemName());
+            if (verdict.blocked() && isBlank(request.safetyOverrideReason())) {
+                throw new ConflictException("PRESCRIBING_BLOCKED", verdict.message()
+                        + " Choose an alternative, or override with a written reason.");
+            }
+            warning = verdict.message();
+        }
+
+        ClinicalOrder order = ClinicalOrder.place(UUID.randomUUID(), encounterId, encounter.patientId(),
+                p.organizationId(), encounter.facilityId(), request.orderType(), request.itemCode(),
+                request.itemName(), request.instructions(), request.priority(), p.userId());
+        if (!isBlank(request.safetyOverrideReason())) {
+            order.recordSafetyOverride(request.safetyOverrideReason());
+            log.warn("Safety override on order {} by {}", order.getId(), p.userId());
+        }
+        orders.save(order);
+
+        Map<String, Object> event = new LinkedHashMap<>();
+        event.put("orderId", order.getId().toString());
+        event.put("encounterId", encounterId.toString());
+        event.put("organizationId", p.organizationId().toString());
+        event.put("facilityId", encounter.facilityId().toString());
+        event.put("patientId", encounter.patientId().toString());
+        event.put("orderType", order.getOrderType().name());
+        event.put("itemCode", order.getItemCode());
+        event.put("priority", order.getPriority().name());
+        outbox.record(ConsultationService.AGGREGATE, encounterId, "OrderPlaced", 1, event);
+        return OrderDtos.OrderResponse.from(order, warning);
+    }
+
+    @Transactional(readOnly = true)
+    @Audited(action = "ORDER_READ", resourceType = "encounter")
+    public List<OrderDtos.OrderResponse> of(UUID encounterId) {
+        TenantContext.Principal p = Workplace.require();
+        EncounterRow encounter = encounters.find(p.organizationId(), p.facilityId(), encounterId)
+                .orElseThrow(OrderService::notFound);
+        patients.requireVisible(encounter.patientId());
+        return orders.findByEncounterIdOrderByOrderedAtAsc(encounterId).stream()
+                .map(o -> OrderDtos.OrderResponse.from(o, null))
+                .toList();
+    }
+
+    private static NotFoundException notFound() {
+        return new NotFoundException("ENCOUNTER_NOT_FOUND", "No consultation with that identifier here.");
+    }
+
+    private static boolean isBlank(String value) {
+        return value == null || value.isBlank();
+    }
+}

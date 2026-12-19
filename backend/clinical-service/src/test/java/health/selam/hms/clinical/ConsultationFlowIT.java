@@ -1,0 +1,295 @@
+package health.selam.hms.clinical;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+
+/** The doctor's consultation over HTTP: notes, diagnoses, signing, addenda and the rules around them. */
+class ConsultationFlowIT extends ClinicalIT {
+
+    UUID dawitId;
+    String dawit;       // the doctor at Bole
+    String hanna;       // another doctor at Bole
+    String meron;       // a nurse at Bole
+    String piassaDoctor;
+
+    @BeforeEach
+    void staff() {
+        dawitId = UUID.randomUUID();
+        String[] doctorPermissions = {"triage.record", "encounter.document", "encounter.sign", "order.place", "queue.call"};
+        dawit = token(dawitId, "Dr Dawit Haile", bole, List.of(bole), "DOCTOR", doctorPermissions);
+        hanna = token(UUID.randomUUID(), "Dr Hanna Girma", bole, List.of(bole), "DOCTOR", doctorPermissions);
+        meron = token(UUID.randomUUID(), "Meron Tadesse", bole, List.of(bole), "NURSE", "triage.record",
+                "encounter.document", "queue.call");
+        piassaDoctor = token(UUID.randomUUID(), "Dr Tsion", piassa, List.of(piassa), "DOCTOR", doctorPermissions);
+    }
+
+    @Test
+    @DisplayName("From the queue ticket to a signed consultation with an addendum; events carry identifiers only")
+    void consultation() {
+        UUID patient = PATIENTS.patient("ACTIVE", 52);
+        UUID ticket = UUID.randomUUID();
+        Map<String, Object> t = triage(patient, "ORANGE", "Chest tightness since this morning");
+        t.put("ticketId", ticket);
+        t.put("vitals", Map.of("pulse", 118, "systolic", 162, "diastolic", 98));
+        data(post("/api/v1/triage", meron, t));
+
+        ResponseEntity<String> opened = post("/api/v1/encounters", dawit, start(patient, ticket));
+        assertThat(opened.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        JsonNode e = data(opened);
+        String id = e.get("id").asText();
+        assertThat(e.get("status").asText()).isEqualTo("IN_PROGRESS");
+        assertThat(e.get("encounterType").asText()).isEqualTo("OUTPATIENT");
+        assertThat(e.get("clinicianName").asText()).isEqualTo("Dr Dawit Haile");
+        assertThat(e.get("triage").get("level").asText()).isEqualTo("ORANGE");
+        assertThat(e.get("triage").get("vitals")).hasSize(3);
+
+        // Pressing the button again, or another doctor opening the ticket, finds the same consultation.
+        ResponseEntity<String> again = post("/api/v1/encounters", hanna, start(patient, ticket));
+        assertThat(again.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(data(again).get("id").asText()).isEqualTo(id);
+
+        // Sections are versioned; a save from a stale view is refused rather than lost.
+        JsonNode v1 = section(data(saveNote(id, dawit, "HISTORY", "Tight chest since 06:00, no radiation.", null)), "HISTORY");
+        assertThat(v1.get("version").asInt()).isEqualTo(1);
+        assertThat(v1.get("authorName").asText()).isEqualTo("Dr Dawit Haile");
+        JsonNode v2 = section(data(saveNote(id, dawit, "HISTORY",
+                "Tight chest since 06:00, no radiation. Smoker, 20 pack-years.", v1.get("id").asText())), "HISTORY");
+        assertThat(v2.get("version").asInt()).isEqualTo(2);
+        assertThat(v2.get("supersedesId").asText()).isEqualTo(v1.get("id").asText());
+        ResponseEntity<String> stale = saveNote(id, meron, "HISTORY", "Overwrites the doctor", v1.get("id").asText());
+        assertThat(stale.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(code(stale)).isEqualTo("NOTE_CHANGED");
+        assertThat(code(saveNote(id, meron, "HISTORY", "A second first version", null))).isEqualTo("NOTE_CHANGED");
+        data(saveNote(id, meron, "NURSING", "ECG done at 08:20, given to the doctor.", null));
+        assertThat(code(saveNote(id, dawit, "ADDENDUM", "Not while open", null))).isEqualTo("NOTE_SECTION_NOT_ALLOWED");
+        JsonNode versions = data(get("/api/v1/encounters/" + id + "/notes?section=HISTORY", dawit));
+        assertThat(versions).hasSize(2);
+        assertThat(versions.get(0).get("version").asInt()).isEqualTo(2);
+
+        // Vital signs taken in the room join the consultation, checked as in triage.
+        JsonNode withVitals = data(post("/api/v1/encounters/" + id + "/vitals", dawit,
+                Map.of("systolic", 150, "diastolic", 92)));
+        assertThat(withVitals.get("vitals")).hasSize(2);
+        assertThat(code(post("/api/v1/encounters/" + id + "/vitals", dawit, Map.of("systolic", 150))))
+                .isEqualTo("BLOOD_PRESSURE_INCOMPLETE");
+
+        // Diagnoses: one primary, codes shaped like the coding system, a mistake withdrawn rather than deleted.
+        assertThat(code(diagnose(id, dawit, "ICD-11", "BA4Z", "Wrong code", "PRIMARY"))).isNull();
+        JsonNode wrong = data(get("/api/v1/encounters/" + id, dawit)).get("diagnoses").get(0);
+        assertThat(code(diagnose(id, dawit, "ICD-11", "BA00", "Essential hypertension", "PRIMARY")))
+                .isEqualTo("PRIMARY_DIAGNOSIS_EXISTS");
+        data(post("/api/v1/encounters/" + id + "/diagnoses/" + wrong.get("id").asText() + "/withdraw", dawit, null));
+        data(diagnose(id, dawit, "ICD-11", "ba00", "Essential hypertension", "PRIMARY"));
+        assertThat(code(diagnose(id, dawit, "ICD-11", "BA00", "Essential hypertension", "SECONDARY")))
+                .isEqualTo("DIAGNOSIS_DUPLICATE");
+        assertThat(code(diagnose(id, dawit, "ICD-11", "I10", "ICD-10 code under ICD-11", "SECONDARY")))
+                .isEqualTo("DIAGNOSIS_CODE_SHAPE");
+        JsonNode dx = data(diagnose(id, dawit, "ICD-10", "F17.2", "Nicotine dependence", "SECONDARY")).get("diagnoses");
+        assertThat(dx).hasSize(3);
+        assertThat(dx.get(0).get("code").asText()).isEqualTo("BA00");
+        assertThat(dx.get(0).get("rank").asText()).isEqualTo("PRIMARY");
+        assertThat(dx.get(2).get("code").asText()).isEqualTo("BA4Z");
+        assertThat(dx.get(2).get("withdrawnAt").isNull()).isFalse();
+
+        // Signing needs an explicit yes, and only the doctor who opened it signs.
+        assertThat(code(post("/api/v1/encounters/" + id + "/sign", dawit, Map.of("confirmed", false))))
+                .isEqualTo("SIGN_NOT_CONFIRMED");
+        assertThat(post("/api/v1/encounters/" + id + "/sign", hanna, Map.of("confirmed", true)).getStatusCode())
+                .isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(post("/api/v1/encounters/" + id + "/sign", meron, Map.of("confirmed", true)).getStatusCode())
+                .isEqualTo(HttpStatus.FORBIDDEN);
+        JsonNode signed = data(post("/api/v1/encounters/" + id + "/sign", dawit, Map.of("confirmed", true)));
+        assertThat(signed.get("status").asText()).isEqualTo("SIGNED");
+        assertThat(signed.get("signedByName").asText()).isEqualTo("Dr Dawit Haile");
+        assertThat(signed.get("signedAt").asText()).isEqualTo(NOW.toString());
+
+        // Signed means fixed: only addenda from here.
+        assertThat(code(saveNote(id, dawit, "PLAN", "Too late", null))).isEqualTo("ENCOUNTER_SIGNED");
+        assertThat(code(diagnose(id, dawit, "ICD-11", "1A00", "Too late", "SECONDARY"))).isEqualTo("ENCOUNTER_SIGNED");
+        assertThat(code(post("/api/v1/encounters/" + id + "/sign", dawit, Map.of("confirmed", true))))
+                .isEqualTo("ENCOUNTER_SIGNED");
+        ResponseEntity<String> addendum = post("/api/v1/encounters/" + id + "/addenda", dawit,
+                Map.of("content", "Troponin came back normal at 14:00."));
+        assertThat(addendum.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        JsonNode after = data(addendum);
+        assertThat(after.get("addenda")).hasSize(1);
+        assertThat(after.get("notes")).hasSize(2);
+
+        JsonNode history = data(get("/api/v1/encounters?patientId=" + patient, meron));
+        assertThat(history).hasSize(1);
+        assertThat(history.get(0).get("primaryDiagnosis").asText()).isEqualTo("BA00 Essential hypertension");
+
+        List<Map<String, Object>> events = jdbc.queryForList("""
+                SELECT event_type, payload::text AS payload FROM outbox_event
+                WHERE aggregate_id = ?::uuid ORDER BY occurred_at, event_type""", id);
+        assertThat(events).extracting(r -> r.get("event_type")).containsExactly("EncounterStarted", "EncounterSigned");
+        for (Map<String, Object> event : events) {
+            String payload = (String) event.get("payload");
+            assertThat(payload).contains(patient.toString(), ticket.toString())
+                    .doesNotContain("BA00", "Tight chest", "hypertension");
+        }
+    }
+
+    @Test
+    @DisplayName("Who may do what: nurses write notes but do not open, diagnose or sign; signing needs a primary diagnosis")
+    void rules() {
+        UUID patient = PATIENTS.patient("ACTIVE", 30);
+        assertThat(post("/api/v1/encounters", meron, start(patient, null)).getStatusCode())
+                .isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(post("/api/v1/encounters", desk, start(patient, null)).getStatusCode())
+                .isEqualTo(HttpStatus.FORBIDDEN);
+        String id = data(post("/api/v1/encounters", dawit, start(patient, null))).get("id").asText();
+        assertThat(get("/api/v1/encounters/" + id, desk).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+
+        // One open consultation per patient here.
+        ResponseEntity<String> second = post("/api/v1/encounters", hanna, start(patient, UUID.randomUUID()));
+        assertThat(second.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(code(second)).isEqualTo("ENCOUNTER_OPEN");
+
+        assertThat(diagnose(id, meron, "ICD-11", "CA40.Z", "Pneumonia", "PRIMARY").getStatusCode())
+                .isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(code(post("/api/v1/encounters/" + id + "/sign", dawit, Map.of("confirmed", true))))
+                .isEqualTo("DIAGNOSIS_REQUIRED");
+        data(diagnose(id, dawit, "ICD-11", "CA40.Z", "Pneumonia, unspecified", "SECONDARY"));
+        assertThat(code(post("/api/v1/encounters/" + id + "/sign", dawit, Map.of("confirmed", true))))
+                .as("a secondary diagnosis alone is not enough").isEqualTo("DIAGNOSIS_REQUIRED");
+        assertThat(code(post("/api/v1/encounters/" + id + "/addenda", dawit, Map.of("content", "x"))))
+                .isEqualTo("ENCOUNTER_NOT_SIGNED");
+
+        // Cancelling needs a reason, keeps what was written, and frees the patient for a new consultation.
+        assertThat(code(post("/api/v1/encounters/" + id + "/cancel", dawit, Map.of("reason", " "))))
+                .isEqualTo("VALIDATION_FAILED");
+        assertThat(post("/api/v1/encounters/" + id + "/cancel", hanna, Map.of("reason", "Mine now")).getStatusCode())
+                .isEqualTo(HttpStatus.FORBIDDEN);
+        JsonNode cancelled = data(post("/api/v1/encounters/" + id + "/cancel", dawit,
+                Map.of("reason", "Opened for the wrong patient")));
+        assertThat(cancelled.get("status").asText()).isEqualTo("CANCELLED");
+        assertThat(cancelled.get("diagnoses")).hasSize(1);
+        assertThat(code(saveNote(id, dawit, "PLAN", "x", null))).isEqualTo("ENCOUNTER_CANCELLED");
+        assertThat(post("/api/v1/encounters", hanna, start(patient, null)).getStatusCode())
+                .isEqualTo(HttpStatus.CREATED);
+    }
+
+    @Test
+    @DisplayName("The database itself refuses changes to what is signed, and deletion of any of it")
+    void databaseGuards() {
+        UUID patient = PATIENTS.patient("ACTIVE", 45);
+        String id = data(post("/api/v1/encounters", dawit, start(patient, null))).get("id").asText();
+        data(saveNote(id, dawit, "PLAN", "Review in two weeks", null));
+        data(diagnose(id, dawit, "ICD-11", "BA00", "Essential hypertension", "PRIMARY"));
+        assertThatThrownBy(() -> jdbc.update("DELETE FROM clinical_notes WHERE encounter_id = ?::uuid", id))
+                .hasMessageContaining("append only");
+        assertThatThrownBy(() -> jdbc.update("UPDATE clinical_notes SET content = 'x' WHERE encounter_id = ?::uuid", id))
+                .hasMessageContaining("append only");
+        assertThatThrownBy(() -> jdbc.update("UPDATE diagnoses SET diagnosis_code = 'BA01' WHERE encounter_id = ?::uuid", id))
+                .hasMessageContaining("can only be withdrawn");
+        assertThatThrownBy(() -> jdbc.update("DELETE FROM diagnoses WHERE encounter_id = ?::uuid", id))
+                .hasMessageContaining("never deleted");
+
+        data(post("/api/v1/encounters/" + id + "/sign", dawit, Map.of("confirmed", true)));
+        assertThatThrownBy(() -> jdbc.update(
+                "UPDATE encounters SET presenting_complaint = 'changed' WHERE id = ?::uuid", id))
+                .hasMessageContaining("cannot change");
+        assertThatThrownBy(() -> jdbc.update("""
+                INSERT INTO clinical_notes (id, encounter_id, organization_id, note_type, content, note_version,
+                    author_id, ai_assisted, created_at)
+                SELECT gen_random_uuid(), id, organization_id, 'PLAN', 'slipped in', 1, clinician_id, FALSE, NOW()
+                FROM encounters WHERE id = ?::uuid""", id))
+                .hasMessageContaining("takes addenda only");
+        assertThatThrownBy(() -> jdbc.update("""
+                UPDATE diagnoses SET withdrawn_at = NOW() WHERE encounter_id = ?::uuid""", id))
+                .hasMessageContaining("cannot change");
+        assertThatThrownBy(() -> jdbc.update("DELETE FROM encounters WHERE id = ?::uuid", id))
+                .hasMessageContaining("never deleted");
+    }
+
+    @Test
+    @DisplayName("Facilities, branch restrictions and the patient service are respected")
+    void isolation() {
+        UUID patient = PATIENTS.patient("ACTIVE", 60);
+        UUID ticket = UUID.randomUUID();
+        String id = data(post("/api/v1/encounters", dawit, start(patient, ticket))).get("id").asText();
+
+        assertThat(code(get("/api/v1/encounters/" + id, piassaDoctor))).isEqualTo("ENCOUNTER_NOT_FOUND");
+        assertThat(code(saveNote(id, piassaDoctor, "PLAN", "x", null))).isEqualTo("ENCOUNTER_NOT_FOUND");
+        assertThat(data(get("/api/v1/encounters?patientId=" + patient, piassaDoctor))).isEmpty();
+        assertThat(code(post("/api/v1/encounters", piassaDoctor, start(patient, ticket))))
+                .isEqualTo("ENCOUNTER_NOT_FOUND");
+        assertThat(code(post("/api/v1/encounters", dawit, start(PATIENTS.patient("ACTIVE", 20), ticket))))
+                .isEqualTo("TICKET_OTHER_PATIENT");
+
+        UUID restricted = PATIENTS.atAnotherBranch();
+        assertThat(post("/api/v1/encounters", dawit, start(restricted, null)).getStatusCode())
+                .isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(code(post("/api/v1/encounters", dawit, start(PATIENTS.patient("DECEASED", 70), null))))
+                .isEqualTo("PATIENT_DECEASED");
+
+        PATIENTS.down = true;
+        assertThat(post("/api/v1/encounters", dawit, start(PATIENTS.patient("ACTIVE", 33), null)).getStatusCode())
+                .isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
+        assertThat(get("/api/v1/encounters/" + id, dawit).getStatusCode()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
+        PATIENTS.down = false;
+        assertThat(PATIENTS.lastAuthorization).isEqualTo("Bearer " + dawit);
+    }
+
+    @Test
+    @DisplayName("Orders come from an open consultation, by those who may order")
+    void orders() {
+        UUID patient = PATIENTS.patient("ACTIVE", 38);
+        String id = data(post("/api/v1/encounters", dawit, start(patient, null))).get("id").asText();
+        Map<String, Object> order = Map.of("orderType", "LABORATORY", "itemCode", "FBC", "itemName", "Full blood count",
+                "priority", "ROUTINE");
+        ResponseEntity<String> placed = post("/api/v1/encounters/" + id + "/orders", dawit, order);
+        assertThat(placed.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        assertThat(post("/api/v1/encounters/" + id + "/orders", meron, order).getStatusCode())
+                .isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(code(post("/api/v1/encounters/" + id + "/orders", piassaDoctor, order)))
+                .isEqualTo("ENCOUNTER_NOT_FOUND");
+        assertThat(data(get("/api/v1/encounters/" + id + "/orders", meron))).hasSize(1);
+
+        data(diagnose(id, dawit, "ICD-11", "BA00", "Essential hypertension", "PRIMARY"));
+        data(post("/api/v1/encounters/" + id + "/sign", dawit, Map.of("confirmed", true)));
+        assertThat(code(post("/api/v1/encounters/" + id + "/orders", dawit, order))).isEqualTo("ENCOUNTER_CLOSED");
+    }
+
+    static Map<String, Object> start(UUID patient, UUID ticket) {
+        Map<String, Object> body = new HashMap<>();
+        body.put("patientId", patient);
+        body.put("ticketId", ticket);
+        return body;
+    }
+
+    ResponseEntity<String> saveNote(String id, String token, String section, String content, String replaces) {
+        Map<String, Object> body = new HashMap<>();
+        body.put("section", section);
+        body.put("content", content);
+        body.put("replaces", replaces);
+        return exchange(HttpMethod.PUT, "/api/v1/encounters/" + id + "/notes", token, body);
+    }
+
+    ResponseEntity<String> diagnose(String id, String token, String system, String code, String name, String rank) {
+        return post("/api/v1/encounters/" + id + "/diagnoses", token,
+                Map.of("codingSystem", system, "code", code, "name", name, "rank", rank));
+    }
+
+    static JsonNode section(JsonNode encounter, String section) {
+        for (JsonNode n : encounter.get("notes")) {
+            if (n.get("section").asText().equals(section)) {
+                return n;
+            }
+        }
+        throw new AssertionError("No " + section + " in " + encounter);
+    }
+}

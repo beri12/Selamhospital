@@ -50,10 +50,14 @@ export const routes: Routes = [
     loadComponent: () => import('./features/triage/triage.component').then((m) => m.TriageComponent)
   },
   {
+    path: 'consultation',
+    canActivate: [permissionGuard('encounter.document')],
+    loadComponent: () => import('./features/clinical/consultation.component').then((m) => m.ConsultationComponent)
+  },
+  {
     path: 'consultation/:encounterId',
-    canActivate: [roleGuard('DOCTOR')],
-    loadComponent: () =>
-      import('./features/clinical/consultation.component').then((m) => m.ConsultationComponent)
+    canActivate: [permissionGuard('encounter.document')],
+    loadComponent: () => import('./features/clinical/consultation.component').then((m) => m.ConsultationComponent)
   },
   {
     path: 'laboratory',
