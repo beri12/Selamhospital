@@ -13,6 +13,8 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 /**
  * A patient invoice. Money is always NUMERIC(19,4) and never a double, and the
@@ -40,7 +42,8 @@ public class Invoice {
     @Column(name = "invoice_number", nullable = false, length = 60)
     private String invoiceNumber;
 
-    @Column(name = "currency", nullable = false, length = 3)
+    @JdbcTypeCode(SqlTypes.CHAR)
+    @Column(name = "currency", nullable = false, length = 3, columnDefinition = "char(3)")
     private String currency;
 
     @Column(name = "subtotal", nullable = false, precision = 19, scale = 4)

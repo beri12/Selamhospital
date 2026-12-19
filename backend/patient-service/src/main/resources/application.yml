@@ -27,6 +27,7 @@ spring:
       retries: 10
       properties:
         enable.idempotence: true
+        max.block.ms: ${KAFKA_MAX_BLOCK_MS:2000}
         max.in.flight.requests.per.connection: 1
   security:
     oauth2:

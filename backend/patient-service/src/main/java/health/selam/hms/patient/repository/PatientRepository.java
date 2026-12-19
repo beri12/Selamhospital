@@ -37,9 +37,10 @@ public interface PatientRepository extends JpaRepository<Patient, UUID> {
            where p.organizationId = :org
              and p.status <> health.selam.hms.patient.domain.PatientStatus.MERGED
              and (
-               (:phone is not null and p.phone = :phone)
-               or (:nationalId is not null and p.nationalIdentifier = :nationalId)
-               or (:dob is not null and p.dateOfBirth = :dob and lower(p.lastName) = lower(:lastName))
+               (cast(:phone as string) is not null and p.phoneNormalized = :phone)
+               or (cast(:nationalId as string) is not null and p.nationalIdentifier = :nationalId)
+               or (cast(:dob as localdate) is not null and p.dateOfBirth = :dob
+                   and lower(p.lastName) = lower(cast(:lastName as string)))
              )
            """)
     List<Patient> findPossibleDuplicates(@Param("org") UUID organizationId,

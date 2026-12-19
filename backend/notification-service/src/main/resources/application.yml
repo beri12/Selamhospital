@@ -21,6 +21,7 @@ spring:
       acks: all
       properties:
         enable.idempotence: true
+        max.block.ms: ${KAFKA_MAX_BLOCK_MS:2000}
     consumer:
       group-id: notification-service
       auto-offset-reset: earliest
