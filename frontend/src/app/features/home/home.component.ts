@@ -14,8 +14,8 @@ import { AuthService } from '../../core/auth/auth.service';
         <h1 class="font-display text-2xl font-bold">Signed in as {{ user.fullName }}</h1>
         <p class="text-sm text-slate">Roles: {{ user.roles.join(', ') }}</p>
         <p class="text-sm text-slate leading-relaxed">
-          The workstation screens for your role are not available yet. Patient registration, the queue
-          and the laboratory worklist are the screens in this release.
+          The workstation screens for your role are not available yet. Patient registration, appointments,
+          the queue and the laboratory worklist are the screens in this release.
         </p>
       </div>
     }

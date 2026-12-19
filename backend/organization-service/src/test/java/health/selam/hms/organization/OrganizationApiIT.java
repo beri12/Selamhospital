@@ -240,6 +240,18 @@ class OrganizationApiIT {
         assertThat(changed.get("code")).isNotNull();
         assertThat(changed.get("type")).isNotNull();
         assertThat(changed.get("parent")).isEqualTo(bole.toString());
+
+        // Departments too: created ACTIVE, then the deactivation, each with the whole state.
+        List<Map<String, Object>> dept = jdbc.queryForList("""
+                SELECT aggregate_type, payload->>'status' AS status, payload->>'facilityId' AS facility,
+                       payload->>'code' AS code, payload->>'type' AS type
+                FROM outbox_event WHERE aggregate_id = ? AND event_type = 'DepartmentChanged'
+                ORDER BY occurred_at""", lab);
+        assertThat(dept).extracting(m -> m.get("status")).containsExactly("ACTIVE", "INACTIVE");
+        assertThat(dept.get(1).get("aggregate_type")).isEqualTo("department");
+        assertThat(dept.get(1).get("facility")).isEqualTo(branch.toString());
+        assertThat(dept.get(1).get("code")).isNotNull();
+        assertThat(dept.get(1).get("type")).isNotNull();
     }
 
     @Test

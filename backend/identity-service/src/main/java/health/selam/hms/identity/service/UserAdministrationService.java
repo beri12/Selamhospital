@@ -108,6 +108,7 @@ public class UserAdministrationService {
         outbox.record(IdentityEvents.AGGREGATE, user.getId(), "UserCreated", 1,
                 new IdentityEvents.UserCreated(user.getId(), user.getOrganizationId(), user.getUsername(),
                         List.copyOf(user.roleCodes()), List.copyOf(user.facilityIds())));
+        recordStaff(user);
         securityEvents.record("USER_CREATE", actor.userId(), actor.organizationId(), actor.facilityId(), user.getId());
         return new UserDtos.CreatedUserResponse(UserDtos.UserView.from(user, now), temporary);
     }
@@ -131,6 +132,7 @@ public class UserAdministrationService {
         UserAccount user = load(userId);
         requireCanManage(TenantContext.require(), user, false);
         user.updateProfile(request.fullName(), blankToNull(request.email()), blankToNull(request.phone()), Instant.now());
+        recordStaff(user);
         return UserDtos.UserView.from(user, Instant.now());
     }
 
@@ -146,6 +148,7 @@ public class UserAdministrationService {
         authentication.endAllSessions(userId, null, "ACCOUNT_SUSPENDED", now);
         outbox.record(IdentityEvents.AGGREGATE, userId, "UserSuspended", 1,
                 new IdentityEvents.UserStatusChanged(userId, user.getOrganizationId(), "SUSPENDED", reason));
+        recordStaff(user);
         return UserDtos.UserView.from(user, now);
     }
 
@@ -158,6 +161,7 @@ public class UserAdministrationService {
         user.activate(now);
         outbox.record(IdentityEvents.AGGREGATE, userId, "UserActivated", 1,
                 new IdentityEvents.UserStatusChanged(userId, user.getOrganizationId(), "ACTIVE", null));
+        recordStaff(user);
         return UserDtos.UserView.from(user, now);
     }
 
@@ -286,6 +290,14 @@ public class UserAdministrationService {
         outbox.record(IdentityEvents.AGGREGATE, user.getId(), "UserAccessChanged", 1,
                 new IdentityEvents.UserAccessChanged(user.getId(), user.getOrganizationId(),
                         List.copyOf(user.roleCodes()), List.copyOf(user.facilityIds())));
+        recordStaff(user);
+    }
+
+    private void recordStaff(UserAccount user) {
+        outbox.record(IdentityEvents.STAFF, user.getId(), "StaffChanged", 1,
+                new IdentityEvents.StaffChanged(user.getId(), user.getOrganizationId(), user.getFullName(),
+                        user.roleCodes().stream().sorted().toList(), user.facilityIds().stream().sorted().toList(),
+                        user.getStatus().name()));
     }
 
     private Set<Role> resolveGrantableRoles(TenantContext.Principal actor, Set<String> requested) {

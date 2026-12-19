@@ -1,14 +1,8 @@
 package health.selam.hms.common.facility;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import health.selam.hms.common.outbox.OutboxPublisher;
-import java.nio.charset.StandardCharsets;
-import java.time.Instant;
-import java.time.format.DateTimeParseException;
-import java.util.UUID;
+import health.selam.hms.common.events.EventMessage;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
-import org.apache.kafka.common.header.Header;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -48,83 +42,23 @@ public class FacilityEventConsumer {
             topics = "${selam.facilities.topic:selam.facility}",
             groupId = "${spring.kafka.consumer.group-id:${spring.application.name}}")
     public void onMessage(ConsumerRecord<String, String> message) {
-        String type = header(message, OutboxPublisher.EVENT_TYPE);
-        if (type == null) {
-            throw new InvalidEventException("The message has no event type header.");
-        }
+        String type = EventMessage.type(message);
         if (!type.equals("FacilityRegistered") && !type.equals("FacilityChanged")) {
             log.debug("Facility event {} is not used here", type);
             return;
         }
-        String version = header(message, OutboxPublisher.EVENT_VERSION);
-        if (type.equals("FacilityChanged") && !"2".equals(version)) {
-            throw new InvalidEventException("FacilityChanged version " + version + " does not carry the facility code.");
+        EventMessage event = EventMessage.read(message, mapper);
+        if (type.equals("FacilityChanged")) {
+            event.requireVersion("2", "does not carry the facility code.");
         }
-        Instant occurredAt = occurredAt(header(message, OutboxPublisher.OCCURRED_AT));
-        JsonNode p = parse(message.value());
         FacilityReference facility = new FacilityReference(
-                uuid(p, "facilityId", true), uuid(p, "organizationId", true), uuid(p, "parentId", false),
-                text(p, "code", 40), text(p, "name", 160), text(p, "type", 40),
-                type.equals("FacilityRegistered") ? "ACTIVE" : text(p, "status", 20));
-        if (!references.apply(facility, occurredAt)) {
+                event.uuid("facilityId"), event.uuid("organizationId"), event.optionalUuid("parentId"),
+                event.text("code", 40), event.text("name", 160), event.text("type", 40),
+                type.equals("FacilityRegistered") ? "ACTIVE" : event.text("status", 20),
+                event.optionalZone("timeZone"));
+        if (!references.apply(facility, event.occurredAt())) {
             log.info("Facility {} event from {} is older than the state held; kept the newer state",
-                    facility.facilityId(), occurredAt);
-        }
-    }
-
-    private JsonNode parse(String value) {
-        try {
-            JsonNode node = value == null ? null : mapper.readTree(value);
-            if (node == null || !node.isObject()) {
-                throw new InvalidEventException("The payload is not a JSON object.");
-            }
-            return node;
-        } catch (InvalidEventException e) {
-            throw e;
-        } catch (Exception e) {
-            throw new InvalidEventException("The payload is not JSON.", e);
-        }
-    }
-
-    private static String header(ConsumerRecord<String, String> message, String name) {
-        Header h = message.headers().lastHeader(name);
-        return h == null ? null : new String(h.value(), StandardCharsets.UTF_8);
-    }
-
-    private static Instant occurredAt(String raw) {
-        if (raw == null) {
-            throw new InvalidEventException("The message has no occurred-at header.");
-        }
-        try {
-            return Instant.parse(raw);
-        } catch (DateTimeParseException e) {
-            throw new InvalidEventException("The occurred-at header is not a time.", e);
-        }
-    }
-
-    private static String text(JsonNode p, String field, int max) {
-        JsonNode v = p.get(field);
-        if (v == null || !v.isTextual() || v.asText().isBlank()) {
-            throw new InvalidEventException("The field " + field + " is missing.");
-        }
-        if (v.asText().length() > max) {
-            throw new InvalidEventException("The field " + field + " is longer than " + max + " characters.");
-        }
-        return v.asText();
-    }
-
-    private static UUID uuid(JsonNode p, String field, boolean required) {
-        JsonNode v = p.get(field);
-        if (v == null || v.isNull()) {
-            if (required) {
-                throw new InvalidEventException("The field " + field + " is missing.");
-            }
-            return null;
-        }
-        try {
-            return UUID.fromString(v.asText());
-        } catch (IllegalArgumentException e) {
-            throw new InvalidEventException("The field " + field + " is not an identifier.", e);
+                    facility.facilityId(), event.occurredAt());
         }
     }
 }

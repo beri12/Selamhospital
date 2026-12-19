@@ -18,12 +18,14 @@ public enum SystemRole {
             "user.read", "user.manage", "role.manage", "facility.manage", "audit.read", "report.read")),
     HOSPITAL_ADMIN("Hospital administrator", false, 80, Set.of(
             "user.read", "user.manage", "facility.manage", "tariff.manage", "patient.read", "patient.merge",
-            "report.read")),
-    BRANCH_ADMIN("Branch administrator", false, 70, Set.of("user.read", "user.manage", "patient.read", "report.read")),
+            "schedule.manage", "report.read")),
+    BRANCH_ADMIN("Branch administrator", false, 70, Set.of("user.read", "user.manage", "patient.read",
+            "schedule.manage", "report.read")),
     DOCTOR("Doctor", true, 10, Set.of(
             "patient.read", "patient.register", "triage.record", "encounter.document", "encounter.sign",
-            "order.place", "prescription.write")),
-    NURSE("Nurse", true, 10, Set.of("patient.read", "patient.register", "triage.record", "encounter.document")),
+            "order.place", "prescription.write", "queue.call")),
+    NURSE("Nurse", true, 10, Set.of("patient.read", "patient.register", "triage.record", "encounter.document",
+            "queue.call")),
     RECEPTIONIST("Receptionist", false, 10, Set.of(
             "patient.read", "patient.register", "patient.update", "appointment.manage", "queue.manage")),
     MEDICAL_RECORDS("Medical records officer", false, 10, Set.of(

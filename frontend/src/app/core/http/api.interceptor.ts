@@ -12,6 +12,13 @@ import { isAnonymous } from '../auth/auth.interceptor';
 export const SHOWS_OWN_ERRORS = new HttpContextToken<boolean>(() => false);
 
 /**
+ * Set on writes that only make sense now, such as calling the next patient or
+ * taking a slot. They are not queued offline: replayed an hour later they would
+ * call a patient who has left, or book a slot someone else was promised.
+ */
+export const LIVE_ONLY = new HttpContextToken<boolean>(() => false);
+
+/**
  * One interceptor for correlation identifiers, error shaping and the offline
  * path. A write that fails because the link is down is queued rather than lost,
  * which is the behaviour the whole offline design rests on.
@@ -32,6 +39,10 @@ export const apiInterceptor: HttpInterceptorFn = (req, next) => {
     catchError((error: HttpErrorResponse) => {
       // Sign in screens show their own messages, and a sign in is never queued.
       if (isAnonymous(req)) {
+        return throwError(() => error);
+      }
+      if (error.status === 0 && req.method !== 'GET' && req.context.get(LIVE_ONLY)) {
+        notifications.error('The link is down, so this was not done. Try again when it returns.');
         return throwError(() => error);
       }
       if (error.status === 0 && req.method !== 'GET') {

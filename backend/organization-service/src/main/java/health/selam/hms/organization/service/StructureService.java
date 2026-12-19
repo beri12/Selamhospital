@@ -213,7 +213,9 @@ public class StructureService {
         }
         Department department = new Department(UUID.randomUUID(), access.organizationId(), facilityId,
                 request.code(), request.name().trim(), request.type(), access.actor(), Instant.now());
-        return DepartmentView.of(departments.saveAndFlush(department));
+        departments.saveAndFlush(department);
+        recordChange(department);
+        return DepartmentView.of(department);
     }
 
     @Transactional
@@ -231,7 +233,9 @@ public class StructureService {
             requireActive(facility);
         }
         department.changeStatus(status, access.actor(), Instant.now());
-        return DepartmentView.of(departments.saveAndFlush(department));
+        departments.saveAndFlush(department);
+        recordChange(department);
+        return DepartmentView.of(department);
     }
 
     // Locations
@@ -285,6 +289,12 @@ public class StructureService {
                 OrganizationEvents.FACILITY_CHANGED_VERSION,
                 new OrganizationEvents.FacilityChanged(f.getId(), f.getOrganizationId(), f.getParentId(),
                         f.getCode(), f.getName(), f.getType().name(), f.getStatus().name(), f.getTimeZone()));
+    }
+
+    private void recordChange(Department d) {
+        outbox.record(OrganizationEvents.DEPARTMENT, d.getId(), "DepartmentChanged", 1,
+                new OrganizationEvents.DepartmentChanged(d.getId(), d.getOrganizationId(), d.getFacilityId(),
+                        d.getCode(), d.getName(), d.getType().name(), d.getStatus().name()));
     }
 
     private static void requireActive(Facility facility) {

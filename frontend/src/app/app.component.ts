@@ -18,9 +18,11 @@ interface NavItem {
 /** A module appears when the user holds one of its roles or one of its permissions. */
 const NAV: NavItem[] = [
   { path: '/reception', label: 'Patients', roles: ['RECEPTIONIST', 'HOSPITAL_ADMIN', 'BRANCH_ADMIN', 'ORG_ADMIN', 'SUPER_ADMIN'] },
-  { path: '/queue', label: 'Queue', roles: ['RECEPTIONIST', 'NURSE', 'DOCTOR'] },
+  { path: '/appointments', label: 'Appointments', permissions: ['appointment.manage', 'queue.manage'] },
+  { path: '/queue', label: 'Queue', permissions: ['queue.manage', 'queue.call', 'triage.record'] },
   { path: '/laboratory', label: 'Laboratory', roles: ['LAB_TECHNICIAN', 'PATHOLOGIST'] },
   { path: '/organisation', label: 'Organisation', permissions: ['facility.manage'] },
+  { path: '/clinic-sessions', label: 'Clinic sessions', permissions: ['schedule.manage'] },
   { path: '/catalogue', label: 'Services and prices', permissions: ['tariff.manage', 'billing.approve'] }
 ];
 

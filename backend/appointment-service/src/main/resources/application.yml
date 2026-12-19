@@ -44,6 +44,14 @@ server:
 selam:
   events:
     topic-prefix: selam
+  facilities:
+    # Keep a copy of the organisation's facilities from selam.facility
+    # (health.selam.hms.common.facility). Its error handler also serves the
+    # department and staff consumers.
+    reference: true
+  appointment:
+    # Patients are checked here, as the signed-in user, before booking or queueing.
+    patient-service-url: ${PATIENT_SERVICE_URL:http://localhost:8082}
   facility-mode: ${FACILITY_MODE:cloud}
 
 management:

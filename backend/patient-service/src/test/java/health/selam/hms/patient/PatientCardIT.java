@@ -120,7 +120,7 @@ class PatientCardIT {
                 .isEqualTo("FACILITY_NOT_KNOWN");
 
         facilities.apply(new FacilityReference(piassa, org, null, "PIASSA", "Piassa hospital", "HOSPITAL",
-                "INACTIVE"), java.time.Instant.parse("2026-06-01T00:00:00Z"));
+                "INACTIVE", "Africa/Addis_Ababa"), java.time.Instant.parse("2026-06-01T00:00:00Z"));
         assertThat(code(send(HttpMethod.POST, "/api/v1/patients", at(piassa, "RECEPTIONIST"),
                 registration("Abel", "Mamo")))).isEqualTo("FACILITY_INACTIVE");
     }

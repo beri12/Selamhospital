@@ -97,7 +97,7 @@ one brief entry each:
 | identity | identity | Keep. Implemented this session. |
 | organization | organization, facility, service catalogue, tariffs | **Built 19 December 2026.** Profile, hospitals and branches, departments, rooms and counters, billable services, and approved prices. Identity still creates the organisation itself. |
 | patient | patient, consent (part), document (metadata, later) | Keep. |
-| appointment | appointment, reception, queue | Keep. Schema only, **no code**. |
+| appointment | appointment, reception, queue | **Built 19 December 2026.** Clinic sessions, slots, booking, check-in, triage-ordered queue with a live stream. See `docs/appointments.md`. |
 | clinical | clinical-encounter, emr, triage, diagnosis, prescription (order side) | Keep as one service for now. Triage and EMR share the encounter aggregate; splitting them now would force distributed transactions for a single consultation. Revisit when the EMR grows document and versioning features. |
 | laboratory | laboratory; analyzer integration later | Keep. |
 | pharmacy | pharmacy, dispensing | Keep. No API yet. |
@@ -164,7 +164,8 @@ Remaining concerns:
   `AuthService` holds a session that nothing populates.
 - **Queue board renders hardcoded patient names**, which the brief forbids and
   which would show fabricated patients in production. It must read the
-  appointment service's queue API, which does not exist yet.
+  appointment service's queue API, which does not exist yet. *Fixed: the board
+  now reads the appointment service's queue and its live stream.*
 - Consultation screen has no API calls.
 - Good foundations: role guard, interceptor with correlation and idempotency
   keys, an offline write queue that replays with the original key, an idle
@@ -292,7 +293,7 @@ test environment from the provider.
 | Organisation, facilities, catalogue, tariffs | Done | Done | Done | 8 unit, 3 HTTP | **Done**; billing does not read prices yet |
 | Patient registration, MRN, duplicates | Done | Done | Form exists, verified in browser | 11 | **Working** |
 | Patient card and barcode | Done | Done | Done | 5 unit, 4 HTTP, 2 Kafka, 5 web, browser check | **Done**; see `docs/patient-card.md`. MRNs carry the facility code |
-| Appointments and reception queue | Schema | Missing | Hardcoded board | Boot only | Not started |
+| Appointments and reception queue | Done | Done | Done | 4 unit, 7 HTTP, 2 Kafka, 4 board web | **Done**; see `docs/appointments.md`. Reminders and cross-instance live fan-out not yet |
 | Triage | Vitals in clinical | Partial | Missing | Rules only | Partial |
 | Doctor consultation, basic EMR | Domain and API | Exists | Static | Rules only | Partial; needs HTTP tests |
 | Basic laboratory | Domain and API | Exists | Worklist | Rules only | Partial; needs HTTP tests |
@@ -318,7 +319,7 @@ booked or billed until facilities and tariffs have an owner.
    with a check character, and scan-to-open in
    Angular. *Done.* MRNs now carry the facility code (`BOLE-000001`).
 6. Appointment and reception: schedules, slots, booking, check-in, queue API
-   with live updates; replace the hardcoded queue board.
+   with live updates; replace the hardcoded queue board. *Done.*
 7. Triage and consultation over HTTP, with integration tests; encounter linked
    to the appointment.
 8. Laboratory over HTTP: order from consultation, collect, result, verify,
@@ -342,8 +343,10 @@ PostgreSQL 16 in Testcontainers):
 
 - identity: 14 unit, 14 HTTP integration, 1 facility events with Kafka
 - organisation: 8 tariff rule, 3 HTTP integration
-- patient: 7 unit, 4 registration integration, 5 HTTP access integration, 4 card integration, 2 facility events with Kafka
-- gateway: 22 routing and edge security
+- patient: 7 unit, 4 registration integration, 6 HTTP access integration, 4 card integration, 2 facility events with Kafka
+- gateway: 28 routing and edge security
+- appointment: 4 slot planner, 7 HTTP integration (booking, rules, concurrency, live stream, facility isolation), 2 reference events with Kafka
+- Angular: 22 Karma specs, including the queue board, the live stream client and the offline rule for live-only writes
 - audit: 2 end-to-end integration with Kafka and PostgreSQL in Testcontainers
 - common: 5 audit aspect
 - clinical, laboratory, pharmacy, billing: the existing domain rule tests

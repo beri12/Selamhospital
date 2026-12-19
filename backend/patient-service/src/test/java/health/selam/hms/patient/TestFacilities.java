@@ -17,7 +17,8 @@ final class TestFacilities {
     private TestFacilities() {}
 
     static void open(FacilityReferences references, UUID org, UUID facility, String code) {
-        references.apply(new FacilityReference(facility, org, null, code, code + " hospital", "HOSPITAL", "ACTIVE"),
+        references.apply(new FacilityReference(facility, org, null, code, code + " hospital", "HOSPITAL", "ACTIVE",
+                "Africa/Addis_Ababa"),
                 LONG_AGO);
     }
 }

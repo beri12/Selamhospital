@@ -404,6 +404,20 @@ class IdentityApiIT {
         facility(BOLE, orgId, "BOLE", "ACTIVE", SEEDED.plusSeconds(120));
         JsonNode reopened = read(login("meron.nurse", password, null)).get("data");
         assertThat(claim(reopened, "allowed_facilities")).containsExactlyInAnyOrder(BOLE.toString(), PIASSA.toString());
+
+        // Every change publishes the whole directory entry, the last one with both facilities and Piassa as primary.
+        List<Map<String, Object>> staff = jdbc.queryForList("""
+                SELECT aggregate_type, payload->>'fullName' AS name, payload->>'status' AS status,
+                       payload->'roles' AS roles, payload->'facilityIds' AS facilities
+                FROM outbox_event WHERE aggregate_id = ?::uuid AND event_type = 'StaffChanged'
+                ORDER BY occurred_at""", id);
+        assertThat(staff).hasSize(3); // created, then the two accepted facility changes
+        Map<String, Object> last = staff.get(2);
+        assertThat(last.get("aggregate_type")).isEqualTo("staff");
+        assertThat(last.get("name")).isEqualTo("meron nurse");
+        assertThat(last.get("roles").toString()).isEqualTo("[\"NURSE\"]");
+        assertThat(last.get("facilities").toString()).contains(BOLE.toString(), PIASSA.toString());
+        assertThat(last.get("status")).isEqualTo("ACTIVE");
     }
 
     @Test
@@ -414,6 +428,12 @@ class IdentityApiIT {
         String permissions = read(login("selam.accounts", password, null)).get("data").get("user")
                 .get("permissions").toString();
         assertThat(permissions).contains("tariff.manage", "billing.approve");
+
+        // Scheduling, added later by migration: doctors call patients from the queue; they do not set up sessions.
+        String doctorPassword = createUserAndActivate(adminToken, "abebe.doctor", List.of("DOCTOR"), List.of(BOLE), BOLE);
+        String doctor = read(login("abebe.doctor", doctorPassword, null)).get("data").get("user")
+                .get("permissions").toString();
+        assertThat(doctor).contains("queue.call").doesNotContain("schedule.manage");
     }
 
     // helpers
@@ -431,7 +451,8 @@ class IdentityApiIT {
     }
 
     private void facility(UUID id, UUID org, String code, String status, Instant at) {
-        facilities.apply(new FacilityReference(id, org, null, code, code + " branch", "BRANCH", status), at);
+        facilities.apply(new FacilityReference(id, org, null, code, code + " branch", "BRANCH", status,
+                "Africa/Addis_Ababa"), at);
     }
 
     private boolean userExists(String username) {

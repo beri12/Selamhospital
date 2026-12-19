@@ -49,7 +49,9 @@ spring:
         - id: appointment
           uri: ${APPOINTMENT_URI:http://localhost:8083}
           predicates:
-            - Path=/api/v1/appointments/**,/api/v1/queues/**,/api/v1/doctors/**
+            # The queue's live stream (/api/v1/clinics/{id}/queue/stream) sends a
+            # heartbeat every ten seconds, inside the fifteen second response timeout.
+            - Path=/api/v1/appointments/**,/api/v1/doctors/**,/api/v1/schedules/**,/api/v1/clinics/**,/api/v1/tickets/**
         - id: clinical
           uri: ${CLINICAL_URI:http://localhost:8084}
           predicates:

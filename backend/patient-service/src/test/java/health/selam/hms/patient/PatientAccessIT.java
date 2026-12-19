@@ -175,6 +175,35 @@ class PatientAccessIT {
         assertThat(post("/api/v1/patients", boleReceptionist, body).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
     }
 
+    @Test
+    @DisplayName("Summaries for a list apply the branch rule to each patient and leave other organisations out")
+    void summaries() {
+        String boleDesk = token(KEYS, ISSUER, ORG, BOLE, List.of(BOLE), List.of("RECEPTIONIST"));
+        String piassaDesk = token(KEYS, ISSUER, ORG, PIASSA, List.of(PIASSA), List.of("RECEPTIONIST"));
+        String elsewhere = token(KEYS, ISSUER, OTHER_ORG, BOLE, List.of(BOLE), List.of("SUPER_ADMIN"));
+        String bole = read(post("/api/v1/patients?acceptPossibleDuplicate=true", boleDesk,
+                registration("Liya", "Bekele"))).get("data").get("id").asText();
+        String piassa = read(post("/api/v1/patients?acceptPossibleDuplicate=true", piassaDesk,
+                registration("Dawit", "Tesfaye"))).get("data").get("id").asText();
+        Map<String, Object> both = Map.of("ids", List.of(bole, piassa, UUID.randomUUID().toString()));
+
+        JsonNode atBole = read(post("/api/v1/patients/summaries", boleDesk, both)).get("data");
+        assertThat(atBole).hasSize(2);
+        for (JsonNode s : atBole) {
+            if (s.get("id").asText().equals(bole)) {
+                assertThat(s.get("restricted").asBoolean()).isFalse();
+                assertThat(s.get("fullName").asText()).isEqualTo("Liya Bekele");
+                assertThat(s.get("medicalRecordNumber").asText()).startsWith("BOLE-");
+            } else {
+                assertThat(s.get("restricted").asBoolean()).as("a Piassa record seen from Bole").isTrue();
+                assertThat(s.get("fullName").isNull()).isTrue();
+            }
+        }
+        assertThat(read(post("/api/v1/patients/summaries", elsewhere, both)).get("data")).isEmpty();
+        assertThat(post("/api/v1/patients/summaries", boleDesk, Map.of()).getStatusCode())
+                .isEqualTo(HttpStatus.BAD_REQUEST);
+    }
+
     private static Map<String, Object> registration(String first, String last) {
         Map<String, Object> body = new HashMap<>();
         body.put("firstName", first);

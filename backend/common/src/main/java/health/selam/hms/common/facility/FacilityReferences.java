@@ -22,7 +22,7 @@ public class FacilityReferences {
     private static final RowMapper<FacilityReference> ROW = (rs, n) -> new FacilityReference(
             rs.getObject("facility_id", UUID.class), rs.getObject("organization_id", UUID.class),
             rs.getObject("parent_id", UUID.class), rs.getString("code"), rs.getString("name"),
-            rs.getString("type"), rs.getString("status"));
+            rs.getString("type"), rs.getString("status"), rs.getString("time_zone"));
 
     private final NamedParameterJdbcTemplate jdbc;
 
@@ -40,18 +40,19 @@ public class FacilityReferences {
     public boolean apply(FacilityReference f, Instant occurredAt) {
         return jdbc.update("""
                 INSERT INTO facility_reference (facility_id, organization_id, parent_id, code, name, type, status,
-                                                source_occurred_at)
-                VALUES (:id, :org, :parent, :code, :name, :type, :status, :at)
+                                                time_zone, source_occurred_at)
+                VALUES (:id, :org, :parent, :code, :name, :type, :status, :zone, :at)
                 ON CONFLICT (facility_id) DO UPDATE SET
                     parent_id = EXCLUDED.parent_id, code = EXCLUDED.code, name = EXCLUDED.name,
                     type = EXCLUDED.type, status = EXCLUDED.status,
+                    time_zone = COALESCE(EXCLUDED.time_zone, facility_reference.time_zone),
                     source_occurred_at = EXCLUDED.source_occurred_at, received_at = NOW()
                 WHERE facility_reference.organization_id = EXCLUDED.organization_id
                   AND facility_reference.source_occurred_at <= EXCLUDED.source_occurred_at""",
                 new MapSqlParameterSource()
                         .addValue("id", f.facilityId()).addValue("org", f.organizationId())
                         .addValue("parent", f.parentId()).addValue("code", f.code()).addValue("name", f.name())
-                        .addValue("type", f.type()).addValue("status", f.status())
+                        .addValue("type", f.type()).addValue("status", f.status()).addValue("zone", f.timeZone())
                         .addValue("at", Timestamp.from(occurredAt))) > 0;
     }
 

@@ -12,6 +12,7 @@ public final class OrganizationEvents {
 
     public static final String FACILITY = "facility";
     public static final String TARIFF = "tariff";
+    public static final String DEPARTMENT = "department";
 
     private OrganizationEvents() {}
 
@@ -28,6 +29,15 @@ public final class OrganizationEvents {
 
     /** Version of {@link FacilityChanged}: 2 added parentId, code and type. */
     public static final int FACILITY_CHANGED_VERSION = 2;
+
+    /**
+     * A department's whole state, sent when it is created and whenever its
+     * status changes. Published to the compacted selam.department topic, keyed
+     * by department, so the latest event is enough on its own. Codes never
+     * change.
+     */
+    public record DepartmentChanged(UUID departmentId, UUID organizationId, UUID facilityId, String code,
+                                    String name, String type, String status) {}
 
     public record TariffApproved(UUID tariffId, UUID organizationId, UUID serviceId, String serviceCode,
                                  UUID facilityId, String payerCategory, BigDecimal amount, String currency,

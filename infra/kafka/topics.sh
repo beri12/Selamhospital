@@ -20,6 +20,8 @@ create_compacted () {
 }
 
 create_compacted selam.facility 3 1
+create_compacted selam.department 3 1
+create_compacted selam.staff 3 1
 create selam.tariff 3 1 31536000000
 create selam.patient 6 1 7776000000
 create selam.clinical 12 1 7776000000
@@ -29,6 +31,7 @@ create selam.billing 6 1 15552000000
 create selam.insurance 3 1 15552000000
 create selam.admission 3 1 7776000000
 create selam.appointment 6 1 2592000000
+create selam.queue 6 1 2592000000
 create selam.notification 3 1 604800000
 create selam.audit 12 1 31536000000
 create selam.dlq 3 1 31536000000

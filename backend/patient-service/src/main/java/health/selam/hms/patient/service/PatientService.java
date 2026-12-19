@@ -21,7 +21,10 @@ import health.selam.hms.patient.dto.RegisterPatientRequest;
 import health.selam.hms.patient.dto.UpdatePatientRequest;
 import health.selam.hms.patient.event.PatientEvents;
 import health.selam.hms.patient.repository.PatientRepository;
+import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
+import health.selam.hms.patient.dto.PatientSummary;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -115,6 +118,20 @@ public class PatientService {
                     "This record belongs to another branch. Ask for cross branch access or use break glass.");
         }
         return PatientResponse.from(patient);
+    }
+
+    /**
+     * Patients by identifier, for lists such as a day's appointments. The
+     * branch rule applies to each: a record the user cannot read comes back
+     * restricted. Identifiers of another organisation, or none, are left out.
+     */
+    @Transactional(readOnly = true)
+    public List<PatientSummary> summaries(Collection<UUID> ids) {
+        LocalDate today = LocalDate.now();
+        return repository.findByOrganizationIdAndIdIn(TenantContext.organizationId(), ids).stream()
+                .map(p -> p.getPrimaryFacilityId() != null && !TenantContext.canAccessFacility(p.getPrimaryFacilityId())
+                        ? PatientSummary.restricted(p.getId()) : PatientSummary.of(p, today))
+                .toList();
     }
 
     @Transactional(readOnly = true)

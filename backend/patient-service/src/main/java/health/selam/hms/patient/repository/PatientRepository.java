@@ -2,6 +2,7 @@ package health.selam.hms.patient.repository;
 
 import health.selam.hms.patient.domain.Patient;
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -20,6 +21,8 @@ import org.springframework.data.repository.query.Param;
 public interface PatientRepository extends JpaRepository<Patient, UUID> {
 
     Optional<Patient> findByIdAndOrganizationId(UUID id, UUID organizationId);
+
+    List<Patient> findByOrganizationIdAndIdIn(UUID organizationId, Collection<UUID> ids);
 
     /** Holds the patient row for the rest of the transaction, so two desks cannot number cards the same. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)

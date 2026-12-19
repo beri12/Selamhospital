@@ -65,6 +65,13 @@ Events never carry passwords, tokens or unnecessary clinical detail. They carry
 identifiers and the minimum a consumer needs. Schemas are validated and
 versioned, and a dead letter topic holds what cannot be processed.
 
+`StaffChanged` on `selam.staff` carries a user's name, roles, facilities and
+status, and nothing about how they sign in. The appointment service uses it
+to know who is a doctor where. The live queue stream carries only a clinic
+identifier. Screens fetch the board again through the access-checked API, so
+no patient name travels on the stream or reaches a screen that could not
+otherwise read it. See `docs/appointments.md`.
+
 ## Before production in Ethiopia
 
 Legal and regulatory review covering personal data protection, medical

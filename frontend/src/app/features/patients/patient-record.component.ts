@@ -13,6 +13,8 @@ import { Patient } from '../../shared/models/api.models';
 import { PatientService } from '../reception/patient.service';
 import { CardIssue, CardIssueReason, PatientCard, REPLACEMENT_REASONS } from './card.models';
 import { PatientCardService } from './patient-card.service';
+import { Appointment, dayAndTime, words } from '../appointments/appointment.models';
+import { AppointmentService } from '../appointments/appointment.service';
 
 const CARD_PRINTERS = ['RECEPTIONIST', 'MEDICAL_RECORDS', 'HOSPITAL_ADMIN'];
 
@@ -50,6 +52,31 @@ const CARD_PRINTERS = ['RECEPTIONIST', 'MEDICAL_RECORDS', 'HOSPITAL_ADMIN'];
               </dd>
             }
           </dl>
+
+          @if (canSeeAppointments) {
+            <div class="border-t border-line pt-4 flex flex-col gap-2">
+              <div class="flex items-center gap-3">
+                <h2 class="text-[15px] font-bold mr-auto">Upcoming appointments</h2>
+                @if (canBook && p.status === 'ACTIVE') {
+                  <a routerLink="/appointments" [queryParams]="{ patientId: p.id }"
+                     class="min-h-[34px] px-3 inline-flex items-center rounded-field border border-line text-xs font-semibold">
+                    Book appointment
+                  </a>
+                }
+              </div>
+              @if (appointmentsFailed()) {
+                <p class="text-sm text-slate">Appointments could not be loaded.</p>
+              } @else if (appointments().length === 0) {
+                <p class="text-sm text-slate">None booked.</p>
+              }
+              @for (a of appointments(); track a.id) {
+                <p class="text-sm tabular-nums">
+                  {{ when(a) }} · {{ a.doctorName }} · {{ a.departmentName }}{{ a.facilityName ? ', ' + a.facilityName : '' }}
+                  <span class="text-slate">· {{ words(a.status) }}</span>
+                </p>
+              }
+            </div>
+          }
         </section>
 
         @if (canPrint) {
@@ -117,9 +144,16 @@ export class PatientRecordComponent {
   private readonly directory = inject(FacilityDirectory);
   private readonly injector = inject(Injector);
   private readonly auth = inject(AuthService);
+  private readonly bookings = inject(AppointmentService);
   private readonly printArea = viewChild<ElementRef<HTMLElement>>('printArea');
 
   readonly canPrint = CARD_PRINTERS.some((r) => this.auth.hasRole(r));
+  readonly canBook = this.auth.hasPermission('appointment.manage');
+  readonly canSeeAppointments = this.canBook || this.auth.hasPermission('queue.manage');
+  readonly appointments = signal<Appointment[]>([]);
+  readonly appointmentsFailed = signal(false);
+  readonly words = words;
+  when(a: Appointment): string { return dayAndTime(a.start, a.timeZone); }
   readonly reasons = REPLACEMENT_REASONS;
   replacementReason: CardIssueReason = 'LOST';
 
@@ -134,6 +168,7 @@ export class PatientRecordComponent {
       switchMap((id) => {
         this.card.set(null);
         this.loadHistory(id);
+        this.loadAppointments(id);
         return this.patients.findById(id).pipe(
           catchError((e: HttpErrorResponse) => {
             this.loadError.set(
@@ -168,6 +203,16 @@ export class PatientRecordComponent {
         this.error.set(e.error?.error?.message ?? 'The card could not be recorded, so it was not printed.');
         this.loadHistory(this.id());
       }
+    });
+  }
+
+  private loadAppointments(id: string): void {
+    this.appointments.set([]);
+    this.appointmentsFailed.set(false);
+    if (!this.canSeeAppointments) return;
+    this.bookings.ofPatient(id).subscribe({
+      next: (list) => this.appointments.set(list.filter((a) => a.status === 'BOOKED' || a.status === 'CHECKED_IN')),
+      error: () => this.appointmentsFailed.set(true)
     });
   }
 

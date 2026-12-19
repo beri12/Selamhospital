@@ -1,5 +1,6 @@
 package health.selam.hms.common.facility;
 
+import health.selam.hms.common.events.InvalidEventException;
 import org.apache.kafka.common.TopicPartition;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;

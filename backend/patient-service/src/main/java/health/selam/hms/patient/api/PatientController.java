@@ -5,6 +5,7 @@ import health.selam.hms.common.api.PageResponse;
 import health.selam.hms.patient.dto.DuplicateCandidate;
 import health.selam.hms.patient.dto.MergeRequest;
 import health.selam.hms.patient.dto.PatientResponse;
+import health.selam.hms.patient.dto.PatientSummary;
 import health.selam.hms.patient.dto.RegisterPatientRequest;
 import health.selam.hms.patient.dto.UpdatePatientRequest;
 import health.selam.hms.patient.dto.CardDtos;
@@ -67,6 +68,16 @@ public class PatientController {
     public ApiResponse<PatientResponse> findById(@PathVariable UUID patientId) {
         return ApiResponse.ok(service.findById(patientId));
     }
+
+    @PostMapping("/summaries")
+    @PreAuthorize("isAuthenticated()")
+    @Operation(summary = "Name, sex, age and MRN of up to 200 patients, for lists such as a day's appointments")
+    public ApiResponse<List<PatientSummary>> summaries(@Valid @RequestBody SummariesRequest request) {
+        return ApiResponse.ok(service.summaries(request.ids()));
+    }
+
+    public record SummariesRequest(@jakarta.validation.constraints.NotNull
+                                   @jakarta.validation.constraints.Size(max = 200) java.util.Set<UUID> ids) {}
 
     @GetMapping("/search")
     @PreAuthorize("isAuthenticated()")

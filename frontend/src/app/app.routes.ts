@@ -29,9 +29,20 @@ export const routes: Routes = [
   },
   {
     path: 'queue',
-    canActivate: [roleGuard('RECEPTIONIST', 'NURSE', 'DOCTOR')],
+    canActivate: [permissionGuard('queue.manage', 'queue.call', 'triage.record')],
     loadComponent: () =>
       import('./features/reception/queue-board.component').then((m) => m.QueueBoardComponent)
+  },
+  {
+    path: 'appointments',
+    canActivate: [permissionGuard('appointment.manage', 'queue.manage')],
+    loadComponent: () =>
+      import('./features/appointments/appointments.component').then((m) => m.AppointmentsComponent)
+  },
+  {
+    path: 'clinic-sessions',
+    canActivate: [permissionGuard('schedule.manage')],
+    loadComponent: () => import('./features/appointments/schedules.component').then((m) => m.SchedulesComponent)
   },
   {
     path: 'consultation/:encounterId',

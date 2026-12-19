@@ -1,6 +1,7 @@
 package health.selam.hms.common.config;
 
 import health.selam.hms.common.tenant.TenantFilter;
+import jakarta.servlet.DispatcherType;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -41,6 +42,10 @@ public class SecurityConfig {
             .csrf(csrf -> csrf.disable())
             .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> {
+                // A streamed response (server-sent events) finishes on an async
+                // dispatch. The request was authorised when it started; the
+                // stateless dispatch carries no token to check again.
+                auth.dispatcherTypeMatchers(DispatcherType.ASYNC).permitAll();
                 auth.requestMatchers("/actuator/health/**", "/actuator/info", "/v3/api-docs/**", "/swagger-ui/**")
                         .permitAll();
                 if (publicPaths.length > 0) {
