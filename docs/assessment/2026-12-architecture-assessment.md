@@ -29,7 +29,7 @@ This session made the platform real at its foundation:
 |---|---|---|
 | Backend compiles | No | Yes |
 | Services that boot against PostgreSQL | 0 of 12 | 12 of 12 |
-| Tests run by `mvn verify` | 22 unit, integration tests never run | 107, all passing |
+| Tests run by `mvn verify` | 22 unit, integration tests never run | 115, all passing |
 | Identity service | schema only | sign-in, tokens, MFA, lockout, sessions, user administration |
 | Gateway accepts sign-in | No | Yes |
 | Gateway routes that can match | 9 of 13 | 13 of 13 |
@@ -266,7 +266,11 @@ Open items, in priority order:
    rotation procedure to be written.
 8. Requests refused by `@PreAuthorize` before any audited method runs are not
    in the audit trail. A security-layer handler should record them.
-9. No legal or regulatory review has been done. Nothing here should be read as
+9. MRNs are numbered per facility, and every facility starts at
+   `MRN-000001`. Cards therefore carry the master identifier in their
+   barcodes, and a typed MRN only opens a record at its own facility.
+   Facility-prefixed MRNs need facility codes from the organisation service.
+10. No legal or regulatory review has been done. Nothing here should be read as
    compliance with Ethiopian law, GDPR or any other regime.
 
 ## 8. Integration assessment
@@ -290,8 +294,8 @@ test environment from the provider.
 |---|---|---|---|---|---|
 | Identity and access | Done | Done | Sign-in done | 25 + 7 web | **Done (backend)** |
 | Organisation, facilities, catalogue, tariffs | Done | Done | Done | 8 unit, 3 HTTP | **Done**; billing does not read prices yet |
-| Patient registration, MRN, duplicates | Done | Done | Form exists, unverified | 11 | **Working**; needs card and barcode |
-| Patient card and barcode | Missing | Missing | Missing | — | Not started |
+| Patient registration, MRN, duplicates | Done | Done | Form exists, verified in browser | 11 | **Working** |
+| Patient card and barcode | Done | Done | Done | 5 unit, 3 HTTP, 5 web, browser check | **Done**; see `docs/patient-card.md`. MRNs are still per facility |
 | Appointments and reception queue | Schema | Missing | Hardcoded board | Boot only | Not started |
 | Triage | Vitals in clinical | Partial | Missing | Rules only | Partial |
 | Doctor consultation, basic EMR | Domain and API | Exists | Static | Rules only | Partial; needs HTTP tests |
@@ -314,8 +318,9 @@ booked or billed until facilities and tariffs have an owner.
    catalogue and tariffs, with facility switching in the workstation. *Done.*
    Still to do: identity checks assignments against its facilities.
 4. Audit consumer, with audit moved onto the outbox. *Done.*
-5. Patient card: printable card with Code 128 MRN and QR of the master
-   identifier; scan-to-open in Angular.
+5. Patient card: printable card, both barcodes carrying the master identifier
+   with a check character (MRNs repeat across facilities), and scan-to-open in
+   Angular. *Done.*
 6. Appointment and reception: schedules, slots, booking, check-in, queue API
    with live updates; replace the hardcoded queue board.
 7. Triage and consultation over HTTP, with integration tests; encounter linked
@@ -341,7 +346,7 @@ PostgreSQL 16 in Testcontainers):
 
 - identity: 14 unit, 13 HTTP integration
 - organisation: 8 tariff rule, 3 HTTP integration
-- patient: 2 unit, 4 registration integration, 5 HTTP access integration
+- patient: 7 unit, 4 registration integration, 5 HTTP access integration, 3 card integration
 - gateway: 22 routing and edge security
 - audit: 2 end-to-end integration with Kafka and PostgreSQL in Testcontainers
 - common: 5 audit aspect

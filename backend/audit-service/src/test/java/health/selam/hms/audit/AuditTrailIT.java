@@ -211,15 +211,20 @@ class AuditTrailIT {
         assertThat(tooLong.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(json.readTree(tooLong.getBody()).path("error").path("code").asText()).isEqualTo("RANGE_TOO_LONG");
 
-        // The administrator's search went through this service's outbox, the broker and the consumer,
-        // like every other service's audit rows do.
-        await(() -> jdbc.queryForObject("""
-                SELECT count(*) FROM audit_events
-                WHERE organization_id = ? AND user_id = ? AND action = 'AUDIT_SEARCH' AND outcome = 'SUCCEEDED'
-                  AND source_application = 'audit-service'""", Long.class, org, admin.id()) >= 2,
-                "the administrator's searches reached the trail");
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM outbox_event WHERE aggregate_type = 'audit' "
-                + "AND published_at IS NULL AND organization_id = ?", Long.class, org)).isZero();
+        // Every search went through this service's outbox, the broker and the consumer, like every other
+        // service's audit rows do. The administrator made three (one refused for its range), the auditor two;
+        // the nurse was refused before any search ran.
+        await(() -> jdbc.queryForObject("SELECT count(*) FROM outbox_event WHERE aggregate_type = 'audit' "
+                + "AND published_at IS NULL AND organization_id = ?", Long.class, org) == 0
+                && jdbc.queryForObject("SELECT count(*) FROM audit_events WHERE organization_id = ? "
+                + "AND action = 'AUDIT_SEARCH'", Long.class, org) >= 5, "every search reached the trail");
+        List<Map<String, Object>> searches = jdbc.queryForList("""
+                SELECT user_id, outcome, count(*) AS n FROM audit_events
+                WHERE organization_id = ? AND action = 'AUDIT_SEARCH' AND source_application = 'audit-service'
+                GROUP BY user_id, outcome""", org);
+        assertThat(searches).extracting(r -> r.get("user_id") + " " + r.get("outcome") + " " + r.get("n"))
+                .containsExactlyInAnyOrder(admin.id() + " SUCCEEDED 2", admin.id() + " FAILED 1",
+                        auditor.id() + " SUCCEEDED 2");
     }
 
     // ---------------------------------------------------------------------------------------------

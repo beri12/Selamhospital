@@ -28,3 +28,15 @@
   nav, header, .no-print { display: none !important; }
   body { background: #FFFFFF; }
 }
+
+/*
+ * Printing a patient card (shared/barcode/print-card.ts): only the copy of the
+ * card in #print-root is printed, at ID-1 size, on one page.
+ */
+#print-root { display: none; }
+@media print {
+  body.printing-card > :not(#print-root) { display: none !important; }
+  body.printing-card #print-root { display: block; }
+  body.printing-card #print-root .patient-card { border: none; border-radius: 0; }
+  body.printing-card { margin: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}

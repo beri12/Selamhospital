@@ -7,6 +7,8 @@ import health.selam.hms.common.error.NotFoundException;
 import health.selam.hms.common.outbox.OutboxRecorder;
 import health.selam.hms.common.tenant.TenantContext;
 import health.selam.hms.patient.domain.IdentifierType;
+import health.selam.hms.patient.domain.MasterIdentifier;
+import health.selam.hms.patient.repository.PatientIdentifierRepository;
 import health.selam.hms.patient.domain.Patient;
 import health.selam.hms.patient.domain.PatientIdentifier;
 import health.selam.hms.patient.domain.PatientStatus;
@@ -35,11 +37,14 @@ public class PatientService {
     private final DuplicateDetectionService duplicates;
     private final MedicalRecordNumberGenerator mrnGenerator;
     private final OutboxRecorder outbox;
+    private final PatientIdentifierRepository identifiers;
 
     public PatientService(PatientRepository repository,
                           DuplicateDetectionService duplicates,
                           MedicalRecordNumberGenerator mrnGenerator,
-                          OutboxRecorder outbox) {
+                          OutboxRecorder outbox,
+                          PatientIdentifierRepository identifiers) {
+        this.identifiers = identifiers;
         this.repository = repository;
         this.duplicates = duplicates;
         this.mrnGenerator = mrnGenerator;
@@ -74,7 +79,7 @@ public class PatientService {
                 request.phone(), request.email(), request.nationalIdentifier(), request.preferredLanguage());
 
         String mrn = mrnGenerator.next(facilityId, "MRN");
-        String master = "SLM-" + patientId.toString().substring(0, 8).toUpperCase();
+        String master = unusedMasterIdentifier();
         patient.addIdentifier(new PatientIdentifier(UUID.randomUUID(), facilityId, IdentifierType.MRN, mrn));
         patient.addIdentifier(new PatientIdentifier(UUID.randomUUID(), null, IdentifierType.MASTER, master));
         if (request.nationalIdentifier() != null && !request.nationalIdentifier().isBlank()) {
@@ -152,6 +157,22 @@ public class PatientService {
 
         log.info("Merged patient {} into {} by {}", duplicate.getId(), surviving.getId(), principal.userId());
         return PatientResponse.from(surviving);
+    }
+
+    /**
+     * A fresh master identifier. Collisions are vanishingly rare (one in a
+     * trillion per draw at first), but the value is printed on a card for life,
+     * so it is checked rather than assumed. The unique index is the final guard.
+     */
+    private String unusedMasterIdentifier() {
+        for (int attempt = 0; attempt < 5; attempt++) {
+            String candidate = MasterIdentifier.generate();
+            if (!identifiers.existsByIdentifierTypeAndIdentifierValueAndFacilityIdIsNull(
+                    IdentifierType.MASTER, candidate)) {
+                return candidate;
+            }
+        }
+        throw new IllegalStateException("No unused master identifier after five draws");
     }
 
     private Patient load(UUID patientId) {

@@ -5,6 +5,7 @@ import { AuthService } from './core/auth/auth.service';
 import { IdleLockService } from './core/idle-lock.service';
 import { FacilityDirectory } from './core/organization/facility-directory.service';
 import { NotificationService } from './shared/components/notification.service';
+import { CardScanComponent } from './features/patients/card-scan.component';
 import { SyncChipComponent } from './shared/components/sync-chip.component';
 
 interface NavItem {
@@ -32,7 +33,7 @@ const NAV: NavItem[] = [
 @Component({
   selector: 'selam-root',
   standalone: true,
-  imports: [CommonModule, RouterOutlet, RouterLink, RouterLinkActive, SyncChipComponent],
+  imports: [CommonModule, RouterOutlet, RouterLink, RouterLinkActive, SyncChipComponent, CardScanComponent],
   template: `
     @if (auth.currentUser(); as user) {
       <div class="flex flex-wrap items-stretch min-h-screen">
@@ -71,6 +72,9 @@ const NAV: NavItem[] = [
                 Facility
                 <span class="font-semibold">{{ user.facilityId ? facilityName(user.facilityId) : 'none assigned' }}</span>
               </span>
+            }
+            @if (canOpenCards()) {
+              <selam-card-scan />
             }
             <div class="flex-1"></div>
             <selam-sync-chip />
@@ -130,6 +134,9 @@ export class AppComponent {
   readonly directory = inject(FacilityDirectory);
   readonly notifications = inject(NotificationService);
   readonly switching = signal(false);
+
+  /** Anyone who may read patient records can open one from a card. */
+  readonly canOpenCards = computed(() => !!this.auth.currentUser() && this.auth.hasPermission('patient.read'));
 
   /** Only the modules this user's roles or permissions open. The server enforces the same rule. */
   readonly nav = computed(() =>

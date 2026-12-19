@@ -102,8 +102,9 @@ Measured on 19 December 2026; see `docs/assessment/2026-12-architecture-assessme
   administration, facility switching), organisation structure and approved
   prices (`docs/organization-service.md`), the audit trail from every service's
   outbox through Kafka, with search (`docs/audit-service.md`), patient
-  registration with duplicate detection and facility isolation, gateway routing
-  and edge security.
+  registration with duplicate detection and facility isolation, patient cards
+  with scan-to-open (`docs/patient-card.md`), gateway routing and edge
+  security.
 - Domain rules written and unit tested, no tested HTTP path yet: clinical,
   laboratory, pharmacy, billing.
 - Schema only: appointment, admission, insurance, notification.

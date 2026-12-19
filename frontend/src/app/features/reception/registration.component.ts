@@ -3,6 +3,7 @@ import { Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { debounceTime, filter, switchMap } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { RouterLink } from '@angular/router';
 import { DuplicateCandidate, Patient } from '../../shared/models/api.models';
 import { PatientService } from './patient.service';
 
@@ -16,7 +17,7 @@ import { PatientService } from './patient.service';
 @Component({
   selector: 'selam-registration',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule],
+  imports: [CommonModule, ReactiveFormsModule, RouterLink],
   templateUrl: './registration.component.html'
 })
 export class RegistrationComponent {

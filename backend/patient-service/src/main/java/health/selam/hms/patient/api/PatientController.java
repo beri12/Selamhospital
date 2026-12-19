@@ -7,6 +7,8 @@ import health.selam.hms.patient.dto.MergeRequest;
 import health.selam.hms.patient.dto.PatientResponse;
 import health.selam.hms.patient.dto.RegisterPatientRequest;
 import health.selam.hms.patient.dto.UpdatePatientRequest;
+import health.selam.hms.patient.dto.CardDtos;
+import health.selam.hms.patient.service.PatientCardService;
 import health.selam.hms.patient.service.PatientService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -34,9 +36,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class PatientController {
 
     private final PatientService service;
+    private final PatientCardService cards;
 
-    public PatientController(PatientService service) {
+    public PatientController(PatientService service, PatientCardService cards) {
         this.service = service;
+        this.cards = cards;
     }
 
     @PostMapping
@@ -74,6 +78,30 @@ public class PatientController {
         Page<PatientResponse> result = service.search(term,
                 PageRequest.of(page, Math.min(size, 100), Sort.by("lastName", "firstName")));
         return ApiResponse.ok(PageResponse.from(result));
+    }
+
+    @GetMapping("/lookup")
+    @PreAuthorize("isAuthenticated()")
+    @Operation(summary = "Open a record from a scanned or typed card number: the master identifier, "
+            + "or an MRN of the facility you are working at")
+    public ApiResponse<CardDtos.LookupResponse> lookup(@RequestParam String identifier) {
+        return ApiResponse.ok(cards.lookup(identifier));
+    }
+
+    @PostMapping("/{patientId}/cards")
+    @PreAuthorize("hasAnyRole('RECEPTIONIST', 'MEDICAL_RECORDS', 'HOSPITAL_ADMIN')")
+    @Operation(summary = "Record that a card is printed, and return what to print on it")
+    public ResponseEntity<ApiResponse<CardDtos.CardView>> issueCard(@PathVariable UUID patientId,
+                                                                  @Valid @RequestBody CardDtos.IssueCardRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(ApiResponse.ok(cards.issue(patientId, request.reason()), "Card issued"));
+    }
+
+    @GetMapping("/{patientId}/cards")
+    @PreAuthorize("hasAnyRole('RECEPTIONIST', 'MEDICAL_RECORDS', 'HOSPITAL_ADMIN')")
+    @Operation(summary = "Every card printed for this patient, newest first")
+    public ApiResponse<List<CardDtos.CardIssueView>> cardHistory(@PathVariable UUID patientId) {
+        return ApiResponse.ok(cards.history(patientId));
     }
 
     @PatchMapping("/{patientId}")

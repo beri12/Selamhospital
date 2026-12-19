@@ -22,6 +22,12 @@ export const routes: Routes = [
       import('./features/reception/registration.component').then((m) => m.RegistrationComponent)
   },
   {
+    path: 'patients/:id',
+    canActivate: [permissionGuard('patient.read')],
+    loadComponent: () =>
+      import('./features/patients/patient-record.component').then((m) => m.PatientRecordComponent)
+  },
+  {
     path: 'queue',
     canActivate: [roleGuard('RECEPTIONIST', 'NURSE', 'DOCTOR')],
     loadComponent: () =>
