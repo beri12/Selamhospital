@@ -1,5 +1,5 @@
 import { test } from '@playwright/test';
-import { eventually, api, login, ok, registerPatient, unique } from './support/api';
+import { api, consult, eventually, login, ok, registerPatient, unique } from './support/api';
 import { clearCounter, openShift, waitForLines } from './support/cashier';
 import { expect, signIn } from './support/session';
 import { STAFF, world } from './support/world';
@@ -10,7 +10,7 @@ test('itemised invoice paid in cash and by bank transfer, then the drawer reconc
   const patient = await registerPatient(await login(STAFF.reception.username), w.bole,
     { first: 'Hiwot', father: 'Desta', grandfather: unique('Kassa'), dateOfBirth: '1990-01-09', sex: 'FEMALE' });
   const doctorToken = await login(STAFF.doctor.username);
-  const encounter = await ok('POST', '/api/v1/encounters', doctorToken, { patientId: patient.id });
+  const encounter = await consult(await login(STAFF.reception.username), doctorToken, w.departmentId, patient.id);
   await eventually('the laboratory order', async () => {
     const r = await api('POST', `/api/v1/encounters/${encounter.id}/orders`, doctorToken,
       { orderType: 'LABORATORY', itemCode: 'CBC', itemName: 'Complete blood count', priority: 'ROUTINE' });

@@ -60,8 +60,48 @@ Identity keeps a copy of them from the organisation service's events.
 3. Care relationship. Is the user part of the care team for this patient, or
    does the action carry a break glass justification.
 
-Break glass opens the record for sixty minutes, demands a written reason,
-notifies the medical director, and is reviewed within one working day.
+### Care relationship (built in the clinical service)
+
+Reading a patient's consultations, a consultation's notes, triage or orders,
+and starting a consultation, need the user to be in the patient's care team
+at the facility they work at (`CareAccess`). The team is:
+
+- **every clinician there while the patient is attending**: a queue ticket
+  waiting, called or in the room, or closed in the last twelve hours. The
+  clinical service keeps the tickets' status from `selam.queue`
+  (identifiers only);
+- **the doctor of a consultation** that is open or started in the last
+  thirty days;
+- **whoever triaged the patient, or wrote in one of their consultations**, in
+  the last thirty days.
+
+Anyone else is refused with `CARE_RELATIONSHIP_REQUIRED`, and the refusal is
+audited. Recording a triage is not gated: it is often the first contact, in
+an emergency, and shows nothing earlier. Inpatient teams (ward, admitting
+consultant) join this list with admission.
+
+### Break glass
+
+`POST /api/v1/care-access/patients/{id}/break-glass` with a reason of at least
+twenty characters opens the record to that user, at that facility, for
+**sixty minutes**. It is refused to someone already in the team.
+
+- Every read through it is audited as `BREAK_GLASS_READ` with `breakGlass`
+  true; the opening itself as `BREAK_GLASS_OPEN`.
+- `BreakGlassOpened` v1 on `selam.access` carries who, which patient, where and
+  until when, and **not the reason**, which may hold clinical detail.
+- The record is kept as written: a database trigger refuses deletion and any
+  change but the one review.
+- A **medical director** (`MEDICAL_DIRECTOR`, permission `access.review`)
+  reviews it as appropriate or not; "not appropriate" needs a note; nobody
+  reviews their own. The workstation's **Emergency access reviews** screen
+  lists the waiting ones, oldest first.
+- **Not built:** a message to the medical director. The notification service
+  does not exist yet; the review screen is where they see new openings. The
+  one-working-day review is a rule for people, not enforced by the system.
+
+Break glass never opens another facility: the facility check comes first, and
+the old token claim that would have widened it is no longer honoured.
 
 ## Data protection
 

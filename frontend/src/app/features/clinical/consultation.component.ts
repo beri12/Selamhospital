@@ -1,4 +1,6 @@
 import { CommonModule } from '@angular/common';
+import { BreakGlassComponent } from '../access/break-glass.component';
+import { CARE_RELATIONSHIP_REQUIRED } from '../access/care-access.service';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -39,7 +41,7 @@ interface SectionState {
 @Component({
   selector: 'selam-consultation',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, LabOrdersPanelComponent, PrescriptionsPanelComponent],
+  imports: [CommonModule, FormsModule, RouterLink, LabOrdersPanelComponent, PrescriptionsPanelComponent, BreakGlassComponent],
   template: `
     <div class="flex flex-col gap-5 max-w-5xl">
       <div class="flex flex-wrap items-center gap-3">
@@ -47,7 +49,9 @@ interface SectionState {
         <a routerLink="/queue" class="text-sm font-semibold underline">Back to the queue</a>
       </div>
 
-      @if (error()) {
+      @if (careBlocked(); as patientId) {
+        <selam-break-glass [patientId]="patientId" (opened)="retry()" />
+      } @else if (error()) {
         <p role="alert" class="text-sm text-critical bg-[#FBEAE9] border border-[#F0C9C6] rounded-field px-3 py-2">{{ error() }}</p>
       }
 
@@ -322,6 +326,15 @@ export class ConsultationComponent implements OnInit {
   cancelReason = '';
   addendumText = '';
 
+  /** The patient whose record needs emergency access before this screen can open it. */
+  readonly careBlocked = signal<string | null>(null);
+
+  /** After an emergency opening, the screen loads again; the banner stays until it closes. */
+  retry(): void {
+    this.error.set(null);
+    this.ngOnInit();
+  }
+
   ngOnInit(): void {
     const id = this.route.snapshot.paramMap.get('encounterId');
     const q = this.route.snapshot.queryParamMap;
@@ -332,8 +345,13 @@ export class ConsultationComponent implements OnInit {
       this.api.start({ patientId: q.get('patient')!, ticketId: q.get('ticket') ?? undefined, appointmentId: q.get('appointment') ?? undefined })
         .subscribe({
           next: (e) => { this.arrive(e); void this.router.navigate(['/consultation', e.id], { replaceUrl: true }); },
-          error: (err) => this.error.set(refusalCode(err) === 'ENCOUNTER_OPEN'
-            ? refusal(err) + ' It is listed below.' : refusal(err))
+          error: (err) => {
+            if (refusalCode(err) === CARE_RELATIONSHIP_REQUIRED) {
+              this.careBlocked.set(q.get('patient'));
+              return;
+            }
+            this.error.set(refusalCode(err) === 'ENCOUNTER_OPEN' ? refusal(err) + ' It is listed below.' : refusal(err));
+          }
         });
       this.loadPatient(q.get('patient')!);
       this.loadConsultations(q.get('patient')!);

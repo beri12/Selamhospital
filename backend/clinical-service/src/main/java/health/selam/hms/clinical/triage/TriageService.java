@@ -6,6 +6,7 @@ import health.selam.hms.clinical.triage.TriageDtos.RecordTriageRequest;
 import health.selam.hms.clinical.triage.TriageDtos.TriageView;
 import health.selam.hms.clinical.triage.TriageDtos.Vitals;
 import health.selam.hms.clinical.triage.TriageDtos.VitalView;
+import health.selam.hms.clinical.access.CareAccess;
 import health.selam.hms.common.audit.Audited;
 import health.selam.hms.common.error.DomainException;
 import health.selam.hms.common.error.NotFoundException;
@@ -44,10 +45,12 @@ public class TriageService {
     private final PatientDirectory patients;
     private final FacilityReferences facilities;
     private final OutboxRecorder outbox;
+    private final CareAccess care;
     private final Clock clock;
 
     public TriageService(TriageStore store, PatientDirectory patients, FacilityReferences facilities,
-                         OutboxRecorder outbox, Clock clock) {
+                         OutboxRecorder outbox, Clock clock, CareAccess care) {
+        this.care = care;
         this.store = store;
         this.patients = patients;
         this.facilities = facilities;
@@ -90,6 +93,7 @@ public class TriageService {
     public List<TriageView> ofPatient(UUID patientId) {
         TenantContext.Principal p = Workplace.require();
         patients.requireVisible(patientId);
+        care.require(patientId);
         return store.ofPatient(p.organizationId(), p.facilityId(), patientId, 20);
     }
 
@@ -100,6 +104,7 @@ public class TriageService {
         TriageView t = store.find(p.organizationId(), p.facilityId(), id)
                 .orElseThrow(() -> new NotFoundException("TRIAGE_NOT_FOUND", "No triage assessment with that identifier."));
         patients.requireVisible(t.patientId());
+        care.require(t.patientId());
         return t;
     }
 

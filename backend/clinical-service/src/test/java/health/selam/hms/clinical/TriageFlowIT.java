@@ -21,7 +21,7 @@ class TriageFlowIT extends ClinicalIT {
     @Test
     @DisplayName("A nurse records complaint, vitals and the level they chose; adult values are flagged, the queue is told")
     void recordsTriage() {
-        UUID patient = PATIENTS.patient("ACTIVE", 41);
+        UUID patient = attending(PATIENTS.patient("ACTIVE", 41), bole);
         UUID ticket = UUID.randomUUID();
         Map<String, Object> body = triage(patient, "ORANGE", "Fever and cough for three days");
         body.put("ticketId", ticket);
@@ -79,13 +79,13 @@ class TriageFlowIT extends ClinicalIT {
     @Test
     @DisplayName("A child's or an unknown age's vitals are not flagged against adult bands")
     void noAdultBandsForChildren() {
-        Map<String, Object> body = triage(PATIENTS.patient("ACTIVE", 6), "YELLOW", "Vomiting");
+        Map<String, Object> body = triage(attending(PATIENTS.patient("ACTIVE", 6), bole), "YELLOW", "Vomiting");
         body.put("vitals", Map.of("pulse", 128, "respiration", 30));
         JsonNode child = data(post("/api/v1/triage", nurse, body));
         assertThat(child.get("adultBands").asBoolean()).isFalse();
         child.get("vitals").forEach(v -> assertThat(v.get("flag").isNull()).isTrue());
 
-        body = triage(PATIENTS.patient("ACTIVE", null), "GREEN", "Rash");
+        body = triage(attending(PATIENTS.patient("ACTIVE", null), bole), "GREEN", "Rash");
         body.put("vitals", Map.of("pulse", 140));
         assertThat(data(post("/api/v1/triage", nurse, body)).get("adultBands").asBoolean()).isFalse();
     }
@@ -93,7 +93,7 @@ class TriageFlowIT extends ClinicalIT {
     @Test
     @DisplayName("Impossible numbers, half a blood pressure, missing complaint or level, and the wrong patient are refused")
     void refusals() {
-        UUID patient = PATIENTS.patient("ACTIVE", 30);
+        UUID patient = attending(PATIENTS.patient("ACTIVE", 30), bole);
         assertThat(code(withVitals(patient, Map.of("temperature", 375)))).isEqualTo("VITAL_IMPLAUSIBLE");
         assertThat(read(withVitals(patient, Map.of("temperature", 375))).path("error").path("message").asText())
                 .contains("25 to 45 °C");
@@ -129,11 +129,12 @@ class TriageFlowIT extends ClinicalIT {
     @Test
     @DisplayName("Another facility sees none of it; a closed or unknown facility triages no one")
     void isolation() {
-        UUID patient = PATIENTS.patient("ACTIVE", 30);
+        UUID patient = attending(PATIENTS.patient("ACTIVE", 30), bole);
         String id = data(post("/api/v1/triage", nurse, triage(patient, "GREEN", "Headache"))).get("id").asText();
 
         assertThat(get("/api/v1/triage/" + id, piassaNurse).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
-        assertThat(data(get("/api/v1/triage?patientId=" + patient, piassaNurse))).isEmpty();
+        assertThat(code(get("/api/v1/triage?patientId=" + patient, piassaNurse)))
+                .as("not attending Piassa, so not in its care team").isEqualTo("CARE_RELATIONSHIP_REQUIRED");
         String unassigned = token(UUID.randomUUID(), "x", piassa, List.of(bole), "NURSE", "triage.record");
         assertThat(get("/api/v1/triage/" + id, unassigned).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
 

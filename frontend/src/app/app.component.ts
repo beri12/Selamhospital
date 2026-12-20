@@ -26,7 +26,8 @@ const NAV: NavItem[] = [
   { path: '/billing', label: 'Cashier', permissions: ['billing.collect', 'billing.invoice'] },
   { path: '/organisation', label: 'Organisation', permissions: ['facility.manage'] },
   { path: '/clinic-sessions', label: 'Clinic sessions', permissions: ['schedule.manage'] },
-  { path: '/catalogue', label: 'Services and prices', permissions: ['tariff.manage', 'billing.approve'] }
+  { path: '/catalogue', label: 'Services and prices', permissions: ['tariff.manage', 'billing.approve'] },
+  { path: '/access-reviews', label: 'Emergency access reviews', permissions: ['access.review'] }
 ];
 
 /**
@@ -83,11 +84,6 @@ const NAV: NavItem[] = [
             }
             <div class="flex-1"></div>
             <selam-sync-chip />
-            @if (auth.isBreakGlass) {
-              <span role="alert" class="px-3 py-1.5 rounded-full text-xs font-bold text-[#8A4A12] bg-[#FBEEE1] border border-[#EBD3B8]">
-                Break glass access, expires in 60 minutes
-              </span>
-            }
             <a routerLink="/account/authenticator" class="text-[13px] font-semibold text-ink no-underline"
                title="Account security">{{ user.fullName }}</a>
             <button type="button" (click)="signOut()"

@@ -1,5 +1,5 @@
 import { test } from '@playwright/test';
-import { api, login, ok, registerPatient, unique } from './support/api';
+import { api, consult, login, ok, registerPatient, unique } from './support/api';
 import { expect, go, signIn } from './support/session';
 import { STAFF, world } from './support/world';
 
@@ -9,7 +9,7 @@ test('order, collect, result, verify and review a blood count', async ({ browser
   const patient = await registerPatient(await login(STAFF.reception.username), w.bole,
     { first: 'Tesfaye', father: 'Mulugeta', grandfather: unique('Abebe'), dateOfBirth: '1968-11-02', sex: 'MALE' });
   const doctorToken = await login(STAFF.doctor.username);
-  const encounter = await ok('POST', '/api/v1/encounters', doctorToken, { patientId: patient.id });
+  const encounter = await consult(await login(STAFF.reception.username), doctorToken, w.departmentId, patient.id);
 
   // The doctor orders the test from the consultation.
   const doctor = await signIn(browser, STAFF.doctor.username);

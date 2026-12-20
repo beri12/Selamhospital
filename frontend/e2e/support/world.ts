@@ -33,7 +33,9 @@ export const STAFF = {
   cashier2: { username: 'ruth.cash', name: 'Ruth Mengistu', role: 'CASHIER' },
   cashier3: { username: 'samuel.cash', name: 'Samuel Tefera', role: 'CASHIER' },
   accountant: { username: 'yonas.acct', name: 'Yonas Haile', role: 'ACCOUNTANT' },
-  approver: { username: 'saba.acct', name: 'Saba Girma', role: 'ACCOUNTANT' }
+  approver: { username: 'saba.acct', name: 'Saba Girma', role: 'ACCOUNTANT' },
+  otherDoctor: { username: 'eden.doctor', name: 'Dr Eden Bekele', role: 'DOCTOR' },
+  director: { username: 'meseret.md', name: 'Dr Meseret Alemu', role: 'MEDICAL_DIRECTOR' }
 } as const;
 
 /** Approved cash prices, in birr. */

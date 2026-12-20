@@ -7,6 +7,7 @@ import health.selam.hms.clinical.consultation.EncounterStore.EncounterRow;
 import health.selam.hms.clinical.domain.ClinicalOrder;
 import health.selam.hms.clinical.domain.OrderType;
 import health.selam.hms.clinical.repository.ClinicalOrderRepository;
+import health.selam.hms.clinical.access.CareAccess;
 import health.selam.hms.common.audit.Audited;
 import health.selam.hms.common.error.ConflictException;
 import health.selam.hms.common.error.NotFoundException;
@@ -55,11 +56,13 @@ public class OrderService {
     private final OutboxRecorder outbox;
     private final LabTestReferences labTests;
     private final MedicineReferences medicines;
+    private final CareAccess care;
     private final Clock clock;
 
     public OrderService(EncounterStore encounters, ClinicalOrderRepository orders, PrescribingSafetyService safety,
                         PatientDirectory patients, OutboxRecorder outbox, LabTestReferences labTests,
-                        MedicineReferences medicines, Clock clock) {
+                        MedicineReferences medicines, Clock clock, CareAccess care) {
+        this.care = care;
         this.medicines = medicines;
         this.encounters = encounters;
         this.orders = orders;
@@ -169,6 +172,7 @@ public class OrderService {
         EncounterRow encounter = encounters.find(p.organizationId(), p.facilityId(), encounterId)
                 .orElseThrow(OrderService::notFound);
         patients.requireVisible(encounter.patientId());
+        care.require(encounter.patientId());
         return orders.findByEncounterIdOrderByOrderedAtAsc(encounterId).stream()
                 .map(o -> OrderDtos.OrderResponse.from(o, null))
                 .toList();

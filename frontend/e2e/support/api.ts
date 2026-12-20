@@ -90,3 +90,19 @@ export async function registerPatient(token: string, facilityId: string, p: Pati
   });
   return { id: created.id, fullName: `${p.first} ${p.father} ${p.grandfather}` };
 }
+
+/**
+ * The patient checks in at the clinic with a walk-in ticket, then the doctor
+ * opens the consultation for it. The clinical service learns of the ticket
+ * from the queue's events, which puts the doctor in the patient's care team,
+ * so the start is retried until the ticket has arrived.
+ */
+export async function consult(deskToken: string, doctorToken: string, departmentId: string, patientId: string): Promise<any> {
+  const ticket = await ok('POST', `/api/v1/clinics/${departmentId}/queue`, deskToken, { patientId });
+  return eventually('the consultation opens once the ticket has reached the clinical service', async () => {
+    const r = await api('POST', '/api/v1/encounters', doctorToken, { patientId, ticketId: ticket.id });
+    if (r.status < 300) return r.json!.data;
+    if (r.json?.error?.code !== 'CARE_RELATIONSHIP_REQUIRED') throw new Error(`consultation refused: ${r.status} ${JSON.stringify(r.json)}`);
+    return undefined;
+  });
+}

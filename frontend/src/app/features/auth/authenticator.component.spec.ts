@@ -46,6 +46,7 @@ describe('AuthenticatorComponent', () => {
   });
 
   it('shows the key, confirms the code and then has the full access', () => {
+    const navigate = spyOn(TestBed.inject(Router), 'navigateByUrl').and.resolveTo(true);
     const fixture = TestBed.createComponent(AuthenticatorComponent);
     fixture.detectChanges();
     const el: HTMLElement = fixture.nativeElement;
@@ -70,5 +71,6 @@ describe('AuthenticatorComponent', () => {
       mfaEnrolmentOnly: false, mfaEnrolBy: null }));
     expect(auth.currentUser()!.mfaEnrolmentOnly).toBeFalse();
     expect(auth.hasPermission('triage.record')).toBeTrue();
+    expect(navigate).toHaveBeenCalledWith('/queue');
   });
 });

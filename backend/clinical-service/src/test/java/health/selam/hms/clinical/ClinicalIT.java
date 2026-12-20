@@ -117,6 +117,17 @@ abstract class ClinicalIT {
     String desk;      // a receptionist: neither
     String piassaNurse;
 
+    /**
+     * The patient is attending the facility: a queue ticket waiting there, as
+     * the appointment service's events would leave it. Puts every clinician
+     * working there in the patient's care team.
+     */
+    UUID attending(UUID patient, UUID facility) {
+        jdbc.update("INSERT INTO patient_attendance (ticket_id, organization_id, facility_id, patient_id, status, "
+                + "updated_at) VALUES (?, ?, ?, ?, 'WAITING', now())", UUID.randomUUID(), org, facility, patient);
+        return patient;
+    }
+
     @BeforeEach
     void world() {
         PATIENTS.down = false;

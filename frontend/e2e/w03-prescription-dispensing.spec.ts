@@ -1,5 +1,5 @@
 import { Browser, Page, test } from '@playwright/test';
-import { api, eventually, login, ok, registerPatient, unique } from './support/api';
+import { api, consult, eventually, login, ok, registerPatient, unique } from './support/api';
 import { clearCounter, openShift, waitForLines } from './support/cashier';
 import { expect, go, signIn } from './support/session';
 import { STAFF, world } from './support/world';
@@ -46,7 +46,7 @@ test('prescribe, verify, pay, then dispense from stock', async ({ browser }) => 
   const w = world();
   const patient = await registerPatient(await login(STAFF.reception.username), w.bole,
     { first: 'Yonas', father: 'Bekele', grandfather: unique('Worku'), dateOfBirth: '1979-07-02', sex: 'MALE' });
-  const encounter = await ok('POST', '/api/v1/encounters', await login(STAFF.doctor.username), { patientId: patient.id });
+  const encounter = await consult(await login(STAFF.reception.username), await login(STAFF.doctor.username), w.departmentId, patient.id);
 
   const store = await signIn(browser, STAFF.store.username);
   const before = await amoxicillinOnShelf(store);
@@ -112,7 +112,7 @@ test('a billing supervisor defers payment, with a reason, and the medicine is gi
   const w = world();
   const patient = await registerPatient(await login(STAFF.reception.username), w.bole,
     { first: 'Kebede', father: 'Lemma', grandfather: unique('Ayele'), dateOfBirth: '1950-02-11', sex: 'MALE' });
-  const encounter = await ok('POST', '/api/v1/encounters', await login(STAFF.doctor.username), { patientId: patient.id });
+  const encounter = await consult(await login(STAFF.reception.username), await login(STAFF.doctor.username), w.departmentId, patient.id);
   await prescribe(browser, encounter.id);
   const pharmacist = await signIn(browser, STAFF.pharmacist.username);
   const rx = await verify(pharmacist, patient.fullName);

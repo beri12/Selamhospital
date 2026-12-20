@@ -19,6 +19,7 @@ import health.selam.hms.clinical.triage.TriageDtos.VitalView;
 import health.selam.hms.clinical.triage.TriageDtos.Vitals;
 import health.selam.hms.clinical.triage.TriageService;
 import health.selam.hms.clinical.triage.TriageStore;
+import health.selam.hms.clinical.access.CareAccess;
 import health.selam.hms.common.audit.Audited;
 import health.selam.hms.common.error.AccessDeniedDomainException;
 import health.selam.hms.common.error.ConflictException;
@@ -77,9 +78,11 @@ public class ConsultationService {
     private final FacilityReferences facilities;
     private final OutboxRecorder outbox;
     private final Clock clock;
+    private final CareAccess care;
 
     public ConsultationService(EncounterStore store, TriageStore triage, PatientDirectory patients,
-                               FacilityReferences facilities, OutboxRecorder outbox, Clock clock) {
+                               FacilityReferences facilities, OutboxRecorder outbox, Clock clock, CareAccess care) {
+        this.care = care;
         this.store = store;
         this.triage = triage;
         this.patients = patients;
@@ -107,6 +110,9 @@ public class ConsultationService {
         }
         facilities.requireOpen(p.organizationId(), p.facilityId(), "Consultations cannot be started there.");
         patients.requireActive(r.patientId());
+        // A consultation is started for a patient attending here, or by
+        // someone already caring for them; otherwise only after break-glass.
+        care.require(r.patientId());
         if (store.openFor(p.organizationId(), p.facilityId(), r.patientId()).isPresent()) {
             throw new ConflictException("ENCOUNTER_OPEN", "This patient already has an open consultation here. "
                     + "Open it from the patient's consultations, then sign or cancel it.");
@@ -155,6 +161,7 @@ public class ConsultationService {
     public EncounterView get(UUID id) {
         TenantContext.Principal p = Workplace.require();
         EncounterRow e = visible(p, store.find(p.organizationId(), p.facilityId(), id));
+        care.require(e.patientId());
         return view(e);
     }
 
@@ -163,6 +170,7 @@ public class ConsultationService {
     public List<EncounterSummary> ofPatient(UUID patientId) {
         TenantContext.Principal p = Workplace.require();
         patients.requireVisible(patientId);
+        care.require(patientId);
         return store.ofPatient(p.organizationId(), p.facilityId(), patientId, 20);
     }
 
@@ -171,6 +179,7 @@ public class ConsultationService {
     public List<NoteView> sectionVersions(UUID id, NoteType section) {
         TenantContext.Principal p = Workplace.require();
         EncounterRow e = visible(p, store.find(p.organizationId(), p.facilityId(), id));
+        care.require(e.patientId());
         return store.sectionVersions(e.id(), section);
     }
 

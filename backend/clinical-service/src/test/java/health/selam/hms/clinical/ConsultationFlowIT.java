@@ -47,7 +47,7 @@ class ConsultationFlowIT extends ClinicalIT {
     @Test
     @DisplayName("From the queue ticket to a signed consultation with an addendum; events carry identifiers only")
     void consultation() {
-        UUID patient = PATIENTS.patient("ACTIVE", 52);
+        UUID patient = attending(PATIENTS.patient("ACTIVE", 52), bole);
         UUID ticket = UUID.randomUUID();
         Map<String, Object> t = triage(patient, "ORANGE", "Chest tightness since this morning");
         t.put("ticketId", ticket);
@@ -154,7 +154,7 @@ class ConsultationFlowIT extends ClinicalIT {
     @Test
     @DisplayName("Who may do what: nurses write notes but do not open, diagnose or sign; signing needs a primary diagnosis")
     void rules() {
-        UUID patient = PATIENTS.patient("ACTIVE", 30);
+        UUID patient = attending(PATIENTS.patient("ACTIVE", 30), bole);
         assertThat(post("/api/v1/encounters", meron, start(patient, null)).getStatusCode())
                 .isEqualTo(HttpStatus.FORBIDDEN);
         assertThat(post("/api/v1/encounters", desk, start(patient, null)).getStatusCode())
@@ -194,7 +194,7 @@ class ConsultationFlowIT extends ClinicalIT {
     @Test
     @DisplayName("The database itself refuses changes to what is signed, and deletion of any of it")
     void databaseGuards() {
-        UUID patient = PATIENTS.patient("ACTIVE", 45);
+        UUID patient = attending(PATIENTS.patient("ACTIVE", 45), bole);
         String id = data(post("/api/v1/encounters", dawit, start(patient, null))).get("id").asText();
         data(saveNote(id, dawit, "PLAN", "Review in two weeks", null));
         data(diagnose(id, dawit, "ICD-11", "BA00", "Essential hypertension", "PRIMARY"));
@@ -227,16 +227,17 @@ class ConsultationFlowIT extends ClinicalIT {
     @Test
     @DisplayName("Facilities, branch restrictions and the patient service are respected")
     void isolation() {
-        UUID patient = PATIENTS.patient("ACTIVE", 60);
+        UUID patient = attending(PATIENTS.patient("ACTIVE", 60), bole);
         UUID ticket = UUID.randomUUID();
         String id = data(post("/api/v1/encounters", dawit, start(patient, ticket))).get("id").asText();
 
         assertThat(code(get("/api/v1/encounters/" + id, piassaDoctor))).isEqualTo("ENCOUNTER_NOT_FOUND");
         assertThat(code(saveNote(id, piassaDoctor, "PLAN", "x", null))).isEqualTo("ENCOUNTER_NOT_FOUND");
-        assertThat(data(get("/api/v1/encounters?patientId=" + patient, piassaDoctor))).isEmpty();
+        assertThat(code(get("/api/v1/encounters?patientId=" + patient, piassaDoctor)))
+                .as("not attending Piassa, so not in its care team").isEqualTo("CARE_RELATIONSHIP_REQUIRED");
         assertThat(code(post("/api/v1/encounters", piassaDoctor, start(patient, ticket))))
                 .isEqualTo("ENCOUNTER_NOT_FOUND");
-        assertThat(code(post("/api/v1/encounters", dawit, start(PATIENTS.patient("ACTIVE", 20), ticket))))
+        assertThat(code(post("/api/v1/encounters", dawit, start(attending(PATIENTS.patient("ACTIVE", 20), bole), ticket))))
                 .isEqualTo("TICKET_OTHER_PATIENT");
 
         UUID restricted = PATIENTS.atAnotherBranch();
@@ -246,7 +247,7 @@ class ConsultationFlowIT extends ClinicalIT {
                 .isEqualTo("PATIENT_DECEASED");
 
         PATIENTS.down = true;
-        assertThat(post("/api/v1/encounters", dawit, start(PATIENTS.patient("ACTIVE", 33), null)).getStatusCode())
+        assertThat(post("/api/v1/encounters", dawit, start(attending(PATIENTS.patient("ACTIVE", 33), bole), null)).getStatusCode())
                 .isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
         assertThat(get("/api/v1/encounters/" + id, dawit).getStatusCode()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
         PATIENTS.down = false;
@@ -260,7 +261,7 @@ class ConsultationFlowIT extends ClinicalIT {
         labTest(fbc, "FBC", "Full blood count", true, 3);
         labTest(fbc, "FBC", "Old name", false, 2); // an older version arriving late changes nothing
         labTest(UUID.randomUUID(), "ESR", "ESR", false, 0);
-        UUID patient = PATIENTS.patient("ACTIVE", 38);
+        UUID patient = attending(PATIENTS.patient("ACTIVE", 38), bole);
         String id = data(post("/api/v1/encounters", dawit, start(patient, null))).get("id").asText();
         assertThat(code(post("/api/v1/encounters/" + id + "/orders", dawit, Map.of("orderType", "LABORATORY",
                 "itemCode", "NOPE", "itemName", "Something", "priority", "ROUTINE")))).isEqualTo("LAB_TEST_UNKNOWN");
@@ -297,7 +298,7 @@ class ConsultationFlowIT extends ClinicalIT {
         medicine(UUID.randomUUID(), "OLD", "Old tonic", null, false, 4);
         // Named so the built-in list would not know it: the formulary's class is what matches.
         medicine(UUID.randomUUID(), "PENV", "Phenoxymethylpenicillin 250 mg tablet", "PENICILLIN", true, 1);
-        UUID patient = PATIENTS.patient("ACTIVE", 38);
+        UUID patient = attending(PATIENTS.patient("ACTIVE", 38), bole);
         jdbc.update("""
                 INSERT INTO patient_allergies (id, patient_id, organization_id, substance, substance_class, severity,
                     recorded_by) VALUES (?, ?, ?, 'Penicillin', 'PENICILLIN', 'ANAPHYLAXIS', ?)""",

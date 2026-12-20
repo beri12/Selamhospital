@@ -19,7 +19,6 @@ export interface SessionUser {
   mfaEnrolmentOnly: boolean;
   /** While a password alone is still accepted: when that ends. */
   mfaEnrolBy: string | null;
-  breakGlass: boolean;
 }
 
 export interface TotpEnrolment {
@@ -41,7 +40,7 @@ interface TokenResponse {
   accessTokenExpiresAt: string;
   refreshToken: string;
   refreshTokenExpiresAt: string;
-  user: Omit<SessionUser, 'breakGlass'>;
+  user: SessionUser;
 }
 
 /** Key in sessionStorage. Scoped to the tab, so closing it ends the session on this workstation. */
@@ -182,18 +181,13 @@ export class AuthService {
   canAccessFacility(facilityId: string): boolean {
     const current = this.user();
     if (!current) return false;
-    return current.breakGlass || current.allowedFacilities.includes(facilityId);
-  }
-
-  /** Used to show the break glass banner, which stays visible for the whole session. */
-  get isBreakGlass(): boolean {
-    return this.user()?.breakGlass ?? false;
+    return current.allowedFacilities.includes(facilityId);
   }
 
   private accept(tokens: TokenResponse): SessionUser {
     this.accessToken = tokens.accessToken;
     sessionStorage.setItem(REFRESH_KEY, tokens.refreshToken);
-    const user: SessionUser = { ...tokens.user, breakGlass: false };
+    const user: SessionUser = { ...tokens.user };
     this.user.set(user);
     return user;
   }

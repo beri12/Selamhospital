@@ -1,5 +1,5 @@
 import { test } from '@playwright/test';
-import { eventually, api, login, ok, registerPatient, unique } from './support/api';
+import { api, consult, eventually, login, ok, registerPatient, unique } from './support/api';
 import { clearCounter, openShift, waitForLines } from './support/cashier';
 import { expect, signIn } from './support/session';
 import { STAFF, world } from './support/world';
@@ -17,7 +17,7 @@ test('charges from the laboratory and the pharmacy reach the invoice and reconci
   const patient = await registerPatient(await login(STAFF.reception.username), w.bole,
     { first: 'Abebech', father: 'Tilahun', grandfather: unique('Gebre'), dateOfBirth: '1984-06-30', sex: 'FEMALE' });
   const doctor = await login(STAFF.doctor.username);
-  const encounter = await ok('POST', '/api/v1/encounters', doctor, { patientId: patient.id });
+  const encounter = await consult(await login(STAFF.reception.username), doctor, w.departmentId, patient.id);
   const order = async (body: object) => eventually('the order', async () => {
     const r = await api('POST', `/api/v1/encounters/${encounter.id}/orders`, doctor, body);
     return r.status === 200 || r.status === 201;

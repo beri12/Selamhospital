@@ -17,7 +17,6 @@ import { Component } from '@angular/core';
       <p class="text-sm text-slate leading-relaxed">
         Your role does not include this area at this facility. Ask the hospital administrator to assign it.
       </p>
-      <!-- Break glass needs a server side grant with a reason and an audit event; it is not built yet. -->
     </div>
   `
 })

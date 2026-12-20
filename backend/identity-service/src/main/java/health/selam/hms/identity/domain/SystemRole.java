@@ -24,6 +24,9 @@ public enum SystemRole {
     DOCTOR("Doctor", true, 10, Set.of(
             "patient.read", "patient.register", "triage.record", "encounter.document", "encounter.sign",
             "order.place", "prescription.write", "queue.call")),
+    MEDICAL_DIRECTOR("Medical director", true, 10, Set.of(
+            "patient.read", "patient.register", "triage.record", "encounter.document", "encounter.sign",
+            "order.place", "prescription.write", "queue.call", "access.review")),
     NURSE("Nurse", true, 10, Set.of("patient.read", "patient.register", "triage.record", "encounter.document",
             "queue.call", "lab.collect")),
     RECEPTIONIST("Receptionist", false, 10, Set.of(

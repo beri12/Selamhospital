@@ -107,6 +107,11 @@ export const routes: Routes = [
     loadComponent: () => import('./features/auth/sign-in.component').then((m) => m.SignInComponent)
   },
   {
+    path: 'access-reviews',
+    canActivate: [permissionGuard('access.review')],
+    loadComponent: () => import('./features/access/access-reviews.component').then((m) => m.AccessReviewsComponent)
+  },
+  {
     path: 'account/authenticator',
     canActivate: [signedIn],
     loadComponent: () => import('./features/auth/authenticator.component').then((m) => m.AuthenticatorComponent)
