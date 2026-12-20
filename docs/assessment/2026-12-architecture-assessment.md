@@ -108,8 +108,8 @@ one brief entry each:
 | audit | audit | Keep. Consumer and search API written and tested with Kafka (`docs/audit-service.md`). |
 | mobile BFF | (not in the brief) | Keep. Screen-shaped aggregation for Flutter is the right pattern. It currently pulls in JPA from `common` without a database and will not start; `common` must be split so a service without a database can use it. |
 
-Not yet present and not needed until their phase: radiology and PACS, nursing and
-handover (inside admission at first), surgery, CSSD, inventory and procurement,
+Not yet present and not needed until their phase: radiology and PACS, nursing
+handover, surgery, CSSD, inventory and procurement,
 HR, telemedicine, remote monitoring, referral, document, reporting and
 analytics, interoperability, offline sync (a client and node concern first, a
 service later).
