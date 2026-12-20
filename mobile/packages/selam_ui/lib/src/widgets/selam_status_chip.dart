@@ -47,7 +47,9 @@ class SelamStatusChip extends StatelessWidget {
               Icon(icon, size: 14, color: fg),
               const SizedBox(width: 6),
             ],
-            Text(label, style: TextStyle(color: fg, fontSize: 12, fontWeight: FontWeight.w700)),
+            // A long label wraps inside the pill rather than running off a
+            // narrow phone, where it would be cut and unread.
+            Flexible(child: Text(label, style: TextStyle(color: fg, fontSize: 12, fontWeight: FontWeight.w700))),
           ],
         ),
       ),

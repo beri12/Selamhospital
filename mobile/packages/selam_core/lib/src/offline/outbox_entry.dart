@@ -18,6 +18,8 @@ class OutboxEntry {
     required this.createdAt,
     required this.sequence,
     this.dependsOn,
+    this.label,
+    this.subjectId,
     this.attempts = 0,
     this.state = OutboxState.queued,
     this.lastError,
@@ -41,6 +43,13 @@ class OutboxEntry {
   /// simply the one before it.
   final String? dependsOn;
 
+  /// What a person reads about this entry ("Amoxicillin 500 mg, given"). No
+  /// patient name: the entry is identified on a patient's own chart.
+  final String? label;
+
+  /// The patient the write is about, so their chart can show it.
+  final String? subjectId;
+
   final int attempts;
   final OutboxState state;
   final String? lastError;
@@ -54,9 +63,7 @@ class OutboxEntry {
 
   bool get isTerminal => state == OutboxState.sent;
 
-  /// After this many attempts a human has to look at it. A clinical or
-  /// financial write is never dropped silently.
-  bool get needsReconciliation => attempts >= 8 && state == OutboxState.failed;
+  bool get refused => state == OutboxState.failed;
 
   OutboxEntry copyWith({int? attempts, OutboxState? state, String? lastError}) => OutboxEntry(
         id: id,
@@ -67,8 +74,44 @@ class OutboxEntry {
         createdAt: createdAt,
         sequence: sequence,
         dependsOn: dependsOn,
+        label: label,
+        subjectId: subjectId,
         attempts: attempts ?? this.attempts,
         state: state ?? this.state,
         lastError: lastError ?? this.lastError,
+      );
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+        'id': id,
+        'idempotencyKey': idempotencyKey,
+        'method': method,
+        'path': path,
+        'body': body,
+        'createdAt': createdAt.toUtc().toIso8601String(),
+        'sequence': sequence,
+        'dependsOn': dependsOn,
+        'label': label,
+        'subjectId': subjectId,
+        'attempts': attempts,
+        // An entry caught mid-send by a crash goes back to the queue; its
+        // idempotency key makes the second send the same write.
+        'state': (state == OutboxState.sending ? OutboxState.queued : state).name,
+        'lastError': lastError,
+      };
+
+  factory OutboxEntry.fromJson(Map<String, dynamic> j) => OutboxEntry(
+        id: j['id'] as String,
+        idempotencyKey: j['idempotencyKey'] as String,
+        method: j['method'] as String,
+        path: j['path'] as String,
+        body: (j['body'] as Map<String, dynamic>?) ?? <String, dynamic>{},
+        createdAt: DateTime.parse(j['createdAt'] as String),
+        sequence: j['sequence'] as int,
+        dependsOn: j['dependsOn'] as String?,
+        label: j['label'] as String?,
+        subjectId: j['subjectId'] as String?,
+        attempts: j['attempts'] as int? ?? 0,
+        state: OutboxState.values.byName(j['state'] as String? ?? 'queued'),
+        lastError: j['lastError'] as String?,
       );
 }

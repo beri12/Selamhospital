@@ -53,8 +53,10 @@ jobs:
       - run: cd mobile && melos bootstrap
       - run: cd mobile && melos run analyze
       - run: cd mobile && melos run test
-      - name: Build the patient APK
-        run: cd mobile/apps/selam_patient && flutter build apk --debug
+      # The patient application has no Android project yet. The nurse
+      # application's web build compiles the whole app, renderer included.
+      - name: Build the nurse application for the web
+        run: cd mobile/apps/selam_nurse && flutter build web --release --no-web-resources-cdn --dart-define=SELAM_GATEWAY=
       - name: Check no clinical rule was reimplemented in a screen
         run: |
           # Scoring and result presentation live in selam_core. A copy in an

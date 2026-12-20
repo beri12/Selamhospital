@@ -1,117 +1,167 @@
-# Mobile architecture
+# Mobile applications
 
-Three Flutter applications, two shared packages, one backend for frontends.
+Flutter only, in a melos workspace under `mobile/`. Two shared packages and the
+applications built on them. Every application talks to the gateway, the same
+entry point the web workstation uses, so every request meets the same
+authentication, permission, facility and care-team checks in the services.
 
-## Why three applications and not one
+## Applications
 
-A patient application and a clinician application have different threat models,
-different release cadences and different store listings. Putting a medication
-administration record inside the application a patient installs means every
-patient build ships clinical code and every clinical release waits on a
-consumer review queue. They are split instead.
-
-| Application | Audience | Holds on the device |
+| Application | For | State |
 | --- | --- | --- |
-| `selam_patient` | patients and guardians | appointment times, released results, balance |
-| `selam_clinician` | doctors and nurses | the current shift only, encrypted, wiped at sign out |
-| `selam_manage` | branch and group managers | aggregates, never a patient row |
+| `selam_nurse` | ward nurses | **Working against the real services**: sign-in with the authenticator code, the nursing station, observations, the medication administration record, offline doses, the controlled-drug witness. Tested against the running stack. |
+| `selam_doctor` | doctors on the ward | Not built yet. |
+| `selam_patient` | patients and guardians | Screens and rules only. It calls `/mobile/v1/home-summary` on the mobile backend for frontends, which has never run (see below). |
+| `selam_manage` | branch and group managers | Screens only, no backend. |
+| `selam_clinician` | doctors and nurses | **Superseded** by `selam_nurse` and `selam_doctor`. Kept, not deleted, until its retirement is agreed. Its medication controller posts to `/mobile/v1/mar/{dose}/administer`, which no service serves, and checks wristband and product barcodes the services do not hold. |
+
+The brief asks for patient, doctor and nurse applications. A nurse and a doctor
+need different things from the same ward: a nurse gives and witnesses
+medicines and records observations; a doctor reads the chart and the scores and
+orders from the workstation. Separate applications keep a doctor's phone free of
+a give button it could never use, and let each be released on its own.
 
 ## Packages
 
 ```
 mobile/
   packages/
-    selam_core/   api client, session, outbox, clinical rules, models
-    selam_ui/     theme, tokens, the widgets that carry a clinical meaning
+    selam_core/   sign-in and session, API client, ward API and models, outbox, clinical rules
+    selam_ui/     theme, fonts, the widgets that carry a clinical meaning, ward widgets
   apps/
-    selam_patient/
-    selam_clinician/
-    selam_manage/
+    selam_nurse/  selam_patient/  selam_manage/  selam_clinician/
 ```
 
-The rules that decide what a screen is allowed to show live in `selam_core`
-and are unit tested there. `calculateNewsScore` and `presentResult` exist once.
-Continuous integration fails the build if either looks reimplemented inside an
-application, because two screens disagreeing about the same patient is the
-failure mode that matters.
+`selam_core` holds the calls and models; `selam_ui` the pieces both ward
+applications show (`RiskChip`, `ObservationTile`, `MarOrderHeader`,
+`administrationSentence`). They show what the clinical service returned. No
+application scores an observation or decides whether a dose may be given.
 
-## The backend for frontends
+## Sign-in and session
 
-The applications call `mobile-bff-service` and never a domain service. A ward
-round screen needs the patient, the latest observations, the active orders and
-the outstanding results. Over a hospital connection those are five requests and
-five chances to half load. The BFF composes them server side, asks the domain
-services in parallel, and returns one payload trimmed to what the screen
-renders.
+`AuthApi` calls the identity service's `/api/v1/auth` endpoints:
 
-Two properties follow from that, and both are deliberate.
+- `MFA_REQUIRED` asks for the six digit code; `PASSWORD_CHANGE_REQUIRED` for a
+  new password on first use. Other refusals are shown in the service's words.
+- An account still in its authenticator grace period sees the date by which it
+  must set one up. An account that may only set one up is told to do so at a
+  workstation; the applications do not enrol authenticators.
+- Tokens are kept in the Keychain or Android Keystore (`flutter_secure_storage`),
+  never in a plain file. The organisation code is remembered across sign-outs,
+  nothing else.
+- An expired access token is refreshed once before it is sent. Two calls that
+  find it expired share one refresh, because each refresh token works once and
+  a second use revokes the session. If the refresh is refused the session ends
+  on the phone and the sign-in screen returns.
+- Signing out ends the session on the server and forgets it here, whatever the
+  server answered.
 
-A slow service degrades one card rather than the screen. The home summary names
-what is missing in a `degraded` list, so the application can say "balance
-unavailable" instead of showing a blank or a spinner that never resolves.
+## Offline doses
 
-A value the patient should not read alone never leaves the server. The BFF
-strips it from the payload for any result flagged for clinician contact, so a
-client side bug cannot expose a potassium of 6.8 to someone standing at a bus
-stop.
-
-## Offline
-
-Every write goes to a local Drift table first, not to the network.
+A dose that is not a controlled medicine goes to the outbox first:
 
 ```
-tap -> outbox row (idempotency key, sequence, dependsOn) -> sender -> BFF
+Give -> outbox entry (idempotency key made when the sheet opened) -> drain -> POST /api/v1/nursing/patients/{id}/administrations
 ```
 
-The sender drains in order and stops at the first failure, because a vitals
-observation recorded before a medication dose has to reach the server in that
-order. Each row carries an idempotency key created at the moment of the tap, so
-a replay after a reconnection is the same write and not a second dose. After
-eight failed attempts a row stops retrying and is marked for reconciliation, so
-a nurse is told rather than left to assume it went.
+- The outbox is kept encrypted in the Keychain or Keystore
+  (`SecureOutboxStore`). A ward phone holds a handful of doses, not a database.
+- It drains after each dose, every thirty seconds and on pull to refresh, in
+  order, and stops at the first entry the network cannot carry.
+- The key is in the body. The clinical service answers a repeat of the same key
+  with the record it already made, so a send whose answer was lost records one
+  dose, not two.
+- Being signed out, a 429 or a 5xx is not a refusal: the entry waits.
+- A refusal on the merits (an inactive order, a missing allergy override, a
+  second dose within the hour without a reason) is **not sent again**. It stays
+  on the patient's chart, in the service's words, until a nurse marks it dealt
+  with: the server recorded nothing, so the dose is recorded again if it was
+  given. Entries that do not depend on it still go.
+- A second dose within the hour asks for a reason even when the first is still
+  on the phone.
+- A nurse cannot sign out while doses are waiting to send.
 
-`ALREADY_PROCESSED` from the server is success. A 5xx is a retry. A 4xx that is
-not idempotency related is a rejection the user has to see.
+Not queued, on purpose:
 
-## The device never decides a clinical question
+- **Controlled medicines.** The witness must confirm the dose the server
+  recorded, within an hour, so the dose is recorded live or not at all.
+- **Observations.** The clinical service scores them; the nurse acts on the
+  score it returns, so the form waits for it rather than queueing a score
+  nobody has seen.
 
-The medication state machine in `administration_controller.dart` refuses to
-enable the give button until the wristband scan and the product scan both pass.
-An allergy in the same drug class blocks the dose and the override needs a typed
-reason of at least ten characters. A controlled drug will not record without a
-second nurse. These are enforced again on the server; the device copy exists so
-the refusal is immediate and works during an outage, not so the server can trust
-it.
+## The controlled-drug witness
+
+The second nurse signs in on the same phone, as themselves, in the witness
+sheet. That session (`AuthApi.borrow`) is held in memory for the one witness
+call and ended on the server at once; the nurse who gave the dose stays signed
+in. The clinical service refuses the giver as their own witness (`OWN_DOSE`),
+a witness after an hour, and anyone without `medication.administer`. The
+borrowed access token is never stored; like every access token it lapses
+within fifteen minutes of issue.
 
 ## Accessibility and the ward
 
-Text scale is clamped between 1.0 and 2.0 rather than left unbounded, so a
-clinical screen cannot be scaled into an unreadable state mid round. Touch
-targets are 48 dp, list rows 72 dp, because the realistic user has one glove on.
-Critical banners announce through `SemanticsService.announce` and require an
-acknowledgement, so a screen reader user is not relying on colour.
-`SelamStatusChip` takes a tone and never a colour, which is what keeps meaning
-and paint from drifting apart.
+Text scale is clamped between 1.0 and 2.0. Touch targets are 48 dp; buttons
+are full width. Long status chips wrap inside the pill rather than running off
+a narrow phone. Chips carry their meaning in an icon and words as well as
+colour, and announce "Early warning score, 12 · High: emergency response" to a
+screen reader. Notices the nurse must read are live regions.
 
-The ward dark theme is a separate `ColorScheme`, not a dimmed light theme. On a
-night shift the surfaces drop but the critical red holds its contrast ratio.
+Fonts ship inside `selam_ui` (Inter, Space Grotesk, Noto Sans Ethiopic, under
+the SIL Open Font License) and are referenced as `packages/selam_ui/<Family>`.
+`SelamTheme.ethiopic` switches every text style to Noto Sans Ethiopic, with a
+taller line for Ge'ez.
+
+## The backend for frontends
+
+`backend/mobile-bff-service` exists with one endpoint, `/mobile/v1/home-summary`
+for the patient application. It is not in Docker Compose, the gateway or the
+browser-test stack, has never been started, and the routes it calls
+(`/api/v1/appointments/next`, `/api/v1/lab/patients/{id}/released`,
+`/api/v1/billing/patients/{id}/outstanding`) have not been checked against the
+services. The ward applications do not use it: the two calls a ward screen
+needs (the inpatients, then their names) already exist and are tested. It
+becomes worth running when a screen needs several services at once.
 
 ## Running it
 
+Flutter 3.47 or newer (3.50 in CI). In this SDK the Material and Cupertino
+widgets come from the `material_ui` and `cupertino_ui` packages on pub.dev.
+
 ```
-make mobile-bootstrap   # melos bootstrap
-make mobile-patient     # flutter run, patient application
-make mobile-clinician   # flutter run, clinician application
-make mobile-test        # melos run test across packages and apps
+cd mobile && melos bootstrap
+melos run analyze
+melos run test
 ```
 
-Needs Flutter 3.47 or newer (3.50 in CI). In this SDK the Material and
-Cupertino widgets come from the `material_ui` and `cupertino_ui` packages on
-pub.dev, not from `package:flutter/material.dart`, which is deprecated.
+The ward applications take the gateway's address when they are built:
 
-Fonts are bundled in `packages/selam_ui/assets/fonts` (Inter, Space Grotesk,
-Noto Sans Ethiopic, all under the SIL Open Font License) and referenced as
-`packages/selam_ui/<Family>`, so every app gets them through the package.
-`SelamTheme.ethiopic` switches every text style to Noto Sans Ethiopic with a
-taller line for Ge'ez; `test/theme_test.dart` checks that the fonts load and
-that the switch reaches each style.
+```
+cd mobile/apps/selam_nurse
+flutter run --dart-define=SELAM_GATEWAY=https://gateway.example.hospital
+flutter build web --release --no-web-resources-cdn --dart-define=SELAM_GATEWAY=
+```
+
+`--no-web-resources-cdn` bundles the renderer instead of fetching it from
+Google's CDN, which a hospital network may block. With an empty
+`SELAM_GATEWAY` the web build calls the gateway on its own origin, behind a
+reverse proxy.
+
+Android and iOS projects are generated for `selam_nurse`.
+No Android or iOS build has been run yet: the build environment has no
+Android SDK or Xcode.
+
+### Contract tests against the running stack
+
+The nurse application has a test that drives its real services through the
+gateway: sign-in, the station, a scored observation, a dose through the outbox
+and its replay, a refusal held for a person, and a witnessed controlled dose.
+They are skipped unless a gateway is named. They use the organisation the
+browser tests' global set-up builds:
+
+```
+cd frontend && ./e2e/stack.sh up
+E2E_CHROMIUM=/opt/pw-browsers/chromium npx playwright test w06 --trace off
+cd ../mobile/apps/selam_nurse
+SELAM_GATEWAY=http://localhost:8080 flutter test test/contract
+```

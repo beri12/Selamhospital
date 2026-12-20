@@ -189,14 +189,27 @@ is covered by unit tests only.
 ## 6. Flutter mobile architecture plan
 
 Current state: a melos workspace with shared `selam_core` (API client, session,
-Drift outbox, NEWS score, result presentation) and `selam_ui` (theme and
+outbox, NEWS score, result presentation) and `selam_ui` (theme and
 clinical widgets), and three apps. Since December 2026 every package analyzes
 clean (`--fatal-infos --fatal-warnings`) and its tests pass on Flutter 3.50.3.
 The first real build found four faults that had never run: a `CardTheme` type
 error, font files declared but missing, an intl version conflict, and an
 Ethiopic text theme that left Amharic in Inter, which has no Ge'ez glyphs.
-Those are fixed and the fonts now ship in `selam_ui`. No app has yet run
-against the live backend.
+Those are fixed and the fonts now ship in `selam_ui`.
+
+`selam_nurse` is the first application that works against the real services:
+sign-in with the authenticator code and first-use password change, token
+refresh, the nursing station, scored observations, the medication record with
+offline doses through an encrypted outbox, and the controlled-drug witness
+signed in on the same phone. Its contract test passes against the running
+stack through the gateway, and its web build was driven in Chromium against
+the same stack. Building it fixed three faults in the shared core that had
+never run: every successful response with no data was treated as a failure,
+a dose the server refused was sent again every two minutes until the whole
+queue stopped, and the session store could never refresh a token. The ward
+applications call the gateway directly; the mobile BFF has never run
+(`docs/mobile.md`). No Android or iOS build has been run: there is no Android
+SDK or Xcode in the build environment.
 
 The brief asks for patient, doctor and nurse applications. The repository has
 one clinician app for both doctors and nurses, plus a management app. Proposed
