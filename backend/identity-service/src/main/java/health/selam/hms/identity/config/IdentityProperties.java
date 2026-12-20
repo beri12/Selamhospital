@@ -16,11 +16,28 @@ public record IdentityProperties(
         @DefaultValue("12h") Duration refreshTokenTtl,
         @DefaultValue Lockout lockout,
         @DefaultValue Keys keys,
+        @DefaultValue Mfa mfa,
         @DefaultValue Bootstrap bootstrap) {
 
     public record Lockout(
             @DefaultValue("5") int maxAttempts,
             @DefaultValue("15m") Duration duration) {}
+
+    /**
+     * Who must use an authenticator. requiredRoles: users holding any of these
+     * roles; customRolesRequire: also users holding a role the organisation
+     * created itself, since its permissions are not known in advance.
+     * gracePeriod: how long such a user may still sign in with a password
+     * alone, counted from the first sign-in that found them without one. After
+     * it, a password alone gives a token that can only enrol an authenticator.
+     */
+    public record Mfa(
+            @DefaultValue({"SUPER_ADMIN", "ORG_ADMIN", "HOSPITAL_ADMIN", "BRANCH_ADMIN", "DOCTOR", "NURSE",
+                    "PHARMACIST", "LAB_TECHNICIAN", "PATHOLOGIST", "RADIOLOGIST", "MEDICAL_RECORDS",
+                    "MEDICAL_DIRECTOR", "CASHIER", "ACCOUNTANT", "INSURANCE_OFFICER", "AUDITOR"})
+            java.util.Set<String> requiredRoles,
+            @DefaultValue("true") boolean customRolesRequire,
+            @DefaultValue("7d") Duration gracePeriod) {}
 
     /**
      * signingKeyPem: an RSA private key in PKCS#8 PEM, at least 2048 bits.

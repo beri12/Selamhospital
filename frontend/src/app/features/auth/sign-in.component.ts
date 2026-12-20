@@ -138,6 +138,10 @@ export class SignInComponent {
           this.busy.set(false);
           this.form.reset();
           const target = this.route.snapshot.queryParamMap.get('returnUrl');
+          if (user.mfaEnrolmentOnly) {
+            this.router.navigateByUrl('/account/authenticator');
+            return;
+          }
           this.router.navigateByUrl(target && target.startsWith('/') ? target : landingFor(user.roles));
         },
         error: (err: HttpErrorResponse) => {

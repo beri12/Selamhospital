@@ -7,9 +7,33 @@ The identity service issues the platform's tokens (see
 Argon2id. Access tokens are RS256, last fifteen minutes, and are verified by every
 service against the published key set. Refresh tokens rotate on every use, and
 presenting a used one revokes the whole session. Five failed attempts lock an
-account for fifteen minutes. Time-based one-time codes are available to every
-user; making them mandatory for clinical and financial roles is the next step
-and is not yet enforced. Shared workstations lock after ten idle minutes.
+account for fifteen minutes. Shared workstations lock after ten idle minutes.
+
+### Authenticator (MFA)
+
+Time-based one-time codes are available to every user and **required** for
+clinical, financial and administrative roles: the administrators, doctor,
+nurse, pharmacist, laboratory roles, radiologist, medical records, medical
+director, cashier, accountant, insurance officer and auditor, and any role an
+organisation creates itself (`selam.identity.mfa.required-roles`,
+`custom-roles-require`).
+
+- An enrolled user is asked for a code at every sign-in, as before.
+- A user who needs one and has none may keep signing in with a password for
+  the **grace period** (`MFA_GRACE_PERIOD`, seven days). It runs from the first
+  sign-in that found them without one, and is kept: removing an authenticator
+  later does not start a new one. The workstation shows the date.
+- After it, a password alone gives an **enrolment-only** token: no roles, no
+  permissions, and the claim `mfa_enrolment_only`. Every service refuses it
+  everywhere except identity's `me`, `mfa/totp`, `mfa/totp/confirm` and
+  `logout` (`selam.security.mfa-enrolment-paths`; the shared `SecurityConfig`
+  applies the rule). Each such sign-in is a security event
+  (`MFA_ENROLMENT_ONLY`).
+- Confirming the authenticator proves a code in that session, so its next
+  refresh carries full access with `amr` `otp`. The workstation goes straight
+  on to the user's work.
+
+Recovery from a lost phone is an administrator's reset, as before.
 
 ## Authorisation
 

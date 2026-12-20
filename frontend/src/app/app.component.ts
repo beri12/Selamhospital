@@ -88,12 +88,21 @@ const NAV: NavItem[] = [
                 Break glass access, expires in 60 minutes
               </span>
             }
-            <span class="text-[13px] font-semibold">{{ user.fullName }}</span>
+            <a routerLink="/account/authenticator" class="text-[13px] font-semibold text-ink no-underline"
+               title="Account security">{{ user.fullName }}</a>
             <button type="button" (click)="signOut()"
                     class="min-h-[40px] px-3.5 rounded-field border border-line text-[13px] font-semibold text-slate">
               Sign out
             </button>
           </header>
+
+          @if (user.mfaEnrolBy && !user.mfaEnrolmentOnly) {
+            <div role="status" class="bg-[#FBEEE1] border-b border-[#EBD3B8] px-7 py-3 text-sm text-[#8A4A12]">
+              Your role needs an authenticator app. Set one up by {{ user.mfaEnrolBy | date: 'd MMM y' }};
+              after that, a password alone will not open your work.
+              <a routerLink="/account/authenticator" class="font-bold underline">Set it up now</a>
+            </div>
+          }
 
           @if (idle.warning()) {
             <div role="alert" class="bg-[#FBEEE1] border-b border-[#EBD3B8] px-7 py-3 text-sm text-[#8A4A12]">

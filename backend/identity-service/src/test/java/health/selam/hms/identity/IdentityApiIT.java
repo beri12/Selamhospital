@@ -455,6 +455,54 @@ class IdentityApiIT {
 
     // helpers
 
+    @Test
+    @Order(15)
+    @DisplayName("MFA is enforced for clinical roles after the grace period; the token can then only enrol")
+    void mfaEnforcement() throws Exception {
+        String password = createUserAndActivate(adminToken, "nurse.almaz", List.of("NURSE"), List.of(BOLE), BOLE);
+        JsonNode inGrace = read(login("nurse.almaz", password, null)).get("data");
+        assertThat(inGrace.get("user").get("mfaEnrolmentOnly").asBoolean()).isFalse();
+        assertThat(inGrace.get("user").get("mfaEnrolBy").asText()).as("the grace period's end is shown").isNotBlank();
+        assertThat(claim(inGrace, "roles")).contains("NURSE");
+
+        String receptionist = createUserAndActivate(adminToken, "rec.hana", List.of("RECEPTIONIST"), List.of(BOLE), BOLE);
+        JsonNode notRequired = read(login("rec.hana", receptionist, null)).get("data").get("user");
+        assertThat(notRequired.get("mfaEnrolBy").isNull()).as("reception does not need an authenticator").isTrue();
+
+        // The grace period ran out a day ago.
+        jdbc.update("UPDATE users SET mfa_required_since = now() - interval '8 days' WHERE username = 'nurse.almaz'");
+        JsonNode late = read(login("nurse.almaz", password, null)).get("data");
+        assertThat(late.get("user").get("mfaEnrolmentOnly").asBoolean()).isTrue();
+        assertThat(claim(late, "roles")).isEmpty();
+        assertThat(claim(late, "permissions")).isEmpty();
+        String only = late.get("accessToken").asText();
+        assertThat(get("/api/v1/auth/sessions", only).getStatusCode())
+                .as("anything but enrolment is refused").isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(get("/api/v1/users", only).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(get("/api/v1/auth/me", only).getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM outbox_event WHERE payload::text LIKE '%MFA_ENROLMENT_ONLY%'",
+                Integer.class)).isPositive();
+
+        // Removing the authenticator later does not restart the grace period: it is kept from the first time.
+        Instant since = jdbc.queryForObject("SELECT mfa_required_since FROM users WHERE username = 'nurse.almaz'",
+                java.sql.Timestamp.class).toInstant();
+
+        String secret = read(post("/api/v1/auth/mfa/totp", only, Map.of())).get("data").get("secret").asText();
+        String code = Totp.codeAt(secret, Totp.stepAt(Instant.now()));
+        assertThat(post("/api/v1/auth/mfa/totp/confirm", only, Map.of("code", code)).getStatusCode())
+                .isEqualTo(HttpStatus.OK);
+        // The code was proved in this session, so its refresh carries full access.
+        JsonNode refreshed = read(post("/api/v1/auth/refresh", null,
+                Map.of("refreshToken", late.get("refreshToken").asText()))).get("data");
+        assertThat(refreshed.get("user").get("mfaEnrolmentOnly").asBoolean()).isFalse();
+        assertThat(claim(refreshed, "roles")).contains("NURSE");
+        assertThat(claim(refreshed, "amr")).contains("otp");
+        assertThat(get("/api/v1/auth/sessions", refreshed.get("accessToken").asText()).getStatusCode())
+                .isEqualTo(HttpStatus.OK);
+        assertThat(jdbc.queryForObject("SELECT mfa_required_since FROM users WHERE username = 'nurse.almaz'",
+                java.sql.Timestamp.class).toInstant()).isEqualTo(since);
+    }
+
     private String createUserAndActivate(String token, String username, List<String> roles,
                                          List<UUID> facilities, UUID primary) {
         ResponseEntity<String> created = post("/api/v1/users", token, user(username, roles, facilities, primary));

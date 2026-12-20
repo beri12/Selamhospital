@@ -8,7 +8,7 @@ import { authInterceptor } from './auth.interceptor';
 const user = {
   userId: 'u1', username: 'abebe', fullName: 'Test User', organizationId: 'o1', facilityId: 'f1',
   allowedFacilities: ['f1'], roles: ['RECEPTIONIST'], permissions: ['patient.register'],
-  mfaEnrolled: false, sessionId: 's1'
+  mfaEnrolled: false, sessionId: 's1', mfaEnrolmentOnly: false, mfaEnrolBy: null
 };
 
 function tokens(access: string, refresh: string) {

@@ -68,6 +68,9 @@ public class AccessSession {
 
     public void touch(Instant now) { lastSeenAt = now; }
 
+    /** The user proved a code in this session, by confirming a new authenticator. */
+    public void markMfaVerified() { this.mfaVerified = true; }
+
     /** The user lost access to the session's facility; the session continues at another, or none. */
     public void moveToFacility(UUID facilityId) { this.facilityId = facilityId; }
 

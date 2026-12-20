@@ -53,7 +53,11 @@ public final class AuthDtos {
             List<String> roles,
             List<String> permissions,
             boolean mfaEnrolled,
-            UUID sessionId) {}
+            UUID sessionId,
+            /** Only an authenticator can be set up until one is used; nothing else is allowed. */
+            boolean mfaEnrolmentOnly,
+            /** Set while the user still may sign in without one: the end of the grace period. */
+            Instant mfaEnrolBy) {}
 
     public record ChangePasswordRequest(
             @NotBlank @Size(max = 128) String currentPassword,

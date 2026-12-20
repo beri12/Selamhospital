@@ -73,6 +73,9 @@ public class UserAccount {
     @Column(name = "password_changed_at")
     private Instant passwordChangedAt;
 
+    @Column(name = "mfa_required_since")
+    private Instant mfaRequiredSince;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -135,6 +138,18 @@ public class UserAccount {
             return true;
         }
         return false;
+    }
+
+    /**
+     * When the user was first found to need an authenticator without one. Set
+     * once and kept, so removing an authenticator does not buy a new grace period.
+     */
+    public Instant mfaRequiredSince(Instant now) {
+        if (mfaRequiredSince == null) {
+            mfaRequiredSince = now;
+            updatedAt = now;
+        }
+        return mfaRequiredSince;
     }
 
     public void recordSuccessfulSignIn(Instant now) {

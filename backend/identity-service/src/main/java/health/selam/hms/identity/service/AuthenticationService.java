@@ -62,6 +62,7 @@ public class AuthenticationService {
     private final SecurityEvents securityEvents;
     private final IdentityProperties props;
     private final FacilityAccess facilityAccess;
+    private final MfaPolicy mfaPolicy;
     private final String dummyHash;
 
     public AuthenticationService(OrganizationRepository organizations, UserRepository users,
@@ -69,7 +70,7 @@ public class AuthenticationService {
                                  MfaRepository mfa, LoginAttemptRepository attempts,
                                  PasswordEncoder passwordEncoder, PasswordPolicy passwordPolicy,
                                  TokenService tokens, SecretCipher cipher, SecurityEvents securityEvents,
-                                 IdentityProperties props, FacilityAccess facilityAccess) {
+                                 IdentityProperties props, FacilityAccess facilityAccess, MfaPolicy mfaPolicy) {
         this.organizations = organizations;
         this.users = users;
         this.sessions = sessions;
@@ -83,6 +84,7 @@ public class AuthenticationService {
         this.securityEvents = securityEvents;
         this.props = props;
         this.facilityAccess = facilityAccess;
+        this.mfaPolicy = mfaPolicy;
         // Compared against when the user does not exist, so a missing account
         // costs the same time as a wrong password and cannot be told apart.
         this.dummyHash = passwordEncoder.encode("not-a-real-password-" + UUID.randomUUID());
@@ -132,7 +134,7 @@ public class AuthenticationService {
         securityEvents.record("SIGN_IN", user.getId(), user.getOrganizationId(), facilityId, user.getId());
         log.info("User {} signed in, session {}", user.getId(), session.getId());
 
-        return response(user, session, workable, tokens.issue(user, session, workable, now), totp.isPresent());
+        return issue(user, session, workable, totp.isPresent(), now);
     }
 
     /**
@@ -182,7 +184,7 @@ public class AuthenticationService {
         }
         boolean enrolled = mfa.findByUserIdAndMethodType(user.getId(), MfaMethod.TOTP)
                 .filter(MfaMethod::isConfirmed).isPresent();
-        return response(user, session, workable, tokens.issue(user, session, workable, now), enrolled);
+        return issue(user, session, workable, enrolled, now);
     }
 
     /**
@@ -211,7 +213,7 @@ public class AuthenticationService {
         log.info("Session {} moved from facility {} to {}", session.getId(), from, facilityId);
         boolean enrolled = mfa.findByUserIdAndMethodType(user.getId(), MfaMethod.TOTP)
                 .filter(MfaMethod::isConfirmed).isPresent();
-        return response(user, session, workable, tokens.issue(user, session, workable, now), enrolled);
+        return issue(user, session, workable, enrolled, now);
     }
 
     @Transactional
@@ -264,7 +266,10 @@ public class AuthenticationService {
                 .orElseThrow(() -> new NotFoundException("USER_NOT_FOUND", "No such user."));
         boolean enrolled = mfa.findByUserIdAndMethodType(userId, MfaMethod.TOTP)
                 .filter(MfaMethod::isConfirmed).isPresent();
-        return profile(user, facilityAccess.workable(user), facilityId, sessionId, enrolled);
+        boolean verified = sessions.findByIdAndUserId(sessionId, userId).map(AccessSession::isMfaVerified)
+                .orElse(false);
+        MfaPolicy.Decision mfaDecision = mfaPolicy.decide(user, enrolled, verified, Instant.now());
+        return profile(user, facilityAccess.workable(user), facilityId, sessionId, enrolled, mfaDecision);
     }
 
     @Transactional(readOnly = true)
@@ -351,19 +356,32 @@ public class AuthenticationService {
         return facilityAccess.defaultFacility(user, workable).orElse(null);
     }
 
-    private AuthDtos.TokenResponse response(UserAccount user, AccessSession session, Set<UUID> workable,
-                                            TokenService.IssuedTokens issued, boolean mfaEnrolled) {
+    /**
+     * Issues a token pair under the MFA policy. A user who needs an
+     * authenticator and is past the grace period gets an enrolment-only pair.
+     */
+    private AuthDtos.TokenResponse issue(UserAccount user, AccessSession session, Set<UUID> workable,
+                                         boolean mfaEnrolled, Instant now) {
+        MfaPolicy.Decision decision = mfaPolicy.decide(user, mfaEnrolled, session.isMfaVerified(), now);
+        if (decision.restricted()) {
+            securityEvents.record("MFA_ENROLMENT_ONLY", user.getId(), user.getOrganizationId(),
+                    session.getFacilityId(), user.getId());
+        }
+        TokenService.IssuedTokens issued = tokens.issue(user, session, workable, decision.restricted(), now);
         return new AuthDtos.TokenResponse(issued.accessToken(), "Bearer",
-                Duration.between(Instant.now(), issued.accessTokenExpiresAt()).toSeconds(),
+                Duration.between(now, issued.accessTokenExpiresAt()).toSeconds(),
                 issued.accessTokenExpiresAt(), issued.refreshToken(), issued.refreshTokenExpiresAt(),
-                profile(user, workable, session.getFacilityId(), session.getId(), mfaEnrolled));
+                profile(user, workable, session.getFacilityId(), session.getId(), mfaEnrolled, decision));
     }
 
     private static AuthDtos.UserProfile profile(UserAccount user, Set<UUID> workable, UUID facilityId,
-                                                UUID sessionId, boolean mfaEnrolled) {
+                                                UUID sessionId, boolean mfaEnrolled, MfaPolicy.Decision mfa) {
+        boolean only = mfa.restricted();
         return new AuthDtos.UserProfile(user.getId(), user.getUsername(), user.getFullName(),
                 user.getOrganizationId(), facilityId, List.copyOf(workable),
-                List.copyOf(user.roleCodes()), List.copyOf(user.permissionCodes()), mfaEnrolled, sessionId);
+                only ? List.of() : List.copyOf(user.roleCodes()),
+                only ? List.of() : List.copyOf(user.permissionCodes()),
+                mfaEnrolled, sessionId, only, mfa.enrolBy());
     }
 
     private static LoginAttempt attempt(UserAccount user, boolean ok, String reason, ClientInfo client, Instant now) {

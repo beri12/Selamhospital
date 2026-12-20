@@ -3,6 +3,13 @@ package health.selam.hms.common.config;
 import health.selam.hms.common.tenant.TenantFilter;
 import jakarta.servlet.DispatcherType;
 import java.util.ArrayList;
+import java.util.Arrays;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
+import org.springframework.security.authorization.AuthorizationDecision;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
+import org.springframework.security.web.util.matcher.AntPathRequestMatcher;
+import org.springframework.security.web.util.matcher.RequestMatcher;
 import java.util.Collection;
 import java.util.List;
 import org.springframework.beans.factory.annotation.Value;
@@ -36,8 +43,11 @@ public class SecurityConfig {
 
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http, TenantFilter tenantFilter,
-                                           @Value("${selam.security.public-paths:}") String[] publicPaths)
+                                           @Value("${selam.security.public-paths:}") String[] publicPaths,
+                                           @Value("${selam.security.mfa-enrolment-paths:}") String[] enrolmentPaths)
             throws Exception {
+        List<RequestMatcher> enrolment = Arrays.stream(enrolmentPaths)
+                .map(p -> (RequestMatcher) AntPathRequestMatcher.antMatcher(p)).toList();
         http
             .csrf(csrf -> csrf.disable())
             .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
@@ -51,7 +61,12 @@ public class SecurityConfig {
                 if (publicPaths.length > 0) {
                     auth.requestMatchers(publicPaths).permitAll();
                 }
-                auth.anyRequest().authenticated();
+                // A token issued to a user who must set up an authenticator
+                // first reaches only the enrolment paths, wherever it is sent.
+                auth.anyRequest().access((authentication, context) -> new AuthorizationDecision(
+                        isAuthenticated(authentication.get())
+                                && (!enrolmentOnly(authentication.get())
+                                    || enrolment.stream().anyMatch(m -> m.matches(context.getRequest())))));
             })
             .oauth2ResourceServer(oauth -> oauth.jwt(jwt -> jwt.jwtAuthenticationConverter(selamJwtConverter())))
             // After the bearer token is verified, so the tenant comes from a signed token only.
@@ -70,6 +85,17 @@ public class SecurityConfig {
         FilterRegistrationBean<TenantFilter> registration = new FilterRegistrationBean<>(filter);
         registration.setEnabled(false);
         return registration;
+    }
+
+    private static boolean isAuthenticated(Authentication authentication) {
+        return authentication != null && authentication.isAuthenticated()
+                && !(authentication instanceof AnonymousAuthenticationToken);
+    }
+
+    /** The token says its holder must enrol an authenticator before anything else. */
+    public static boolean enrolmentOnly(Authentication authentication) {
+        return authentication instanceof JwtAuthenticationToken token
+                && Boolean.TRUE.equals(token.getToken().getClaim("mfa_enrolment_only"));
     }
 
     public static Converter<Jwt, AbstractAuthenticationToken> selamJwtConverter() {

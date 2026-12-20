@@ -4,6 +4,7 @@ import health.selam.hms.common.error.ConflictException;
 import health.selam.hms.common.error.NotFoundException;
 import health.selam.hms.common.error.UnauthorizedException;
 import health.selam.hms.identity.api.dto.AuthDtos;
+import health.selam.hms.identity.domain.AccessSession;
 import health.selam.hms.identity.domain.MfaMethod;
 import health.selam.hms.identity.domain.Organization;
 import health.selam.hms.identity.domain.UserAccount;
@@ -32,10 +33,13 @@ public class MfaService {
     private final OrganizationRepository organizations;
     private final SecretCipher cipher;
     private final SecurityEvents securityEvents;
+    private final health.selam.hms.identity.repository.IdentityRepositories.SessionRepository sessions;
     private final SecureRandom random = new SecureRandom();
 
     public MfaService(MfaRepository mfa, UserRepository users, OrganizationRepository organizations,
-                      SecretCipher cipher, SecurityEvents securityEvents) {
+                      SecretCipher cipher, SecurityEvents securityEvents,
+                      health.selam.hms.identity.repository.IdentityRepositories.SessionRepository sessions) {
+        this.sessions = sessions;
         this.mfa = mfa;
         this.users = users;
         this.organizations = organizations;
@@ -64,7 +68,7 @@ public class MfaService {
     }
 
     @Transactional
-    public void confirmTotp(UUID userId, UUID organizationId, String code) {
+    public void confirmTotp(UUID userId, UUID organizationId, UUID sessionId, String code) {
         Instant now = Instant.now();
         MfaMethod method = mfa.findByUserIdAndMethodType(userId, MfaMethod.TOTP)
                 .orElseThrow(() -> new NotFoundException("MFA_NOT_STARTED", "Start the authenticator set-up first."));
@@ -76,6 +80,9 @@ public class MfaService {
             throw new UnauthorizedException("MFA_INVALID", "That code is not correct. Check the time on the phone.");
         }
         method.confirm(step.getAsLong(), now);
+        // The code was proved in this session, so its next refresh carries the
+        // user's full access. Other sessions must sign in again with a code.
+        sessions.findByIdAndUserId(sessionId, userId).ifPresent(AccessSession::markMfaVerified);
         securityEvents.record("MFA_ENROLLED", userId, organizationId, null, userId);
     }
 

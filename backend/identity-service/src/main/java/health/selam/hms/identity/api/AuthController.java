@@ -113,7 +113,7 @@ public class AuthController {
     @PreAuthorize("isAuthenticated()")
     public ApiResponse<Void> confirmTotp(@AuthenticationPrincipal Jwt jwt,
                                          @Valid @RequestBody AuthDtos.TotpCodeRequest request) {
-        mfa.confirmTotp(userId(jwt), organizationId(jwt), request.code());
+        mfa.confirmTotp(userId(jwt), organizationId(jwt), sessionId(jwt), request.code());
         return ApiResponse.ok(null, "Authenticator confirmed. It will be asked for at every sign-in.");
     }
 

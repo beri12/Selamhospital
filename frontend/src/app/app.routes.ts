@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { anonymousOnly, permissionGuard, roleGuard } from './core/auth/role.guard';
+import { anonymousOnly, permissionGuard, roleGuard, signedIn } from './core/auth/role.guard';
 import { landingRedirect } from './core/auth/landing.guard';
 
 /**
@@ -105,6 +105,11 @@ export const routes: Routes = [
     path: 'sign-in',
     canActivate: [anonymousOnly],
     loadComponent: () => import('./features/auth/sign-in.component').then((m) => m.SignInComponent)
+  },
+  {
+    path: 'account/authenticator',
+    canActivate: [signedIn],
+    loadComponent: () => import('./features/auth/authenticator.component').then((m) => m.AuthenticatorComponent)
   },
   { path: 'not-permitted', loadComponent: () => import('./features/auth/not-permitted.component').then((m) => m.NotPermittedComponent) },
   { path: '**', redirectTo: '' }

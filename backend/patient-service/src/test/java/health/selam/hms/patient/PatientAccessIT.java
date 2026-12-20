@@ -123,6 +123,15 @@ class PatientAccessIT {
     }
 
     @Test
+    @DisplayName("A token that may only enrol an authenticator is refused here, whatever roles it names")
+    void enrolmentOnlyTokenIsRefused() {
+        String only = token(KEYS, ISSUER, ORG, BOLE, List.of(BOLE), List.of("RECEPTIONIST"), true);
+        assertThat(get("/api/v1/patients/search?term=ab", only).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        String full = token(KEYS, ISSUER, ORG, BOLE, List.of(BOLE), List.of("RECEPTIONIST"), false);
+        assertThat(get("/api/v1/patients/search?term=ab", full).getStatusCode()).isEqualTo(HttpStatus.OK);
+    }
+
+    @Test
     @DisplayName("A receptionist at one branch registers a patient that a user at another branch cannot open")
     void facilityIsolation() {
         String boleReceptionist = token(KEYS, ISSUER, ORG, BOLE, List.of(BOLE), List.of("RECEPTIONIST"));
@@ -240,6 +249,11 @@ class PatientAccessIT {
     }
 
     static String token(KeyPair keys, String issuer, UUID org, UUID facility, List<UUID> allowed, List<String> roles) {
+        return token(keys, issuer, org, facility, allowed, roles, false);
+    }
+
+    static String token(KeyPair keys, String issuer, UUID org, UUID facility, List<UUID> allowed, List<String> roles,
+                        boolean enrolmentOnly) {
         RSAKey jwk = new RSAKey.Builder((RSAPublicKey) keys.getPublic()).privateKey(keys.getPrivate())
                 .keyID("test").build();
         NimbusJwtEncoder encoder = new NimbusJwtEncoder(new ImmutableJWKSet<>(new JWKSet(jwk)));
@@ -255,6 +269,7 @@ class PatientAccessIT {
                 .claim("allowed_facilities", allowed.stream().map(UUID::toString).toList())
                 .claim("roles", roles)
                 .claim("permissions", List.of())
+                .claim("mfa_enrolment_only", enrolmentOnly)
                 .build();
         JwsHeader header = JwsHeader.with(SignatureAlgorithm.RS256).keyId("test").build();
         return encoder.encode(JwtEncoderParameters.from(header, claims)).getTokenValue();

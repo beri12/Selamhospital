@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { Observable, catchError, finalize, map, of, shareReplay, tap, throwError } from 'rxjs';
+import { Observable, catchError, finalize, map, of, shareReplay, switchMap, tap, throwError } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { ApiResponse } from '../../shared/models/api.models';
 
@@ -15,7 +15,16 @@ export interface SessionUser {
   permissions: string[];
   mfaEnrolled: boolean;
   sessionId: string;
+  /** Nothing but setting up an authenticator is allowed until one is used. */
+  mfaEnrolmentOnly: boolean;
+  /** While a password alone is still accepted: when that ends. */
+  mfaEnrolBy: string | null;
   breakGlass: boolean;
+}
+
+export interface TotpEnrolment {
+  secret: string;
+  otpauthUri: string;
 }
 
 export interface Credentials {
@@ -127,6 +136,21 @@ export class AuthService {
     return this.http
       .post<ApiResponse<TokenResponse>>(`${this.base}/facility`, { facilityId })
       .pipe(map((res) => this.accept(res.data)));
+  }
+
+  /** Starts authenticator set-up: a new secret, shown once. */
+  startTotp(): Observable<TotpEnrolment> {
+    return this.http.post<ApiResponse<TotpEnrolment>>(`${this.base}/mfa/totp`, {}).pipe(map((res) => res.data));
+  }
+
+  /**
+   * Confirms the authenticator with a code from it. The code proves this
+   * session, so a refresh then brings the user's full access.
+   */
+  confirmTotp(code: string): Observable<SessionUser> {
+    return this.http
+      .post<ApiResponse<void>>(`${this.base}/mfa/totp/confirm`, { code })
+      .pipe(switchMap(() => this.refresh()), map(() => this.user()!));
   }
 
   logout(): Observable<void> {

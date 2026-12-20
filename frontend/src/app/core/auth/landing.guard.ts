@@ -8,5 +8,6 @@ export const landingRedirect: CanActivateFn = () => {
   const auth = inject(AuthService);
   const router = inject(Router);
   const user = auth.currentUser();
-  return router.parseUrl(user ? landingFor(user.roles) : '/sign-in');
+  if (!user) return router.parseUrl('/sign-in');
+  return router.parseUrl(user.mfaEnrolmentOnly ? '/account/authenticator' : landingFor(user.roles));
 };

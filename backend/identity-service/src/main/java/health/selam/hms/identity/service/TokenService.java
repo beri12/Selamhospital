@@ -52,8 +52,12 @@ public class TokenService {
     /**
      * @param allowedFacilities the facilities the user can work at now: those
      *                          assigned, less any known to be closed
+     * @param enrolmentOnly     the user must set up an authenticator first: the
+     *                          token carries no roles or permissions, and every
+     *                          service refuses it outside the enrolment paths
      */
-    public IssuedTokens issue(UserAccount user, AccessSession session, Set<UUID> allowedFacilities, Instant now) {
+    public IssuedTokens issue(UserAccount user, AccessSession session, Set<UUID> allowedFacilities,
+                              boolean enrolmentOnly, Instant now) {
         Instant accessExpiry = now.plus(props.accessTokenTtl());
         List<String> amr = new ArrayList<>(List.of("pwd"));
         if (session.isMfaVerified()) {
@@ -69,11 +73,14 @@ public class TokenService {
                 .claim("sid", session.getId().toString())
                 .claim("organization_id", user.getOrganizationId().toString())
                 .claim("allowed_facilities", allowedFacilities.stream().map(UUID::toString).toList())
-                .claim("roles", List.copyOf(user.roleCodes()))
-                .claim("permissions", List.copyOf(user.permissionCodes()))
+                .claim("roles", enrolmentOnly ? List.of() : List.copyOf(user.roleCodes()))
+                .claim("permissions", enrolmentOnly ? List.of() : List.copyOf(user.permissionCodes()))
                 .claim("name", user.getFullName())
                 .claim("preferred_username", user.getUsername())
                 .claim("amr", amr);
+        if (enrolmentOnly) {
+            claims.claim("mfa_enrolment_only", true);
+        }
         if (session.getFacilityId() != null) {
             claims.claim("facility_id", session.getFacilityId().toString());
         }
