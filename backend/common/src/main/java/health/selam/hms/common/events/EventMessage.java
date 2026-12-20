@@ -3,6 +3,7 @@ package health.selam.hms.common.events;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import health.selam.hms.common.outbox.OutboxPublisher;
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.DateTimeException;
 import java.time.Instant;
@@ -161,6 +162,38 @@ public final class EventMessage {
             throw new InvalidEventException("The field " + field + " is not a whole number.");
         }
         return v.longValue();
+    }
+
+    /** A decimal amount, written either as a JSON number or as text such as "12.50". */
+    public BigDecimal decimal(String field) {
+        JsonNode v = payload.get(field);
+        if (v != null && v.isNumber()) {
+            return v.decimalValue();
+        }
+        if (v != null && v.isTextual() && v.asText().length() <= 40) {
+            try {
+                return new BigDecimal(v.asText());
+            } catch (NumberFormatException e) {
+                throw new InvalidEventException("The field " + field + " is not a number.", e);
+            }
+        }
+        throw new InvalidEventException("The field " + field + " is not a number.");
+    }
+
+    /** A list of JSON objects, such as the lines of a dispensing; the caller reads each one. */
+    public List<JsonNode> objectList(String field) {
+        JsonNode v = payload.get(field);
+        if (v == null || !v.isArray()) {
+            throw new InvalidEventException("The field " + field + " is not a list.");
+        }
+        List<JsonNode> out = new ArrayList<>();
+        for (JsonNode item : v) {
+            if (!item.isObject()) {
+                throw new InvalidEventException("The field " + field + " holds something that is not an object.");
+            }
+            out.add(item);
+        }
+        return out;
     }
 
     public List<UUID> uuidList(String field) {

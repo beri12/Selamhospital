@@ -101,7 +101,7 @@ one brief entry each:
 | clinical | clinical-encounter, emr, triage, diagnosis, prescription (order side) | Keep as one service for now. Triage and EMR share the encounter aggregate; splitting them now would force distributed transactions for a single consultation. Revisit when the EMR grows document and versioning features. |
 | laboratory | laboratory; analyzer integration later | Keep. |
 | pharmacy | pharmacy, dispensing | Keep. |
-| billing | billing, payment, revenue integrity | Keep. No API yet. Split payment out only when a second provider adapter makes the boundary clear. |
+| billing | billing, payment, revenue integrity | Keep. Invoices, payments and shifts over HTTP (`docs/billing.md`). Split payment out only when a second provider adapter makes the boundary clear. |
 | admission | admission, bed management | Keep. Schema only. |
 | insurance | insurance | Keep. Schema only. |
 | notification | notification | Keep. Schema only. |
@@ -290,15 +290,15 @@ test environment from the provider.
 | Phase 1 capability | Backend | API | Angular | Tests | Status |
 |---|---|---|---|---|---|
 | Identity and access | Done | Done | Sign-in done | 29 + 7 web | **Done (backend)**; facility assignments checked against the organisation |
-| Organisation, facilities, catalogue, tariffs | Done | Done | Done | 8 unit, 3 HTTP | **Done**; billing does not read prices yet |
+| Organisation, facilities, catalogue, tariffs | Done | Done | Done | 8 unit, 3 HTTP | **Done**; billing prices from its approved tariffs |
 | Patient registration, MRN, duplicates | Done | Done | Form exists, verified in browser | 11 | **Working** |
 | Patient card and barcode | Done | Done | Done | 5 unit, 4 HTTP, 2 Kafka, 5 web, browser check | **Done**; see `docs/patient-card.md`. MRNs carry the facility code |
 | Appointments and reception queue | Done | Done | Done | 4 unit, 7 HTTP, 2 Kafka, 4 board web | **Done**; see `docs/appointments.md`. Reminders and cross-instance live fan-out not yet |
 | Triage | Done | Done | Done | 4 HTTP, 1 Kafka, queue rules, 3 web | **Done**; see `docs/triage.md`. Level is the nurse's; adult bands only; facility scale not configured |
 | Doctor consultation, basic EMR | Done | Done | Done | 6 HTTP, 7 web, browser check | **Done**; see `docs/consultation.md`. Codes checked for shape only; no allergy recording yet |
-| Basic laboratory | Done | Done | Done | 4 unit, 6 HTTP, 1 Kafka, 6 web, browser check | **Done**; see `docs/laboratory.md`. No analyser interface, label printing or charging yet |
-| Pharmacy baseline | Done | Done | Done | 5 unit, 8 HTTP, 1 Kafka, 6 web, browser check | **Done**; see `docs/pharmacy.md`. No charging, returns, transfers between stores or ward supply yet |
-| Billing and cashier | Domain, no API | Missing | Missing | Rules only | Partial |
+| Basic laboratory | Done | Done | Done | 4 unit, 6 HTTP, 1 Kafka, 6 web, browser check | **Done**; see `docs/laboratory.md`. Charged when ordered. No analyser interface or label printing yet |
+| Pharmacy baseline | Done | Done | Done | 5 unit, 8 HTTP, 1 Kafka, 6 web, browser check | **Done**; see `docs/pharmacy.md`. Charged when dispensed. No returns, transfers between stores or ward supply yet |
+| Billing and cashier | Done | Done | Done | 5 unit, 6 HTTP, 1 Kafka, 3 web, browser check | **Done**; see `docs/billing.md`. Cash and bank transfer; Telebirr not connected; no refunds, discounts, insurance or journal posting yet |
 | Audit consumer and search | Done | Done | Missing | 2 Kafka, 5 aspect | **Done (backend)**; no screen yet |
 
 ## 10. Prioritised roadmap
@@ -327,7 +327,7 @@ booked or billed until facilities and tariffs have an owner.
    doctor review. *Done.*
 9. Pharmacy API: verify prescription, dispense from batch, deduct stock. *Done.*
 10. Billing API: charge capture from completed orders, itemised invoice,
-    split payment, receipt, cashier shift and reconciliation.
+    split payment, receipt, cashier shift and reconciliation. *Done.*
 11. End-to-end tests for brief workflows 1, 2, 3, 4, 7 and 13.
 
 **Phases 2 to 6** follow the brief's grouping. Two adjustments:
@@ -350,10 +350,10 @@ PostgreSQL 16 in Testcontainers):
 - clinical: 4 triage and 6 consultation HTTP integration (recording, versions, signing, database guards, facility isolation, orders checked against the laboratory catalogue and the formulary, allergy check by drug class)
 - laboratory: 4 rule tests (ranges, flags, overlaps, barcodes), 6 HTTP integration (catalogue, workflow, critical values, amendments, refusals, isolation and database guards), 1 order consumer with Kafka
 - pharmacy: 5 rule tests (first expiring first, unusable stock, prescription state), 8 HTTP integration (formulary, stock, dispensing, controlled medicines, rejection, patient checks, isolation, ledger guards), 1 prescription consumer with Kafka
-- Angular: 44 Karma specs, including the pharmacy counter and prescriptions panel, the laboratory worklist and consultation panel, the consultation, the triage form, the queue board, the live stream client and the offline rule for live-only writes
+- Angular: 47 Karma specs, including the cashier counter, the pharmacy counter and prescriptions panel, the laboratory worklist and consultation panel, the consultation, the triage form, the queue board, the live stream client and the offline rule for live-only writes
 - audit: 2 end-to-end integration with Kafka and PostgreSQL in Testcontainers
 - common: 5 audit aspect
-- billing: the existing domain rule tests
+- billing: 5 rule tests (tariff choice, totals, change, expected cash, numbers), 6 HTTP integration (charges, issuing, split payment, unpriced charges, frozen lines, payment rules and idempotency, shift reconciliation, access), 1 tariff and charge consumer with Kafka
 - every data-owning service: one boot test that applies all migrations and
   validates the entity mappings
 

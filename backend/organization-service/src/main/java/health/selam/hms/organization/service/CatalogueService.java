@@ -169,7 +169,7 @@ public class CatalogueService {
         }
         outbox.record(OrganizationEvents.TARIFF, tariff.getId(), "TariffApproved", 1,
                 new OrganizationEvents.TariffApproved(tariff.getId(), tariff.getOrganizationId(), service.getId(),
-                        service.getCode(), tariff.getFacilityId(), tariff.getPayerCategory().name(),
+                        service.getCode(), service.getName(), tariff.getFacilityId(), tariff.getPayerCategory().name(),
                         tariff.getAmount(), tariff.getCurrency(), tariff.getEffectiveFrom(), tariff.getEffectiveTo()));
         return TariffView.of(tariff);
     }

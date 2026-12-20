@@ -6,6 +6,7 @@ describe('landingFor', () => {
     expect(landingFor(['DOCTOR'])).toBe('/queue');
     expect(landingFor(['PATHOLOGIST'])).toBe('/laboratory');
     expect(landingFor(['ACCOUNTANT'])).toBe('/catalogue');
-    expect(landingFor(['CASHIER'])).toBe('/home');
+    expect(landingFor(['CASHIER'])).toBe('/billing');
+    expect(landingFor(['NURSE_AIDE'])).toBe('/home');
   });
 });

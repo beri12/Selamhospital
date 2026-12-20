@@ -23,6 +23,7 @@ const NAV: NavItem[] = [
   { path: '/laboratory', label: 'Laboratory', permissions: ['lab.collect', 'lab.process', 'lab.verify'] },
   { path: '/pharmacy', label: 'Pharmacy', permissions: ['pharmacy.dispense'] },
   { path: '/pharmacy/stock', label: 'Pharmacy stock', permissions: ['stock.manage'] },
+  { path: '/billing', label: 'Cashier', permissions: ['billing.collect', 'billing.invoice'] },
   { path: '/organisation', label: 'Organisation', permissions: ['facility.manage'] },
   { path: '/clinic-sessions', label: 'Clinic sessions', permissions: ['schedule.manage'] },
   { path: '/catalogue', label: 'Services and prices', permissions: ['tariff.manage', 'billing.approve'] }

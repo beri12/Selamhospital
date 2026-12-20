@@ -65,7 +65,7 @@ Written to the outbox in the same transaction and published to Kafka:
 |---|---|---|
 | `selam.facility` (compacted) | `FacilityRegistered` v1, `FacilityChanged` v2 | the patient service (MRN prefixes, refusing unknown or closed facilities); identity (what can be assigned, what a token carries) |
 | `selam.department` (compacted) | `DepartmentChanged` v1: id, organisation, facility, code, name, type, status | the appointment service (which clinics take sessions and queues) |
-| `selam.tariff` | `TariffApproved`, `TariffClosed` | billing's price cache (not yet) |
+| `selam.tariff` | `TariffApproved`, `TariffClosed` | billing's price cache (`docs/billing.md`); `TariffApproved` carries `serviceName`, added within v1 and optional to readers |
 
 Every message is keyed by its aggregate, so one facility's events stay in
 order. Every message carries these headers from the shared outbox publisher:

@@ -349,6 +349,9 @@ class OrganizationApiIT {
 
         assertThat(jdbc.queryForObject("select count(*) from outbox_event where organization_id = ? "
                 + "and event_type in ('TariffApproved', 'TariffClosed')", Integer.class, org)).isEqualTo(4);
+        // Billing labels a charge with the service's name, so the approval carries it.
+        assertThat(jdbc.queryForList("select payload->>'serviceName' from outbox_event where organization_id = ? "
+                + "and event_type = 'TariffApproved'", String.class, org)).containsOnly("General consultation");
         assertThat(jdbc.queryForObject("select count(*) from tariffs where decided_by = created_by",
                 Integer.class)).isZero();
     }

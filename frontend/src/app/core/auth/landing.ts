@@ -5,6 +5,7 @@ const LANDING: Array<[string[], string]> = [
   [['LAB_TECHNICIAN', 'PATHOLOGIST'], '/laboratory'],
   [['PHARMACIST'], '/pharmacy'],
   [['INVENTORY_OFFICER'], '/pharmacy/stock'],
+  [['CASHIER'], '/billing'],
   [['ACCOUNTANT'], '/catalogue']
 ];
 

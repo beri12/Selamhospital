@@ -86,6 +86,11 @@ export const routes: Routes = [
     loadComponent: () => import('./features/pharmacy/medicines.component').then((m) => m.MedicinesComponent)
   },
   {
+    path: 'billing',
+    canActivate: [permissionGuard('billing.collect', 'billing.invoice')],
+    loadComponent: () => import('./features/billing/cashier.component').then((m) => m.CashierComponent)
+  },
+  {
     path: 'organisation',
     canActivate: [permissionGuard('facility.manage')],
     loadComponent: () =>

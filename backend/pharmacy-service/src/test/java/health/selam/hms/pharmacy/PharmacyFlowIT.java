@@ -149,7 +149,8 @@ class PharmacyFlowIT extends PharmacyIT {
                 + "WHERE event_type = 'MedicationDispensed' AND aggregate_id = ?", rxId);
         assertThat(events).hasSize(2);
         assertThat(events.get(0).get("p").toString()).contains("\"medicineCode\": \"AMOX500\"")
-                .contains("\"quantity\": \"18\"").doesNotContain("price");
+                .contains("\"quantity\": \"18\"").contains("\"medicineName\": \"Amoxicillin 500 mg capsule\"")
+                .doesNotContain("price");
     }
 
     @Test

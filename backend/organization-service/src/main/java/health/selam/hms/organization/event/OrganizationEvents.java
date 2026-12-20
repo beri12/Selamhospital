@@ -39,8 +39,9 @@ public final class OrganizationEvents {
     public record DepartmentChanged(UUID departmentId, UUID organizationId, UUID facilityId, String code,
                                     String name, String type, String status) {}
 
+    /** serviceName was added later within version 1; readers treat it as optional. */
     public record TariffApproved(UUID tariffId, UUID organizationId, UUID serviceId, String serviceCode,
-                                 UUID facilityId, String payerCategory, BigDecimal amount, String currency,
+                                 String serviceName, UUID facilityId, String payerCategory, BigDecimal amount, String currency,
                                  LocalDate effectiveFrom, LocalDate effectiveTo) {}
 
     /** An approved tariff was given an end date because a newer one replaces it. */

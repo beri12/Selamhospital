@@ -249,6 +249,7 @@ public class DispensingService {
                 l.put("prescriptionItemId", item.id().toString());
                 l.put("clinicalOrderId", item.clinicalOrderId() == null ? null : item.clinicalOrderId().toString());
                 l.put("medicineCode", item.medicineCode());
+                l.put("medicineName", item.medicineName());
                 l.put("quantity", line.quantity().stripTrailingZeros().toPlainString());
                 eventLines.add(l);
             }

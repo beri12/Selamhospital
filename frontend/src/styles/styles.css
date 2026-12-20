@@ -40,3 +40,12 @@
   body.printing-card #print-root .patient-card { border: none; border-radius: 0; }
   body.printing-card { margin: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
+
+/*
+ * Printing a receipt (features/billing): only the receipt on screen is printed.
+ */
+@media print {
+  body.printing-receipt * { visibility: hidden; }
+  body.printing-receipt .receipt, body.printing-receipt .receipt * { visibility: visible; }
+  body.printing-receipt .receipt { position: absolute; left: 0; top: 0; width: 80mm; border: none; padding: 0; }
+}

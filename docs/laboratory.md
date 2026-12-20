@@ -108,7 +108,7 @@ order shows as amended, and the doctor is asked to review it again.
 - Analyser interfaces (HL7, ASTM). V1's equipment and quality-control tables
   are kept but unused.
 - Printing the barcode label. The barcode is shown on screen.
-- Panels of tests, and charging for tests (billing, roadmap item 10).
+- Panels of tests. (Each test is charged when ordered; see `docs/billing.md`.)
 - The clinical order's own status does not follow the laboratory's.
 - Turnaround alerts, and notifying the doctor when results are released.
 - Reference ranges by pregnancy or by age in days for newborns.

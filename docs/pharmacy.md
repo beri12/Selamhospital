@@ -115,8 +115,9 @@ Controlled items verified by different pharmacists are dispensed separately
 
 `MedicationDispensed` v1 on `selam.pharmacy`, keyed by prescription: the
 dispensing, prescription, consultation, patient, organisation and facility,
-and per line the clinical order, medicine code and quantity. No prices and no
-patient details. Nothing consumes it yet; billing will.
+and per line the clinical order, medicine code, medicine name and quantity.
+No prices and no patient details. Billing charges each line
+(`docs/billing.md`).
 
 ## Checked
 
@@ -140,7 +141,6 @@ patient details. Nothing consumes it yet; billing will.
 
 ## Not done yet
 
-- Charging: billing does not read `MedicationDispensed` yet.
 - Allergy recording, so the prescribing check has data to use.
 - Returns to stock, transfers between stores, ward stock and inpatient
   medication administration.
