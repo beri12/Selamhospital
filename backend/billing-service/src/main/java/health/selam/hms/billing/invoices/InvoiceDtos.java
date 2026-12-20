@@ -39,7 +39,12 @@ public final class InvoiceDtos {
     public record InvoiceView(UUID id, String invoiceNumber, UUID patientId, UUID encounterId, String status,
                               String currency, BigDecimal total, BigDecimal paid, BigDecimal outstanding,
                               int unpricedLines, Instant createdAt, Instant issuedAt, String issuedByName,
-                              List<LineView> lines, List<PaymentSummary> payments) {}
+                              List<LineView> lines, List<PaymentSummary> payments, List<DeferralView> deferrals) {}
+
+    /** Releases the invoice's medicines before payment. What is owed does not change. */
+    public record DeferRequest(@NotBlank @Size(min = 5, max = 500) String reason) {}
+
+    public record DeferralView(UUID id, String reason, int charges, String deferredByName, Instant deferredAt) {}
 
     public record InvoiceSummary(UUID id, String invoiceNumber, UUID patientId, UUID encounterId, String status,
                                  String currency, BigDecimal total, BigDecimal paid, BigDecimal outstanding,

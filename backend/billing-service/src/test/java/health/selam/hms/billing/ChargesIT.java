@@ -76,7 +76,7 @@ class ChargesIT {
     final UUID bole = UUID.randomUUID();
 
     @Test
-    @DisplayName("Tariffs are kept and closed; lab orders and dispensings are billed once; bad events go to the DLQ")
+    @DisplayName("Tariffs are kept and closed; lab orders and verified medicines are billed once, a rejected one withdrawn; bad events go to the DLQ")
     void tariffsAndCharges() throws Exception {
         facilities.apply(new FacilityReference(bole, org, null, "BOLE", "Selam Bole", "HOSPITAL", "ACTIVE",
                 "Africa/Addis_Ababa"), Instant.parse("2026-12-01T00:00:00Z"));
@@ -110,14 +110,24 @@ class ChargesIT {
         send("selam.clinical", encounter, "OrderPlaced", 2, placed(medOrder, encounter, patient, "MEDICATION", "AMOX500"));
         send("selam.clinical", encounter, "OrderPlaced", 1, placed(oldLab, encounter, patient, "LABORATORY", "CBC"));
 
-        UUID dispensing = UUID.randomUUID();
         UUID item = UUID.randomUUID();
-        Map<String, Object> given = dispensed(dispensing, encounter, patient, item, "21");
-        send("selam.pharmacy", encounter, "MedicationDispensed", 1, given);
-        send("selam.pharmacy", encounter, "MedicationDispensed", 1, given); // delivered twice
-        UUID brokenDispensing = UUID.randomUUID();
-        send("selam.pharmacy", encounter, "MedicationDispensed", 1,
-                dispensed(brokenDispensing, encounter, patient, UUID.randomUUID(), "twenty"));
+        Map<String, Object> verified = verified(encounter, patient, item, "21");
+        send("selam.pharmacy", encounter, "MedicationVerified", 1, verified);
+        send("selam.pharmacy", encounter, "MedicationVerified", 1, verified); // delivered twice
+        UUID brokenItem = UUID.randomUUID();
+        send("selam.pharmacy", encounter, "MedicationVerified", 1, verified(encounter, patient, brokenItem, "twenty"));
+        // Giving it out no longer charges: it was charged when verified.
+        send("selam.pharmacy", encounter, "MedicationDispensed", 1, Map.of("dispensingId", UUID.randomUUID().toString(),
+                "organizationId", org.toString(), "lines", List.of()));
+        // A verified item the pharmacist then rejects: charged, then withdrawn from the open invoice.
+        UUID rejected = UUID.randomUUID();
+        send("selam.pharmacy", encounter, "MedicationVerified", 1, verified(encounter, patient, rejected, "6"));
+        await(() -> count("SELECT count(*) FROM invoice_lines WHERE source_id = '" + rejected + "'") == 1,
+                "the second medicine charged");
+        send("selam.pharmacy", encounter, "PrescriptionItemRejected", 1, Map.of("prescriptionItemId",
+                rejected.toString(), "organizationId", org.toString(), "facilityId", bole.toString()));
+        await(() -> count("SELECT count(*) FROM invoice_lines WHERE source_id = '" + rejected + "'") == 0,
+                "the rejected medicine's charge withdrawn");
 
         await(() -> count("SELECT count(*) FROM invoice_lines l JOIN invoices i ON i.id = l.invoice_id "
                 + "WHERE i.encounter_id = '" + encounter + "'") == 2, "two charges");
@@ -127,7 +137,7 @@ class ChargesIT {
         assertThat(lab.get("tariff_id")).isEqualTo(cbc);
         assertThat(lab.get("description")).isEqualTo("Complete blood count");
         assertThat(lab.get("added_by_name")).isEqualTo("Abebe Kebede");
-        Map<String, Object> med = jdbc.queryForMap("SELECT * FROM invoice_lines WHERE source_type = 'DISPENSING'");
+        Map<String, Object> med = jdbc.queryForMap("SELECT * FROM invoice_lines WHERE source_type = 'PRESCRIPTION_ITEM'");
         assertThat((BigDecimal) med.get("line_total")).isEqualByComparingTo("262.50");
         assertThat(med.get("description")).isEqualTo("Amoxicillin 500 mg capsule");
         assertThat(med.get("service_date").toString()).isEqualTo("2027-01-04");
@@ -152,7 +162,7 @@ class ChargesIT {
                 for (var r : dlq.poll(Duration.ofMillis(500))) {
                     tariffFound |= r.value().contains(badTariff.toString());
                     labFound |= r.value().contains(oldLab.toString());
-                    dispensingFound |= r.value().contains(brokenDispensing.toString());
+                    dispensingFound |= r.value().contains(brokenItem.toString());
                 }
             }
             assertThat(tariffFound).as("the negative price is in selam.dlq").isTrue();
@@ -194,23 +204,21 @@ class ChargesIT {
         return e;
     }
 
-    Map<String, Object> dispensed(UUID dispensing, UUID encounter, UUID patient, UUID item, String quantity) {
-        Map<String, Object> line = new LinkedHashMap<>();
-        line.put("prescriptionItemId", item.toString());
-        line.put("clinicalOrderId", UUID.randomUUID().toString());
-        line.put("medicineCode", "AMOX500");
-        line.put("medicineName", "Amoxicillin 500 mg capsule");
-        line.put("quantity", quantity);
+    Map<String, Object> verified(UUID encounter, UUID patient, UUID item, String quantity) {
         Map<String, Object> e = new LinkedHashMap<>();
-        e.put("dispensingId", dispensing.toString());
         e.put("prescriptionId", UUID.randomUUID().toString());
+        e.put("prescriptionItemId", item.toString());
         e.put("encounterId", encounter.toString());
         e.put("patientId", patient.toString());
         e.put("organizationId", org.toString());
         e.put("facilityId", bole.toString());
-        e.put("lines", List.of(line));
+        e.put("medicineCode", "AMOX500");
+        e.put("medicineName", "Amoxicillin 500 mg capsule");
+        e.put("quantity", quantity);
+        e.put("verifiedBy", UUID.randomUUID().toString());
+        e.put("verifiedByName", "Hirut Tesfaye");
         // 23:30 UTC on the 3rd is the morning of the 4th in Addis Ababa.
-        e.put("dispensedAt", "2027-01-03T23:30:00Z");
+        e.put("verifiedAt", "2027-01-03T23:30:00Z");
         return e;
     }
 

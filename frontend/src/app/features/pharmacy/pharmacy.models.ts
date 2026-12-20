@@ -94,6 +94,20 @@ export interface PrescriptionItem {
   /** Usable stock here; only pharmacists are sent it. */
   onHand: number | null;
   plan: Allocation[] | null;
+  /** Billing's word that it may be given out; null while the patient has still to pay. */
+  payment: ItemPayment | null;
+}
+
+/**
+ * PAID: the invoice holding it is paid. DEFERRED: a billing supervisor released it before payment, with the
+ * reason as the note. BEFORE_GATE: verified before payment was required.
+ */
+export interface ItemPayment {
+  basis: 'PAID' | 'DEFERRED' | 'BEFORE_GATE';
+  invoiceNumber: string | null;
+  clearedByName: string | null;
+  clearedAt: string;
+  note: string | null;
 }
 
 export interface Dispensing {

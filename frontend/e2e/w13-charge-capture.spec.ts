@@ -7,10 +7,10 @@ import { STAFF, world } from './support/world';
 /**
  * Brief workflow 13: completed clinical service → charge capture → invoice reconciliation.
  *
- * Two services are completed by their departments (a blood count resulted and released, a medicine given);
- * neither is typed in by the cashier. The laboratory charge is raised when the test is ordered, the medicine
- * when it is given (docs/billing.md). The invoice must then hold exactly those, at the approved prices, and
- * the payments must reconcile with the shift.
+ * Neither charge is typed in by the cashier. The laboratory completes a blood count, which was charged when it
+ * was ordered. The pharmacy verifies a prescription, which charges it; payment must come before the medicine is
+ * given (workflow 3), so the medicine is dispensed after the invoice is paid. The invoice must hold exactly
+ * those two charges at the approved prices, and the payment must reconcile with the shift.
  */
 test('charges from the laboratory and the pharmacy reach the invoice and reconcile', async ({ browser }) => {
   const w = world();
@@ -38,15 +38,13 @@ test('charges from the laboratory and the pharmacy reach the invoice and reconci
   const released = await ok('POST', `/api/v1/lab/orders/${labOrder.id}/verify`, pathologist);
   expect(released.status).toBe('RELEASED');
 
-  // The pharmacy completes the prescription: verified and given.
+  // The pharmacy verifies the prescription, which charges it.
   const pharmacist = await login(STAFF.pharmacist.username);
   const rx = await eventually('the prescription', async () => {
     const r = await api('GET', '/api/v1/pharmacy/prescriptions/by-encounter/' + encounter.id, pharmacist);
     return r.status === 200 ? r.json!.data : undefined;
   });
   await ok('POST', `/api/v1/pharmacy/prescriptions/${rx.id}/items/${rx.items[0].id}/verify`, pharmacist);
-  await ok('POST', `/api/v1/pharmacy/prescriptions/${rx.id}/dispense`, pharmacist,
-    { lines: [{ itemId: rx.items[0].id, quantity: 15 }], counselled: true });
 
   // The cashier finds both charges on the patient's invoice, priced, and nothing else.
   await clearCounter(STAFF.cashier3.username);
@@ -66,6 +64,13 @@ test('charges from the laboratory and the pharmacy reach the invoice and reconci
   await invoice.getByRole('button', { name: 'Take payment' }).click();
   await expect(cash.getByRole('region', { name: 'Receipt' })).toContainText(/BOLE-RCT-\d{4}-\d{6}/);
   await cash.getByRole('region', { name: 'Receipt' }).getByRole('button', { name: 'Close' }).click();
+
+  // Paid, the medicine is given out.
+  await eventually('the medicine to be released and given', async () => {
+    const r = await api('POST', `/api/v1/pharmacy/prescriptions/${rx.id}/dispense`, pharmacist,
+      { lines: [{ itemId: rx.items[0].id, quantity: 15 }], counselled: true });
+    return r.status === 200;
+  });
 
   // Reconciliation: the invoice is paid, the drawer holds exactly what was taken, and the shift closes level.
   await expect(invoice.getByText('Paid', { exact: true }).first()).toBeVisible();

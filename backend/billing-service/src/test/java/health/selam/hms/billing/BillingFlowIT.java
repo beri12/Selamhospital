@@ -23,7 +23,8 @@ class BillingFlowIT extends BillingIT {
         UUID patient = PATIENTS.patient("ACTIVE", "F", 34);
         UUID encounter = UUID.randomUUID();
         labOrdered(UUID.randomUUID(), encounter, patient, "CBC", "Complete blood count");
-        dispensed(UUID.randomUUID(), encounter, patient, "AMOX500", "Amoxicillin 500 mg", "21");
+        UUID item = UUID.randomUUID();
+        verified(item, encounter, patient, "AMOX500", "Amoxicillin 500 mg", "21");
         String id = invoiceOf(encounter);
 
         JsonNode open = data(get("/api/v1/billing/invoices/" + id, cashier));
@@ -76,6 +77,57 @@ class BillingFlowIT extends BillingIT {
         String payload = jdbc.queryForObject("SELECT payload::text FROM outbox_event WHERE aggregate_id = ?::uuid AND "
                 + "event_type = 'InvoiceIssued'", String.class, id);
         assertThat(payload).contains("\"total\": \"412.50\"").doesNotContain("Amoxicillin").doesNotContain("CBC");
+
+        // Paid in full, and only then: the pharmacy is told the medicine's charge is settled.
+        String cleared = jdbc.queryForObject("SELECT payload::text FROM outbox_event WHERE aggregate_id = ?::uuid AND "
+                + "event_type = 'ChargesCleared'", String.class, id);
+        assertThat(cleared).contains("\"basis\": \"PAID\"").contains(item.toString())
+                .contains("PRESCRIPTION_ITEM").contains("BOLE-INV-2027-000001");
+    }
+
+    @Test
+    @DisplayName("Payment is deferred only by billing.approve, with a reason, for an invoice holding medicines")
+    void deferral() {
+        price("AMOX500", "Amoxicillin 500 mg capsule", "12.50");
+        price("CBC", "Complete blood count", "150.00");
+        UUID patient = PATIENTS.patient("ACTIVE", "M", 61);
+        UUID encounter = UUID.randomUUID();
+        UUID item = UUID.randomUUID();
+        verified(item, encounter, patient, "AMOX500", "Amoxicillin 500 mg", "10");
+        String id = invoiceOf(encounter);
+
+        ResponseEntity<String> byCashier = post("/api/v1/billing/invoices/" + id + "/defer", cashier,
+                Map.of("reason", "Emergency admission, family paying tomorrow"));
+        assertThat(byCashier.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        ResponseEntity<String> noReason = post("/api/v1/billing/invoices/" + id + "/defer", supervisor,
+                Map.of("reason", "  "));
+        assertThat(noReason.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM outbox_event WHERE aggregate_id = ?::uuid AND "
+                + "event_type = 'ChargesCleared'", Integer.class, id)).isZero();
+
+        JsonNode deferred = data(post("/api/v1/billing/invoices/" + id + "/defer", supervisor,
+                Map.of("reason", "Emergency admission, family paying tomorrow")));
+        // What is owed does not change.
+        assertThat(deferred.get("status").asText()).isEqualTo("OPEN");
+        assertThat(deferred.get("total").decimalValue()).isEqualByComparingTo("125.00");
+        assertThat(deferred.get("deferrals")).hasSize(1);
+        assertThat(deferred.get("deferrals").get(0).get("deferredByName").asText()).isEqualTo("Yonas Haile");
+        assertThat(deferred.get("deferrals").get(0).get("charges").asInt()).isEqualTo(1);
+        String cleared = jdbc.queryForObject("SELECT payload::text FROM outbox_event WHERE aggregate_id = ?::uuid AND "
+                + "event_type = 'ChargesCleared'", String.class, id);
+        assertThat(cleared).contains("\"basis\": \"DEFERRED\"").contains(item.toString())
+                .contains("Emergency admission");
+
+        // A deferral is kept as made.
+        assertThatThrownBy(() -> jdbc.update("DELETE FROM payment_deferrals WHERE invoice_id = ?::uuid", id))
+                .hasMessageContaining("kept as written");
+
+        // An invoice with no medicines has nothing to release.
+        UUID other = UUID.randomUUID();
+        labOrdered(UUID.randomUUID(), other, patient, "CBC", "Complete blood count");
+        ResponseEntity<String> nothing = post("/api/v1/billing/invoices/" + invoiceOf(other) + "/defer", supervisor,
+                Map.of("reason", "Emergency admission"));
+        assertThat(code(nothing)).isEqualTo("NOTHING_TO_RELEASE");
     }
 
     @Test

@@ -58,9 +58,11 @@ public class InvoiceService {
     private final PatientDirectory patients;
     private final OutboxRecorder outbox;
     private final BillingDay day;
+    private final Clearance clearance;
 
     public InvoiceService(InvoiceStore store, TariffStore tariffs, NumberSequence numbers, PatientDirectory patients,
-                          OutboxRecorder outbox, BillingDay day) {
+                          OutboxRecorder outbox, BillingDay day, Clearance clearance) {
+        this.clearance = clearance;
         this.store = store;
         this.tariffs = tariffs;
         this.numbers = numbers;
@@ -252,7 +254,69 @@ public class InvoiceService {
         event.put("currency", totalled.currency());
         event.put("issuedAt", today.now().toString());
         outbox.record(AGGREGATE, invoice.id(), "InvoiceIssued", 1, event, p.organizationId(), p.facilityId());
+        Invoice issued = store.find(p.organizationId(), p.facilityId(), id).orElseThrow();
+        if ("PAID".equals(issued.status())) {
+            // Nothing to pay: settled as issued.
+            clearance.record(issued, Clearance.PAID, null, Workplace.signedInName(), today.now());
+        }
         return view(store.find(p.organizationId(), p.facilityId(), id).orElseThrow());
+    }
+
+    /**
+     * Releases the invoice's medicines to the pharmacy before payment, for a patient who cannot wait: an
+     * emergency, or an admission billed later. Needs billing.approve and a reason; what is owed does not change,
+     * and the invoice stays open or unpaid until it is paid.
+     */
+    @Transactional
+    @Audited(action = "PAYMENT_DEFER", resourceType = "invoice")
+    public InvoiceView defer(UUID id, String reason) {
+        TenantContext.Principal p = Workplace.require();
+        BillingDay.Today today = day.at(p.organizationId(), p.facilityId(), CLOSED);
+        Invoice invoice = store.lock(p.organizationId(), p.facilityId(), id).orElseThrow(InvoiceService::notFound);
+        patients.requireVisible(invoice.patientId());
+        if ("PAID".equals(invoice.status())) {
+            throw new ConflictException("INVOICE_PAID", "Invoice " + invoice.invoiceNumber()
+                    + " is paid; its medicines are already released.");
+        }
+        if (!"OPEN".equals(invoice.status()) && !"ISSUED".equals(invoice.status())
+                && !"PART_PAID".equals(invoice.status())) {
+            throw new ConflictException("INVOICE_NOT_PAYABLE", "This invoice is " + invoice.status().toLowerCase()
+                    + ".");
+        }
+        boolean medicines = store.lines(invoice.id()).stream()
+                .anyMatch(l -> ChargeConsumer.PRESCRIPTION_ITEM.equals(l.sourceType()));
+        if (!medicines) {
+            throw new ConflictException("NOTHING_TO_RELEASE", "This invoice has no medicines waiting for payment. "
+                    + "Deferring payment only releases medicines; other services do not wait on it.");
+        }
+        String why = reason.trim();
+        int charges = clearance.record(invoice, Clearance.DEFERRED, why, Workplace.signedInName(), today.now());
+        store.insertDeferral(UUID.randomUUID(), invoice, why, charges, p.userId(), Workplace.signedInName(),
+                today.now());
+        return view(store.find(p.organizationId(), p.facilityId(), id).orElseThrow());
+    }
+
+    /**
+     * Takes back the charge for a source that will not be provided, such as a verified medicine the pharmacist
+     * then rejected. Only from an open invoice: an issued one is what the patient was shown, and correcting it
+     * needs a credit note, which is not built.
+     */
+    @Transactional
+    public void withdraw(String sourceType, UUID sourceId) {
+        Optional<Line> line = store.lineBySource(sourceType, sourceId);
+        if (line.isEmpty()) {
+            log.info("{} {} was never billed; nothing to withdraw", sourceType, sourceId);
+            return;
+        }
+        UUID invoiceId = store.invoiceOfLine(line.get().id()).orElseThrow();
+        Invoice invoice = store.lockById(invoiceId);
+        if (!"OPEN".equals(invoice.status())) {
+            log.warn("{} {} was withdrawn but its charge stays on issued invoice {}; it needs a credit note",
+                    sourceType, sourceId, invoice.invoiceNumber());
+            return;
+        }
+        store.deleteLine(line.get().id());
+        store.retotal(invoice.id());
     }
 
     @Transactional(readOnly = true)
@@ -270,7 +334,7 @@ public class InvoiceService {
         int unpriced = (int) lines.stream().filter(l -> "UNPRICED".equals(l.status())).count();
         return new InvoiceView(i.id(), i.invoiceNumber(), i.patientId(), i.encounterId(), i.status(), i.currency(),
                 i.total(), i.paid(), i.outstanding(), unpriced, i.createdAt(), i.issuedAt(), i.issuedByName(), lines,
-                store.payments(i.id()));
+                store.payments(i.id()), store.deferrals(i.id()));
     }
 
     private static void requireOpen(Invoice invoice) {

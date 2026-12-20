@@ -5,7 +5,7 @@ export interface InvoiceLine {
   id: string;
   serviceCode: string;
   description: string;
-  sourceType: 'CLINICAL_ORDER' | 'DISPENSING' | 'MANUAL' | null;
+  sourceType: 'CLINICAL_ORDER' | 'PRESCRIPTION_ITEM' | 'DISPENSING' | 'MANUAL' | null;
   sourceId: string | null;
   quantity: number;
   unitPrice: number | null;
@@ -44,6 +44,16 @@ export interface Invoice {
   issuedByName: string | null;
   lines: InvoiceLine[];
   payments: PaymentSummary[];
+  /** Medicines released to the pharmacy before payment. What is owed does not change. */
+  deferrals: Deferral[];
+}
+
+export interface Deferral {
+  id: string;
+  reason: string;
+  charges: number;
+  deferredByName: string;
+  deferredAt: string;
 }
 
 export interface InvoiceSummary {

@@ -46,6 +46,11 @@ export class BillingService {
     return this.post(`/invoices/${invoiceId}/issue`, {});
   }
 
+  /** Releases the invoice's medicines before payment; needs billing.approve and a reason. */
+  defer(invoiceId: string, reason: string): Observable<Invoice> {
+    return this.post(`/invoices/${invoiceId}/defer`, { reason });
+  }
+
   pay(invoiceId: string, request: PaymentRequest): Observable<Receipt> {
     return this.post(`/invoices/${invoiceId}/payments`, request);
   }

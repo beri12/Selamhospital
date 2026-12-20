@@ -46,11 +46,19 @@ in **Services and prices**; nothing reaches billing until it is approved.
 | Source | Event | Charged | Quantity |
 |---|---|---|---|
 | Laboratory test | `OrderPlaced` v2, `orderType` `LABORATORY`, on `selam.clinical` | when ordered | 1 |
-| Medicine | `MedicationDispensed` v1 on `selam.pharmacy` | when given out, per line | the quantity given |
+| Medicine | `MedicationVerified` v1 on `selam.pharmacy` | when the pharmacist verifies the item | what remains to be given |
 | Counter | `POST /invoices/{id}/charges` | when added | as entered |
 
-- Medication orders are **not** charged when prescribed, only when dispensed.
-  A medicine given in two goes is charged twice, once for each.
+- Medication orders are **not** charged when prescribed, nor when dispensed:
+  they are charged once, per prescription item, when the pharmacist verifies
+  it, so the patient can pay before the medicine is given (see "Payment before
+  dispensing"). `MedicationDispensed` is no longer charged.
+- A verified item the pharmacist then rejects (`PrescriptionItemRejected` v1)
+  is taken off the invoice while it is still open. Once the invoice is issued
+  its lines are frozen and the charge stays: removing it needs a credit note,
+  which is not built. The service logs a warning instead.
+- Items verified before this rule existed were marked `BEFORE_GATE` in the
+  pharmacy and can still be dispensed; what remained of them is not charged.
 - Imaging orders are not charged: no department performs them yet.
 - **Each source is billed once.** A repeated event finds its line already
   there (unique on source type and source id) and is skipped.
@@ -126,6 +134,26 @@ both rules. Only the cashier who opened a shift, or a supervisor with
 `billing.approve`, can read or close it. `CashierShiftClosed` v1 goes on
 `selam.billing`.
 
+## Payment before dispensing
+
+Billing tells the pharmacy when its medicines may be given, with
+`ChargesCleared` v1 on `selam.billing`: the invoice, organisation, facility,
+patient, the basis, who cleared it and when, and the source of each charge. No
+amounts and no patient details. The pharmacy reads only `PRESCRIPTION_ITEM`
+charges and ignores another organisation's items.
+
+- **PAID**: sent when an invoice becomes fully paid at the counter, or is
+  issued at zero.
+- **DEFERRED**: `POST /api/v1/billing/invoices/{id}/defer` with a reason (5 to
+  500 characters), for a supervisor with `billing.approve`. This is the
+  emergency release: the medicine is given now and the invoice stays owed, open
+  or issued, at the same total. The deferral is kept (`payment_deferrals`,
+  guarded like the ledger: never changed or deleted), audited
+  (`PAYMENT_DEFER`), and shown on the invoice to the cashier. It is refused on
+  a paid or cancelled invoice and on one with no medicine on it
+  (`NOTHING_TO_RELEASE`). A cashier cannot defer.
+- A later payment in full replaces a deferral in the pharmacy's record.
+
 ## Not built yet
 
 - **Refunds, voids, discounts and waivers.** Each needs a maker-checker
@@ -133,8 +161,10 @@ both rules. Only the cashier who opened a shift, or a supervisor with
 - **Insurance and corporate payers.** Only cash tariffs are used.
 - **Journal posting.** The accounting tables from V1 are not written to.
 - **A consultation fee charged automatically.** Add it at the counter.
-- **Payment before service** (a lab test paid before collection). Charges are
-  captured; nothing waits on payment.
+- **Payment before other services** (a lab test paid before collection).
+  Only medicines wait for payment.
+- **Credit notes**: a medicine rejected after its invoice was issued stays
+  charged.
 - **Telebirr and other mobile money**: see above.
 - An order cancelled after it was charged is not uncharged, because the
   clinical service has no cancellation event yet.
@@ -146,10 +176,12 @@ both rules. Only the cashier who opened a shift, or a supervisor with
 - `BillingFlowIT` (HTTP, PostgreSQL): charge, issue, split payment with change;
   unpriced charges waiting; billed once and frozen lines; payment rules and
   idempotency; shift reconciliation; counter charges, facility prices and
-  access.
-- `ChargesIT` (Kafka): tariffs kept and closed, lab and dispensing charges
-  billed once, bad events to the DLQ.
-- Angular: `cashier.component.spec.ts` (3).
+  access; `ChargesCleared` on payment; deferral rules, its event and its
+  guard.
+- `ChargesIT` (Kafka): tariffs kept and closed, lab and verified-medicine
+  charges billed once, a dispensing not charged, a rejected item withdrawn,
+  bad events to the DLQ.
+- Angular: `cashier.component.spec.ts` (4, with the deferral form).
 - In a browser, against all nine services: a lab order and a dispensing
   billed, the unpriced lab test holding the invoice back until its price was
   approved, a consultation added at the counter, 300 in cash from 500 with

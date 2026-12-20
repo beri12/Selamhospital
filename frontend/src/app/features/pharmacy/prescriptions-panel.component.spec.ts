@@ -13,7 +13,7 @@ function item(over: Partial<PrescriptionItem> = {}): PrescriptionItem {
   return { id: 'i1', clinicalOrderId: 'c1', medicineId: 'm1', medicineCode: 'AMOX500', medicineName: 'Amoxicillin 500 mg capsule',
     dose: '1 capsule', route: 'ORAL', frequency: 'Three times a day', durationDays: 7, quantity: 21, dispensedQuantity: 0,
     unitOfIssue: 'CAPSULE', controlled: false, priority: 'ROUTINE', instructions: null, safetyOverrideReason: null,
-    status: 'PENDING', verifiedBy: null, verifiedByName: null, verifiedAt: null, rejectedReason: null, onHand: null, plan: null,
+    status: 'PENDING', verifiedBy: null, verifiedByName: null, verifiedAt: null, rejectedReason: null, onHand: null, plan: null, payment: null,
     ...over };
 }
 

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -113,6 +114,19 @@ class PharmacyFlowIT extends PharmacyIT {
         assertThat(data(post(rx + "/items/" + item + "/verify", pharm, null)).get("status").asText())
                 .isEqualTo("IN_PREPARATION");
         assertThat(code(post(rx + "/items/" + item + "/verify", pharm, null))).isEqualTo("ITEM_NOT_PENDING");
+        // Verified is charged, not yet paid: nothing is given out until billing says it is settled.
+        String charged = jdbc.queryForObject("SELECT payload::text FROM outbox_event WHERE event_type = "
+                + "'MedicationVerified' AND aggregate_id = ?", String.class, rxId);
+        assertThat(charged).contains("\"prescriptionItemId\": \"" + item + "\"").contains("\"quantity\": \"21\"")
+                .contains("\"medicineCode\": \"AMOX500\"");
+        assertThat(code(post(rx + "/dispense", pharm, dispense(item, "18")))).isEqualTo("PAYMENT_REQUIRED");
+        assertThat(data(get(rx, pharm)).at("/items/0/payment").isNull()).isTrue();
+        // The database refuses it too.
+        assertThatThrownBy(() -> jdbc.update(
+                "UPDATE prescription_items SET dispensed_quantity = 1 WHERE id = ?::uuid", item))
+                .hasMessageContaining("chk_item_paid_before_given");
+        paid(item);
+        assertThat(data(get(rx, pharm)).at("/items/0/payment/invoiceNumber").asText()).isEqualTo("BOLE-INV-2027-000001");
         assertThat(code(post(rx + "/dispense", pharm, dispense(item, "22")))).isEqualTo("QUANTITY_EXCEEDS_PRESCRIBED");
 
         JsonNode part = data(post(rx + "/dispense", pharm, dispense(item, "18")));
@@ -163,6 +177,7 @@ class PharmacyFlowIT extends PharmacyIT {
         String rx = "/api/v1/pharmacy/prescriptions/" + rxId;
         String item = itemId(data(get(rx, pharm)), "MORPH10");
         data(post(rx + "/items/" + item + "/verify", pharm, null));
+        paid(item);
 
         assertThat(code(post(rx + "/dispense", pharm, dispense(item, "6")))).isEqualTo("SECOND_PHARMACIST_REQUIRED");
         JsonNode done = data(post(rx + "/dispense", pharm2, dispense(item, "6")));
@@ -202,6 +217,7 @@ class PharmacyFlowIT extends PharmacyIT {
         String item = itemId(data(get(rx, pharm)), "AMOX500");
         JsonNode verified = data(post(rx + "/items/" + item + "/verify", pharm, null));
         assertThat(verified.at("/items/0/onHand").decimalValue()).isEqualByComparingTo("5");
+        paid(item);
         assertThat(code(post(rx + "/dispense", pharm, dispense(item, "10")))).isEqualTo("INSUFFICIENT_STOCK");
 
         // A month on, the remaining batch has expired.
@@ -232,6 +248,59 @@ class PharmacyFlowIT extends PharmacyIT {
         assertThat(cancelled.get("status").asText()).isEqualTo("CANCELLED");
         assertThat(code(post(rx + "/items/" + item + "/reject", pharm, Map.of("reason", "again"))))
                 .isEqualTo("ITEM_NOT_REJECTABLE");
+        // Rejected before verification: it was never charged, so billing is told nothing.
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM outbox_event WHERE event_type = 'PrescriptionItemRejected' "
+                + "AND aggregate_id = ?", Integer.class, rxId)).isZero();
+    }
+
+    @Test
+    @DisplayName("A verified medicine rejected before payment is withdrawn from billing; a paid one is not rejected")
+    void rejectionAfterCharging() {
+        amoxicillin();
+        UUID patient = PATIENTS.patient("ACTIVE", "FEMALE", 34);
+        UUID first = prescribe(UUID.randomUUID(), patient, "AMOX500", "21", "ROUTINE");
+        String rx = "/api/v1/pharmacy/prescriptions/" + first;
+        String item = itemId(data(get(rx, pharm)), "AMOX500");
+        data(post(rx + "/items/" + item + "/verify", pharm, null));
+        data(post(rx + "/items/" + item + "/reject", pharm, Map.of("reason", "Allergy found on review")));
+        assertThat(jdbc.queryForObject("SELECT payload::text FROM outbox_event WHERE event_type = "
+                + "'PrescriptionItemRejected' AND aggregate_id = ?", String.class, first)).contains(item);
+
+        UUID second = prescribe(UUID.randomUUID(), patient, "AMOX500", "10", "ROUTINE");
+        String rx2 = "/api/v1/pharmacy/prescriptions/" + second;
+        String paidItem = itemId(data(get(rx2, pharm)), "AMOX500");
+        data(post(rx2 + "/items/" + paidItem + "/verify", pharm, null));
+        paid(paidItem);
+        assertThat(code(post(rx2 + "/items/" + paidItem + "/reject", pharm, Map.of("reason", "Changed my mind"))))
+                .isEqualTo("ITEM_PAID");
+    }
+
+    @Test
+    @DisplayName("A deferral releases the item; the payment after it replaces the deferral; other organisations' are ignored")
+    void deferralThenPayment() {
+        String amox = amoxicillin().get("id").asText();
+        receive(amox, "AM-1201", "2028-01-01", "100");
+        UUID patient = PATIENTS.patient("ACTIVE", "MALE", 70);
+        UUID rxId = prescribe(UUID.randomUUID(), patient, "AMOX500", "10", "STAT");
+        String rx = "/api/v1/pharmacy/prescriptions/" + rxId;
+        String item = itemId(data(get(rx, pharm)), "AMOX500");
+        data(post(rx + "/items/" + item + "/verify", pharm, null));
+
+        // Another organisation's clearance naming this item changes nothing.
+        dispensing.paymentCleared(UUID.randomUUID(), List.of(UUID.fromString(item)), "PAID", "X-INV-1", "Someone",
+                Instant.parse("2027-01-04T06:00:00Z"), null);
+        assertThat(code(post(rx + "/dispense", pharm, dispense(item, "10")))).isEqualTo("PAYMENT_REQUIRED");
+
+        dispensing.paymentCleared(org, List.of(UUID.fromString(item)), "DEFERRED", null, "Yonas Haile",
+                Instant.parse("2027-01-04T06:00:00Z"), "Emergency admission, family paying tomorrow");
+        JsonNode deferred = data(get(rx, pharm)).at("/items/0/payment");
+        assertThat(deferred.get("basis").asText()).isEqualTo("DEFERRED");
+        assertThat(deferred.get("note").asText()).contains("Emergency admission");
+        assertThat(data(post(rx + "/dispense", pharm, dispense(item, "10"))).get("status").asText())
+                .isEqualTo("DISPENSED");
+
+        paid(item);
+        assertThat(data(get(rx, pharm)).at("/items/0/payment/basis").asText()).isEqualTo("PAID");
     }
 
     @Test
@@ -261,6 +330,7 @@ class PharmacyFlowIT extends PharmacyIT {
         String rx = "/api/v1/pharmacy/prescriptions/" + rxId;
         String item = itemId(data(get(rx, pharm)), "AMOX500");
         data(post(rx + "/items/" + item + "/verify", pharm, null));
+        paid(item);
         Map<String, Object> twice = new LinkedHashMap<>();
         twice.put("lines", List.of(Map.of("itemId", item, "quantity", "2"), Map.of("itemId", item, "quantity", "2")));
         twice.put("counselled", true);

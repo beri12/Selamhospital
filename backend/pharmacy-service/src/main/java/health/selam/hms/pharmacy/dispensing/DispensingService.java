@@ -152,6 +152,22 @@ public class DispensingService {
         }
         store.verify(item.id(), p.userId(), Workplace.signedInName(), today.now());
         restate(rx.id());
+
+        // Billing charges it now, so the patient pays before it is given out.
+        Map<String, Object> event = new LinkedHashMap<>();
+        event.put("prescriptionId", rx.id().toString());
+        event.put("prescriptionItemId", item.id().toString());
+        event.put("encounterId", rx.encounterId().toString());
+        event.put("patientId", rx.patientId().toString());
+        event.put("organizationId", p.organizationId().toString());
+        event.put("facilityId", p.facilityId().toString());
+        event.put("medicineCode", item.medicineCode());
+        event.put("medicineName", item.medicineName());
+        event.put("quantity", plain(item.remaining()));
+        event.put("verifiedBy", p.userId().toString());
+        event.put("verifiedByName", Workplace.signedInName());
+        event.put("verifiedAt", today.now().toString());
+        outbox.record(AGGREGATE, rx.id(), "MedicationVerified", 1, event, p.organizationId(), p.facilityId());
         return view(p, store.find(p.organizationId(), p.facilityId(), id).orElseThrow(), true);
     }
 
@@ -168,8 +184,22 @@ public class DispensingService {
             throw new ConflictException("ITEM_NOT_REJECTABLE", item.medicineName() + " is " + label(item.status())
                     + ". Only an item nothing has been given from can be rejected.");
         }
+        if (item.payment() != null && "PAID".equals(item.payment().basis())) {
+            throw new ConflictException("ITEM_PAID", item.medicineName() + " is paid for on invoice "
+                    + item.payment().invoiceNumber() + ". Refunds are not built yet, so it cannot be rejected here.");
+        }
         store.reject(item.id(), reason.trim());
         restate(rx.id());
+        if ("VERIFIED".equals(item.status())) {
+            // It was charged when verified: billing takes the charge back off the invoice if it is still open.
+            Map<String, Object> event = new LinkedHashMap<>();
+            event.put("prescriptionId", rx.id().toString());
+            event.put("prescriptionItemId", item.id().toString());
+            event.put("organizationId", p.organizationId().toString());
+            event.put("facilityId", p.facilityId().toString());
+            outbox.record(AGGREGATE, rx.id(), "PrescriptionItemRejected", 1, event, p.organizationId(),
+                    p.facilityId());
+        }
         return view(p, store.find(p.organizationId(), p.facilityId(), id).orElseThrow(), true);
     }
 
@@ -199,6 +229,11 @@ public class DispensingService {
             if (!"VERIFIED".equals(item.status()) && !"PARTIALLY_DISPENSED".equals(item.status())) {
                 throw new ConflictException("ITEM_NOT_VERIFIED", item.medicineName() + " is " + label(item.status())
                         + ". A pharmacist verifies an item before it is dispensed.");
+            }
+            if (!item.cleared()) {
+                throw new ConflictException("PAYMENT_REQUIRED", item.medicineName() + " is not paid for yet. Send "
+                        + "the patient to the cashier; it can be given once the invoice is paid, or once a billing "
+                        + "supervisor defers payment.");
             }
             if (line.quantity().compareTo(item.remaining()) > 0) {
                 throw new ConflictException("QUANTITY_EXCEEDS_PRESCRIBED", "Only " + plain(item.remaining()) + " "
@@ -269,6 +304,21 @@ public class DispensingService {
         return view(p, store.find(p.organizationId(), p.facilityId(), id).orElseThrow(), true);
     }
 
+    /**
+     * Billing's {@code ChargesCleared}: the medicines on a paid or deferred invoice may be given out. Items of
+     * another organisation, or already cleared, are left as they are.
+     */
+    @Transactional
+    public void paymentCleared(UUID organizationId, List<UUID> itemIds, String basis, String invoiceNumber,
+                               String clearedByName, java.time.Instant at, String reason) {
+        for (UUID item : itemIds) {
+            if (!store.clearPayment(item, organizationId, basis, invoiceNumber, clearedByName, at, reason)) {
+                log.info("Item {} was not cleared by {} on {}: unknown here, or cleared already", item, basis,
+                        invoiceNumber);
+            }
+        }
+    }
+
     /** The lots after an allocation was drawn from one, for the next line of the same medicine. */
     private static List<Lot> taken(List<Lot> lots, Allocation a) {
         return lots.stream().map(l -> l.stockId().equals(a.stockId())
@@ -298,7 +348,8 @@ public class DispensingService {
             return new ItemView(i.id(), i.clinicalOrderId(), i.medicineId(), i.medicineCode(), i.medicineName(),
                     i.dose(), i.route(), i.frequency(), i.durationDays(), i.quantity(), i.dispensedQuantity(),
                     i.unitOfIssue(), i.controlled(), i.priority(), i.instructions(), i.safetyOverrideReason(),
-                    i.status(), i.verifiedBy(), i.verifiedByName(), i.verifiedAt(), i.rejectedReason(), onHand, plan);
+                    i.status(), i.verifiedBy(), i.verifiedByName(), i.verifiedAt(), i.rejectedReason(), onHand, plan,
+                    i.payment());
         }).toList();
         return new PrescriptionView(rx.id(), rx.encounterId(), rx.patientId(), rx.prescriberId(), rx.prescriberName(),
                 rx.status(), rx.prescribedAt(), items, store.dispensings(rx.id()));

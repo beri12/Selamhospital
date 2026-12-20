@@ -127,6 +127,42 @@ public class InvoiceStore {
                         .addValue("byName", c.addedByName()).addValue("at", Timestamp.from(c.addedAt()))) > 0;
     }
 
+    /** The line billed for this source, and its invoice. */
+    public Optional<Line> lineBySource(String sourceType, UUID sourceId) {
+        return jdbc.query("SELECT * FROM invoice_lines WHERE source_type = :type AND source_id = :id",
+                new MapSqlParameterSource("type", sourceType).addValue("id", sourceId), InvoiceStore::line)
+                .stream().findFirst();
+    }
+
+    public Optional<UUID> invoiceOfLine(UUID lineId) {
+        return jdbc.queryForList("SELECT invoice_id FROM invoice_lines WHERE id = :id",
+                new MapSqlParameterSource("id", lineId), UUID.class).stream().findFirst();
+    }
+
+    /** Takes a line off an open invoice; the database refuses it on any other. */
+    public void deleteLine(UUID lineId) {
+        jdbc.update("DELETE FROM invoice_lines WHERE id = :id", new MapSqlParameterSource("id", lineId));
+    }
+
+    public void insertDeferral(UUID id, Invoice invoice, String reason, int charges, UUID by, String byName,
+                               Instant at) {
+        jdbc.update("""
+                INSERT INTO payment_deferrals (id, invoice_id, organization_id, facility_id, reason, charges,
+                    deferred_by, deferred_by_name, deferred_at)
+                VALUES (:id, :invoice, :org, :facility, :reason, :charges, :by, :byName, :at)""",
+                new MapSqlParameterSource("id", id).addValue("invoice", invoice.id())
+                        .addValue("org", invoice.organizationId()).addValue("facility", invoice.facilityId())
+                        .addValue("reason", reason).addValue("charges", charges).addValue("by", by)
+                        .addValue("byName", byName).addValue("at", Timestamp.from(at)));
+    }
+
+    public List<InvoiceDtos.DeferralView> deferrals(UUID invoiceId) {
+        return jdbc.query("SELECT * FROM payment_deferrals WHERE invoice_id = :id ORDER BY deferred_at",
+                new MapSqlParameterSource("id", invoiceId), (rs, row) -> new InvoiceDtos.DeferralView(
+                        rs.getObject("id", UUID.class), rs.getString("reason"), rs.getInt("charges"),
+                        rs.getString("deferred_by_name"), rs.getTimestamp("deferred_at").toInstant()));
+    }
+
     public List<Line> lines(UUID invoiceId) {
         return jdbc.query("SELECT * FROM invoice_lines WHERE invoice_id = :id ORDER BY position",
                 new MapSqlParameterSource("id", invoiceId), InvoiceStore::line);

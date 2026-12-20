@@ -139,6 +139,20 @@ const PRIORITY_STYLE: Record<string, string> = {
                               class="min-h-[34px] px-3 rounded-control border border-line text-xs font-bold disabled:opacity-50">Reject</button>
                     </div>
                   }
+                  @if (i.payment; as pay) {
+                    @if (pay.basis === 'PAID') {
+                      <div class="text-xs text-mute">Paid{{ pay.invoiceNumber ? ' on ' + pay.invoiceNumber : '' }} {{ when(pay.clearedAt) }}</div>
+                    } @else if (pay.basis === 'DEFERRED') {
+                      <div class="text-xs text-[#8A4B00]">Payment deferred by {{ pay.clearedByName }} {{ when(pay.clearedAt) }}: {{ pay.note }}</div>
+                    }
+                  }
+                  @if (awaitingPayment(i)) {
+                    <div class="flex flex-wrap items-center gap-2">
+                      <p class="text-xs text-[#8A4B00]" role="note">Waiting for payment. Send the patient to the cashier; it can be given once the invoice is paid.</p>
+                      <button type="button" (click)="refresh(rx)" [disabled]="busy()"
+                              class="min-h-[30px] px-3 rounded-control border border-line text-xs font-semibold disabled:opacity-50">Check again</button>
+                    </div>
+                  }
                   @if (dispensable(i)) {
                     @if (mustWait(i)) {
                       <p class="text-xs text-[#8A4B00]">You verified this controlled medicine, so another pharmacist dispenses it.</p>
@@ -261,8 +275,23 @@ export class DispensingComponent implements OnInit {
       .map((i) => ({ itemId: i.id, quantity: Number(this.quantities[i.id]) }));
   }
 
+  /** Verified, with something left to give, and paid for (or released by billing). */
   dispensable(i: PrescriptionItem): boolean {
+    return this.verified(i) && i.payment !== null;
+  }
+
+  /** Verified, but the patient has not paid yet: the service refuses to give it out. */
+  awaitingPayment(i: PrescriptionItem): boolean {
+    return this.verified(i) && i.payment === null;
+  }
+
+  private verified(i: PrescriptionItem): boolean {
     return i.status === 'VERIFIED' || i.status === 'PARTIALLY_DISPENSED';
+  }
+
+  /** Reads the prescription again, as the cashier may have taken payment since. */
+  refresh(rx: Prescription): void {
+    this.act(this.pharmacy.prescription(rx.id));
   }
 
   anyDispensable(rx: Prescription): boolean {

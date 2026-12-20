@@ -297,8 +297,8 @@ test environment from the provider.
 | Triage | Done | Done | Done | 4 HTTP, 1 Kafka, queue rules, 3 web | **Done**; see `docs/triage.md`. Level is the nurse's; adult bands only; facility scale not configured |
 | Doctor consultation, basic EMR | Done | Done | Done | 6 HTTP, 7 web, browser check | **Done**; see `docs/consultation.md`. Codes checked for shape only; no allergy recording yet |
 | Basic laboratory | Done | Done | Done | 4 unit, 6 HTTP, 1 Kafka, 6 web, browser check | **Done**; see `docs/laboratory.md`. Charged when ordered. No analyser interface or label printing yet |
-| Pharmacy baseline | Done | Done | Done | 5 unit, 8 HTTP, 1 Kafka, 6 web, browser check | **Done**; see `docs/pharmacy.md`. Charged when dispensed. No returns, transfers between stores or ward supply yet |
-| Billing and cashier | Done | Done | Done | 5 unit, 6 HTTP, 1 Kafka, 3 web, browser check | **Done**; see `docs/billing.md`. Cash and bank transfer; Telebirr not connected; no refunds, discounts, insurance or journal posting yet |
+| Pharmacy baseline | Done | Done | Done | 5 unit, 10 HTTP, 1 Kafka, 7 web, browser check | **Done**; see `docs/pharmacy.md`. Charged when verified; dispensed only once paid or deferred. No returns, transfers between stores or ward supply yet |
+| Billing and cashier | Done | Done | Done | 5 unit, 7 HTTP, 1 Kafka, 4 web, browser check | **Done**; see `docs/billing.md`. Cash and bank transfer; supervisor deferral releases medicines; Telebirr not connected; no refunds, credit notes, discounts, insurance or journal posting yet |
 | Audit consumer and search | Done | Done | Missing | 2 Kafka, 5 aspect | **Done (backend)**; no screen yet |
 
 ## 10. Prioritised roadmap
@@ -329,8 +329,9 @@ booked or billed until facilities and tariffs have an owner.
 10. Billing API: charge capture from completed orders, itemised invoice,
     split payment, receipt, cashier shift and reconciliation. *Done.*
 11. End-to-end tests for brief workflows 1, 2, 3, 4, 7 and 13. *Done*; see
-    `docs/e2e-tests.md`. Workflow 3's payment before dispensing is not built:
-    the test pays after dispensing and says so.
+    `docs/e2e-tests.md`.
+12. Payment before dispensing (workflow 3): medicines charged at verification,
+    released by payment in full or a supervisor's recorded deferral. *Done.*
 
 **Phases 2 to 6** follow the brief's grouping. Two adjustments:
 
@@ -351,11 +352,11 @@ PostgreSQL 16 in Testcontainers):
 - appointment: 4 slot planner, 7 HTTP integration (booking, rules, concurrency, live stream, facility isolation, triage events), 3 reference and triage events with Kafka
 - clinical: 4 triage and 6 consultation HTTP integration (recording, versions, signing, database guards, facility isolation, orders checked against the laboratory catalogue and the formulary, allergy check by drug class)
 - laboratory: 4 rule tests (ranges, flags, overlaps, barcodes), 6 HTTP integration (catalogue, workflow, critical values, amendments, refusals, isolation and database guards), 1 order consumer with Kafka
-- pharmacy: 5 rule tests (first expiring first, unusable stock, prescription state), 8 HTTP integration (formulary, stock, dispensing, controlled medicines, rejection, patient checks, isolation, ledger guards), 1 prescription consumer with Kafka
-- Angular: 47 Karma specs, including the cashier counter, the pharmacy counter and prescriptions panel, the laboratory worklist and consultation panel, the consultation, the triage form, the queue board, the live stream client and the offline rule for live-only writes
+- pharmacy: 5 rule tests (first expiring first, unusable stock, prescription state), 10 HTTP integration (formulary, stock, dispensing, controlled medicines, rejection, patient checks, isolation, ledger guards, payment before dispensing, deferral), 1 prescription consumer with Kafka
+- Angular: 49 Karma specs, including the cashier counter, the pharmacy counter and prescriptions panel, the laboratory worklist and consultation panel, the consultation, the triage form, the queue board, the live stream client and the offline rule for live-only writes
 - audit: 2 end-to-end integration with Kafka and PostgreSQL in Testcontainers
 - common: 5 audit aspect
-- billing: 5 rule tests (tariff choice, totals, change, expected cash, numbers), 6 HTTP integration (charges, issuing, split payment, unpriced charges, frozen lines, payment rules and idempotency, shift reconciliation, access), 1 tariff and charge consumer with Kafka
+- billing: 5 rule tests (tariff choice, totals, change, expected cash, numbers), 7 HTTP integration (charges, issuing, split payment, unpriced charges, frozen lines, payment rules and idempotency, shift reconciliation, access, payment clearance and deferral), 1 tariff and charge consumer with Kafka
 - every data-owning service: one boot test that applies all migrations and
   validates the entity mappings
 

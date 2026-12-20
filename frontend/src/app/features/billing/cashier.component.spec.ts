@@ -19,7 +19,7 @@ function invoice(over: Partial<Invoice> = {}): Invoice {
       { id: 'l2', serviceCode: 'AMOX500', description: 'Amoxicillin 500 mg capsule', sourceType: 'DISPENSING', sourceId: 'd1',
         quantity: 21, unitPrice: 12.5, lineTotal: 262.5, currency: 'ETB', status: 'PRICED', serviceDate: '2027-01-04',
         addedByName: null, addedAt: '2027-01-04T06:30:00Z' }],
-    payments: [], ...over };
+    payments: [], deferrals: [], ...over };
 }
 
 function shift(over: Partial<Shift> = {}): Shift {
@@ -32,19 +32,21 @@ const ROWS = [{ id: 'inv1', invoiceNumber: 'BOLE-INV-2027-000001', patientId: 'p
   currency: 'ETB', total: 412.5, paid: 0, outstanding: 412.5, lines: 2, unpricedLines: 0, createdAt: '2027-01-04T06:00:00Z',
   issuedAt: '2027-01-04T07:00:00Z' }];
 
-function setUp(open: Shift | null) {
+function setUp(open: Shift | null, permissions = ['billing.collect', 'billing.invoice']) {
   TestBed.configureTestingModule({
     imports: [CashierComponent],
     providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([]),
       { provide: AuthService, useValue: { facilityId: signal('f1'), currentUser: signal({ userId: 'u1' }),
-        hasPermission: (p: string) => ['billing.collect', 'billing.invoice'].includes(p) } },
+        hasPermission: (p: string) => permissions.includes(p) } },
       { provide: FacilityDirectory, useValue: { byId: signal(new Map([['f1', { id: 'f1', timeZone: 'Africa/Addis_Ababa' }]])) } }]
   });
   const fixture = TestBed.createComponent(CashierComponent);
   fixture.detectChanges();
   const backend = TestBed.inject(HttpTestingController);
   backend.expectOne('/api/v1/billing/invoices?status=UNPAID').flush({ success: true, data: ROWS });
-  backend.expectOne('/api/v1/billing/shifts/current').flush({ success: true, data: open });
+  if (permissions.includes('billing.collect')) {
+    backend.expectOne('/api/v1/billing/shifts/current').flush({ success: true, data: open });
+  }
   backend.expectOne('/api/v1/billing/services').flush({ success: true, data: [] });
   backend.expectOne('/api/v1/patients/summaries').flush({ success: true, data: [
     { id: 'p1', fullName: 'Almaz Bekele', medicalRecordNumber: 'BOLE-000123', restricted: false }] });
@@ -126,6 +128,38 @@ describe('CashierComponent', () => {
     fixture.detectChanges();
     expect(el.textContent).toContain('a difference of -10.00 (Change given twice)');
     expect(button(el, 'Open shift')).toBeDefined();
+    backend.verify();
+  });
+
+  it('lets a supervisor release an invoice\'s medicines before payment, with a reason; not a cashier', () => {
+    const medicines = () => invoice({ status: 'OPEN', invoiceNumber: null, lines: [{ ...invoice().lines[1],
+      sourceType: 'PRESCRIPTION_ITEM', sourceId: 'item1' }] });
+    const cashier = setUp(shift());
+    cashier.c.open('inv1');
+    cashier.backend.expectOne('/api/v1/billing/invoices/inv1').flush({ success: true, data: medicines() });
+    cashier.fixture.detectChanges();
+    expect(cashier.el.textContent).toContain('verified by the pharmacy');
+    expect(button(cashier.el, 'Defer payment')).toBeUndefined();
+    cashier.backend.verify();
+    TestBed.resetTestingModule();
+
+    const { fixture, backend, el, c } = setUp(null, ['billing.invoice', 'billing.approve']);
+    c.open('inv1');
+    backend.expectOne('/api/v1/billing/invoices/inv1').flush({ success: true, data: medicines() });
+    fixture.detectChanges();
+    expect(button(el, 'Defer payment')!.disabled).toBeTrue();
+    c.deferReason = 'Emergency admission, family paying tomorrow';
+    fixture.detectChanges();
+    button(el, 'Defer payment')!.click();
+    const sent = backend.expectOne('/api/v1/billing/invoices/inv1/defer');
+    expect(sent.request.body).toEqual({ reason: 'Emergency admission, family paying tomorrow' });
+    sent.flush({ success: true, data: { ...medicines(), deferrals: [{ id: 'df1',
+      reason: 'Emergency admission, family paying tomorrow', charges: 1, deferredByName: 'Yonas Haile',
+      deferredAt: '2027-01-04T07:00:00Z' }] } });
+    backend.match(() => true).forEach((r) => r.flush({ success: true, data: [] }));
+    fixture.detectChanges();
+    expect(el.textContent).toContain('Medicines released before payment by Yonas Haile');
+    expect(c.deferReason).toBe('');
     backend.verify();
   });
 });

@@ -82,15 +82,29 @@ verified), partly dispensed, dispensed, or cancelled (every item rejected).
   prescriptions, most urgent first, then oldest. `open=false` lists the latest
   finished ones.
 - **Verify** `POST .../{id}/items/{itemId}/verify`: the pharmacist has
-  checked the item. Only a pending item, for a medicine still listed.
+  checked the item. Only a pending item, for a medicine still listed. This
+  is what bills the medicine (`MedicationVerified`, below).
 - **Reject** `POST .../{id}/items/{itemId}/reject`, with a reason the doctor
-  sees. Only an item nothing has been given from.
+  sees. Only an item nothing has been given from, and not one already paid
+  for (`ITEM_PAID`: refunds are not built).
 - **Dispense** `POST .../{id}/dispense`: lines of item and quantity, and
   whether the patient was counselled. Each line is at most what remains of
   the item (`QUANTITY_EXCEEDS_PRESCRIBED`); a part can be given now and the
   rest later.
 - **By consultation** `GET .../by-encounter/{encounterId}`: what the doctor
   and nurse see.
+
+### Payment before dispensing
+
+A verified item is not given until billing clears it (`PAYMENT_REQUIRED`
+otherwise), and the database refuses any dispensed quantity on an item with no
+payment basis. Billing clears it with `ChargesCleared` on `selam.billing`
+(`docs/billing.md`): **PAID** when the invoice is paid in full, or
+**DEFERRED** when a billing supervisor releases it with a reason, which the
+counter shows. The item records the basis, invoice number, who cleared it,
+when, and the deferral reason. Items verified before this rule were marked
+`BEFORE_GATE` and can be dispensed as before. The counter shows "Waiting for
+payment" with a **Check again** button instead of the Dispense control.
 
 ### First expiring, first out
 
@@ -113,11 +127,18 @@ Controlled items verified by different pharmacists are dispensed separately
 
 ### Events
 
-`MedicationDispensed` v1 on `selam.pharmacy`, keyed by prescription: the
-dispensing, prescription, consultation, patient, organisation and facility,
-and per line the clinical order, medicine code, medicine name and quantity.
-No prices and no patient details. Billing charges each line
-(`docs/billing.md`).
+On `selam.pharmacy`, keyed by prescription, with no prices and no patient
+details:
+
+- `MedicationVerified` v1: the prescription, item, consultation, patient,
+  organisation, facility, medicine code and name, the quantity remaining, and
+  who verified it and when. Billing charges it (`docs/billing.md`).
+- `PrescriptionItemRejected` v1, for an item rejected after verification, so
+  billing can withdraw the charge.
+- `MedicationDispensed` v1: the dispensing, prescription, consultation,
+  patient, organisation and facility, and per line the clinical order,
+  medicine code, medicine name and quantity. The consultation shows it; it is
+  not charged.
 
 ## Checked
 
@@ -127,17 +148,21 @@ No prices and no patient details. Billing charges each line
   expiry, corrections and the ledger guard; verify then dispense across two
   batches; controlled medicine with a second pharmacist and the register;
   short, expired and recalled stock; rejection; patient checks; isolation
-  between branches and roles.
+  between branches and roles; dispensing refused until paid, by the service
+  and by the database; rejection after charging refused; a deferral, then
+  payment, and another organisation's clearance ignored.
 - `PrescriptionsIT` (Kafka): medication orders become items, other orders are
   skipped, duplicates are ignored, an old version and an unreadable quantity
-  go to `selam.dlq`.
+  go to `selam.dlq`; a `ChargesCleared` event clears an item.
 - Angular specs for the counter and the prescriptions panel.
 - In the browser, against every service: a pharmacist lists two medicines; the
   inventory officer's expired box is refused and three batches are received;
   the doctor prescribes both; the pharmacist verifies, sees the batch
   expiring first chosen, and dispenses; the controlled medicine waits for the
   second pharmacist, who dispenses it with the first named as checker; the
-  doctor sees both given; stock went down from the right batch.
+  doctor sees both given; stock went down from the right batch. That check
+  was made before the payment gate; workflow 3 in `docs/e2e-tests.md` now
+  covers verify, pay or defer, then dispense, in the browser.
 
 ## Not done yet
 

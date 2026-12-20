@@ -30,10 +30,16 @@ public class PrescriptionStore {
                        String medicineName, String dose, String route, String frequency, Integer durationDays,
                        BigDecimal quantity, BigDecimal dispensedQuantity, String unitOfIssue, boolean controlled,
                        String priority, String instructions, String safetyOverrideReason, String status,
-                       UUID verifiedBy, String verifiedByName, Instant verifiedAt, String rejectedReason) {
+                       UUID verifiedBy, String verifiedByName, Instant verifiedAt, String rejectedReason,
+                       DispensingDtos.Payment payment) {
 
         public BigDecimal remaining() {
             return quantity.subtract(dispensedQuantity);
+        }
+
+        /** Paid for, or released before payment: it may be given out. */
+        public boolean cleared() {
+            return payment != null;
         }
     }
 
@@ -114,6 +120,23 @@ public class PrescriptionStore {
                     verified_at = :at WHERE id = :id""",
                 new MapSqlParameterSource("id", itemId).addValue("by", by).addValue("name", byName)
                         .addValue("at", Timestamp.from(at)));
+    }
+
+    /**
+     * Records billing's word that an item's charge is settled. Applies once, except that a deferral is
+     * replaced by the payment that follows it. Only an item of that organisation.
+     */
+    public boolean clearPayment(UUID itemId, UUID organizationId, String basis, String invoiceNumber, String byName,
+                                Instant at, String note) {
+        return jdbc.update("""
+                UPDATE prescription_items i SET payment_basis = :basis, payment_invoice_number = :invoice,
+                    payment_cleared_by_name = :by, payment_cleared_at = :at, payment_note = :note
+                FROM prescriptions p
+                WHERE i.id = :id AND p.id = i.prescription_id AND p.organization_id = :org
+                  AND (i.payment_basis IS NULL OR (i.payment_basis = 'DEFERRED' AND :basis = 'PAID'))""",
+                new MapSqlParameterSource("id", itemId).addValue("org", organizationId).addValue("basis", basis)
+                        .addValue("invoice", invoiceNumber).addValue("by", byName)
+                        .addValue("at", Timestamp.from(at)).addValue("note", note)) > 0;
     }
 
     public void reject(UUID itemId, String reason) {
@@ -230,6 +253,16 @@ public class PrescriptionStore {
                 rs.getBoolean("controlled"), rs.getString("priority"), rs.getString("instructions"),
                 rs.getString("safety_override_reason"), rs.getString("status"),
                 rs.getObject("verified_by", UUID.class), rs.getString("verified_by_name"),
-                verifiedAt == null ? null : verifiedAt.toInstant(), rs.getString("rejected_reason"));
+                verifiedAt == null ? null : verifiedAt.toInstant(), rs.getString("rejected_reason"), payment(rs));
+    }
+
+    private static DispensingDtos.Payment payment(ResultSet rs) throws SQLException {
+        String basis = rs.getString("payment_basis");
+        if (basis == null) {
+            return null;
+        }
+        return new DispensingDtos.Payment(basis, rs.getString("payment_invoice_number"),
+                rs.getString("payment_cleared_by_name"), rs.getTimestamp("payment_cleared_at").toInstant(),
+                rs.getString("payment_note"));
     }
 }

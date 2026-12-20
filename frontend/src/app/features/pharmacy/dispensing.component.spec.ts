@@ -14,6 +14,8 @@ function item(over: Partial<PrescriptionItem> = {}): PrescriptionItem {
     unitOfIssue: 'CAPSULE', controlled: false, priority: 'ROUTINE', instructions: null, safetyOverrideReason: null,
     status: 'VERIFIED', verifiedBy: 'u-hirut', verifiedByName: 'Hirut Tesfaye', verifiedAt: '2027-01-04T06:30:00Z',
     rejectedReason: null, onHand: 15, plan: [{ stockId: 's1', batchId: 'b1', batchNumber: 'AM-0301', expiry: '2027-03-01', quantity: 15 }],
+    payment: { basis: 'PAID', invoiceNumber: 'BOLE-INV-2027-000001', clearedByName: 'Tigist Alemu',
+      clearedAt: '2027-01-04T06:45:00Z', note: null },
     ...over };
 }
 
@@ -85,6 +87,22 @@ describe('DispensingComponent', () => {
     fixture.detectChanges();
     expect(el.textContent).toContain('another pharmacist dispenses it');
     expect(button(el, 'Dispense')).toBeUndefined();
+    backend.verify();
+  });
+
+  it('holds back a verified medicine until it is paid for, and checks again on request', () => {
+    const { fixture, backend, el, c } = setUp('u-meron');
+    c.open('rx1');
+    backend.expectOne('/api/v1/pharmacy/prescriptions/rx1').flush({ success: true, data: rx([item({ payment: null })]) });
+    fixture.detectChanges();
+    expect(el.textContent).toContain('Waiting for payment');
+    expect(button(el, 'Dispense')).toBeUndefined();
+    button(el, 'Check again')!.click();
+    backend.expectOne('/api/v1/pharmacy/prescriptions/rx1').flush({ success: true, data: rx([item()]) });
+    backend.expectOne('/api/v1/pharmacy/prescriptions?open=true').flush({ success: true, data: QUEUE });
+    fixture.detectChanges();
+    expect(el.textContent).toContain('Paid on BOLE-INV-2027-000001');
+    expect(button(el, 'Dispense')).toBeDefined();
     backend.verify();
   });
 });

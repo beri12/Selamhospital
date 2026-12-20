@@ -46,6 +46,7 @@ class PrescriptionsIT {
             admin.createTopics(List.of(new NewTopic("selam.facility", 3, (short) 1)
                             .configs(Map.of("cleanup.policy", "compact")),
                     new NewTopic("selam.clinical", 3, (short) 1),
+                    new NewTopic("selam.billing", 3, (short) 1),
                     new NewTopic("selam.dlq", 1, (short) 1))).all().get();
         } catch (Exception e) {
             throw new IllegalStateException(e);
@@ -103,6 +104,27 @@ class PrescriptionsIT {
         assertThat(count(old)).isZero();
         assertThat(count(broken)).isZero();
 
+        // Billing's word that the invoice holding it is paid releases it for dispensing.
+        UUID item = (UUID) row.get("id");
+        assertThat(row.get("payment_basis")).isNull();
+        Map<String, Object> cleared = new LinkedHashMap<>();
+        cleared.put("invoiceId", UUID.randomUUID().toString());
+        cleared.put("invoiceNumber", "BOLE-INV-2027-000009");
+        cleared.put("organizationId", org.toString());
+        cleared.put("facilityId", bole.toString());
+        cleared.put("patientId", UUID.randomUUID().toString());
+        cleared.put("basis", "PAID");
+        cleared.put("reason", null);
+        cleared.put("clearedByName", "Tigist Alemu");
+        cleared.put("clearedAt", "2027-01-04T06:00:00Z");
+        cleared.put("charges", List.of(Map.of("sourceType", "CLINICAL_ORDER", "sourceId", UUID.randomUUID().toString()),
+                Map.of("sourceType", "PRESCRIPTION_ITEM", "sourceId", item.toString())));
+        send("selam.billing", "ChargesCleared", encounter, 1, cleared);
+        await(() -> "PAID".equals(jdbc.queryForObject("SELECT payment_basis FROM prescription_items WHERE id = ?",
+                String.class, item)), "the item cleared by payment");
+        assertThat(jdbc.queryForObject("SELECT payment_invoice_number FROM prescription_items WHERE id = ?",
+                String.class, item)).isEqualTo("BOLE-INV-2027-000009");
+
         Properties p = new Properties();
         p.put(ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG, kafka.getBootstrapServers());
         p.put(ConsumerConfig.GROUP_ID_CONFIG, "dlq-reader-" + UUID.randomUUID());
@@ -151,10 +173,14 @@ class PrescriptionsIT {
     }
 
     void send(UUID key, int version, Map<String, Object> payload) throws Exception {
-        ProducerRecord<String, String> r = new ProducerRecord<>("selam.clinical", key.toString(),
+        send("selam.clinical", "OrderPlaced", key, version, payload);
+    }
+
+    void send(String topic, String type, UUID key, int version, Map<String, Object> payload) throws Exception {
+        ProducerRecord<String, String> r = new ProducerRecord<>(topic, key.toString(),
                 json.writeValueAsString(payload));
         r.headers().add(OutboxPublisher.EVENT_ID, UUID.randomUUID().toString().getBytes(StandardCharsets.UTF_8));
-        r.headers().add(OutboxPublisher.EVENT_TYPE, "OrderPlaced".getBytes(StandardCharsets.UTF_8));
+        r.headers().add(OutboxPublisher.EVENT_TYPE, type.getBytes(StandardCharsets.UTF_8));
         r.headers().add(OutboxPublisher.EVENT_VERSION, Integer.toString(version).getBytes(StandardCharsets.UTF_8));
         r.headers().add(OutboxPublisher.OCCURRED_AT, Instant.now().toString().getBytes(StandardCharsets.UTF_8));
         producer.send(r).get();

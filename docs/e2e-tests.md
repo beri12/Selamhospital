@@ -14,20 +14,19 @@ They live in `frontend/e2e/` and use Playwright.
 |---|---|---|
 | 1. Register patient → MRN → print barcode card → scan → create visit | `w01-registration-card.spec.ts` | The receptionist registers a patient, opens the record and prints the first card. The test reads the printed card's master identifier and Bole MRN. Scanning the card number opens the record, and a misread digit is refused by the check character. The patient is found by MRN and added to the clinic queue with a ticket. The Piassa desk recognises the card as one of the organisation's, but does not open a Bole record (workflow 19 for the card). |
 | 2. Book appointment → arrival → triage → consultation | `w02-appointment-consultation.spec.ts` | Reception books the doctor's first free slot and checks the patient in, which issues a ticket. The nurse triages from her board. The doctor sees the level, calls the patient to room R4, opens the consultation with the triage on top, saves history and plan, adds an ICD-11 diagnosis and signs. Signed sections are no longer editable, and the visit is finished on the board. |
-| 3. Prescription → pharmacy verifies → payment → dispensing → stock deduction | `w03-prescription-dispensing.spec.ts` | The doctor prescribes amoxicillin from the consultation. The pharmacist verifies it and gives 21 capsules from the batch expiring first. The doctor sees it dispensed, and the store officer's shelf holds 21 fewer. The cashier then finds the 262.50 charge, issues the invoice and takes cash with change. **See the gap below.** |
+| 3. Prescription → pharmacy verifies → payment → dispensing → stock deduction | `w03-prescription-dispensing.spec.ts` | The doctor prescribes amoxicillin; the pharmacist verifies it and is shown "Waiting for payment" with no Dispense control, and the API refuses with `PAYMENT_REQUIRED`; stock is untouched. The cashier finds the 262.50 charge "verified by the pharmacy", issues the invoice and takes 300 in cash with 37.50 change. The pharmacist checks again, sees it paid against the invoice number, and gives 21 capsules from the batch expiring first. The shelf holds 21 fewer, the doctor sees it dispensed and the shift closes level. A second test: the cashier is refused a deferral; the accountant defers payment with a reason, the pharmacist sees who released it and why and dispenses, and the invoice is still owed. |
 | 4. Lab order → collection → result entry → approval → doctor review | `w04-laboratory.spec.ts` | The doctor orders a blood count. The nurse collects the specimen and gets a barcode. The technician scans it in, enters haemoglobin 11.2 and sees it flagged low against the adult male range. The doctor cannot see the result before release. The pathologist verifies and releases it, and the doctor reads it and records the review. |
 | 7. Invoice → itemised billing → split payment → receipt → reconciliation | `w07-billing-split-payment.spec.ts` | The lab order's charge is on the open invoice; the cashier adds the consultation and issues the invoice at 300.00, which freezes the lines. The cashier takes 120 in cash with change, gets a refusal for Telebirr (not connected), and takes 180 by bank transfer with its reference. Each payment gets its own receipt, and the invoice is paid. The shift closes 5 birr short and cannot close without a note. The accountant sees the variance and the totals by method, and a doctor is refused the invoice list. |
-| 13. Completed clinical service → charge capture → invoice reconciliation | `w13-charge-capture.spec.ts` | The laboratory completes a blood count and the pharmacy gives 15 capsules. The cashier types in nothing: the invoice holds exactly those two charges at the approved prices (337.50). It is paid in full, the shift closes level, and the accountant's view agrees. |
+| 13. Completed clinical service → charge capture → invoice reconciliation | `w13-charge-capture.spec.ts` | The laboratory completes a blood count and the pharmacy verifies 15 capsules. The cashier types in nothing: the invoice holds exactly those two charges at the approved prices (337.50). It is paid in full, the pharmacy then gives the capsules, the shift closes level, and the accountant's view agrees. |
 
 ## Gaps the tests do not hide
 
-- **Workflow 3, payment before dispensing, is not built.** Nothing makes the
-  pharmacist wait for payment. The charge is raised when the medicine is given,
-  and the cashier takes payment afterwards. The test follows the order the
-  system has and carries a `gap` annotation saying so. It does not claim the
-  payment gate exists.
-- **Workflow 13, "completed" service.** Medicines are charged when given. A
-  laboratory test is charged when it is ordered, not when its result is
+- **Workflow 3, refunds.** A paid item cannot be rejected, and a medicine
+  rejected after its invoice was issued stays charged: neither refunds nor
+  credit notes are built. The tests do not exercise either.
+- **Workflow 13, "completed" service.** Medicines are charged when the
+  pharmacist verifies them, before they are given, so the patient can pay
+  first. A laboratory test is charged when it is ordered, not when its result is
   released (`docs/billing.md`). The test completes the test before billing, so
   the invoice is right in this flow, but a cancelled order would still be
   charged.
@@ -92,7 +91,13 @@ never be pointed at a production gateway.
 
 ## What was verified
 
-On a fresh stack, all six passed, then passed again on the same stack.
+On a fresh stack, all six passed, then passed again on the same stack. With
+the payment gate, workflow 3 became two tests; all seven passed on one stack
+(51 seconds).
+
+The payment gate was checked the same way at the service level: with the
+pharmacy's "not yet paid" refusal removed, two `PharmacyFlowIT` tests failed.
+The code was then restored.
 
 To check that they can fail, a fault was planted in the cashier screen: the
 change shown was one birr too much. Workflows 3 and 7 both failed on it ("Change

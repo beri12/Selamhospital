@@ -1,6 +1,7 @@
 package health.selam.hms.billing.invoices;
 
 import health.selam.hms.billing.invoices.InvoiceDtos.AddChargeRequest;
+import health.selam.hms.billing.invoices.InvoiceDtos.DeferRequest;
 import health.selam.hms.billing.invoices.InvoiceDtos.InvoiceSummary;
 import health.selam.hms.billing.invoices.InvoiceDtos.InvoiceView;
 import health.selam.hms.billing.invoices.InvoiceDtos.OpenInvoiceRequest;
@@ -69,5 +70,12 @@ public class InvoiceController {
     @PreAuthorize(BILLING)
     public ApiResponse<InvoiceView> issue(@PathVariable UUID id) {
         return ApiResponse.ok(service.issue(id), "Invoice issued");
+    }
+
+    /** Releases the invoice's medicines before payment, with a reason. Not for cashiers: billing.approve. */
+    @PostMapping("/invoices/{id}/defer")
+    @PreAuthorize("hasAuthority('PERM_billing.approve')")
+    public ApiResponse<InvoiceView> defer(@PathVariable UUID id, @Valid @RequestBody DeferRequest request) {
+        return ApiResponse.ok(service.defer(id, request.reason()), "Payment deferred; the medicines are released");
     }
 }

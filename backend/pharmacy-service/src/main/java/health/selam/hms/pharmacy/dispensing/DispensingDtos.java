@@ -43,7 +43,14 @@ public final class DispensingDtos {
                            BigDecimal dispensedQuantity, String unitOfIssue, boolean controlled, String priority,
                            String instructions, String safetyOverrideReason, String status, UUID verifiedBy,
                            String verifiedByName, Instant verifiedAt, String rejectedReason, BigDecimal onHand,
-                           List<Allocation> plan) {}
+                           List<Allocation> plan, Payment payment) {}
+
+    /**
+     * Billing's word that the item's charge is settled, so it may be given out: PAID, DEFERRED (released before
+     * payment, with the reason as the note), or BEFORE_GATE (verified before payment was required). Null while
+     * the patient has still to pay.
+     */
+    public record Payment(String basis, String invoiceNumber, String clearedByName, Instant clearedAt, String note) {}
 
     public record DispensedLine(UUID itemId, String medicineName, String batchNumber, LocalDate expiryDate,
                                 BigDecimal quantity) {}

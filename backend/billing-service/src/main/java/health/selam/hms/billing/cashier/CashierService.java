@@ -13,6 +13,7 @@ import health.selam.hms.billing.cashier.CashierDtos.ShiftView;
 import health.selam.hms.billing.cashier.CashierStore.Payment;
 import health.selam.hms.billing.cashier.CashierStore.Shift;
 import health.selam.hms.billing.invoices.InvoiceDtos.LineView;
+import health.selam.hms.billing.invoices.Clearance;
 import health.selam.hms.billing.invoices.InvoiceService;
 import health.selam.hms.billing.invoices.InvoiceStore;
 import health.selam.hms.billing.invoices.InvoiceStore.Invoice;
@@ -58,11 +59,13 @@ public class CashierService {
     private final OutboxRecorder outbox;
     private final BillingDay day;
     private final FacilityReferences facilities;
+    private final Clearance clearance;
     private final Map<String, PaymentProvider> providers = new LinkedHashMap<>();
 
     public CashierService(CashierStore store, InvoiceStore invoices, InvoiceService invoiceViews,
                           NumberSequence numbers, PatientDirectory patients, OutboxRecorder outbox, BillingDay day,
-                          FacilityReferences facilities, List<PaymentProvider> providers) {
+                          FacilityReferences facilities, List<PaymentProvider> providers, Clearance clearance) {
+        this.clearance = clearance;
         this.store = store;
         this.invoices = invoices;
         this.invoiceViews = invoiceViews;
@@ -232,7 +235,12 @@ public class CashierService {
                 shift.id(), p.userId(), Workplace.signedInName(), tendered, change, receiptNumber, today.now());
         store.insertPayment(payment, today.now());
         BigDecimal paid = invoice.paid().add(amount);
-        invoices.paid(invoice.id(), amount, BillingRules.paymentStatus(invoice.total(), paid));
+        String status = BillingRules.paymentStatus(invoice.total(), paid);
+        invoices.paid(invoice.id(), amount, status);
+        if ("PAID".equals(status)) {
+            clearance.record(invoices.lockById(invoice.id()), Clearance.PAID, null, Workplace.signedInName(),
+                    today.now());
+        }
 
         Map<String, Object> event = new LinkedHashMap<>();
         event.put("paymentId", payment.id().toString());

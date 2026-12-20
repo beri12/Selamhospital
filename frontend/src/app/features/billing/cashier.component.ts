@@ -261,6 +261,28 @@ type Tab = 'UNPAID' | 'OPEN' | 'PAID';
               </div>
             }
 
+            @if (inv.deferrals.length) {
+              <ul class="flex flex-col gap-1 text-sm text-[#8A4B00]" aria-label="Deferrals">
+                @for (d of inv.deferrals; track d.id) {
+                  <li>Medicines released before payment by {{ d.deferredByName }} {{ when(d.deferredAt) }}: {{ d.reason }}</li>
+                }
+              </ul>
+            }
+
+            @if (canDefer && inv.status !== 'PAID' && holdsMedicines(inv)) {
+              <form class="flex flex-col gap-2 border-t border-line pt-3" (ngSubmit)="defer(inv)" aria-label="Defer payment">
+                <label class="flex flex-col gap-1 text-xs font-semibold">Why must the medicines be given before payment?
+                  <textarea [(ngModel)]="deferReason" name="deferReason" rows="2" maxlength="500"
+                            class="px-3 py-2 border border-line rounded-field text-sm font-normal"></textarea>
+                </label>
+                <p class="text-xs text-slate">The pharmacy may then give out this invoice's medicines. What is owed does not change.</p>
+                <div class="flex justify-end">
+                  <button type="submit" [disabled]="busy() || deferReason.trim().length < 5"
+                          class="min-h-[36px] px-3 rounded-control border border-line text-sm font-bold disabled:opacity-50">Defer payment</button>
+                </div>
+              </form>
+            }
+
             @if (payable(inv) && canCollect) {
               @if (!shift()) {
                 <p class="text-sm text-slate border-t border-line pt-3">Open your shift to take payment.</p>
@@ -334,6 +356,8 @@ export class CashierComponent implements OnInit {
   private readonly directory = inject(FacilityDirectory);
 
   readonly canCollect = this.auth.hasPermission('billing.collect');
+  /** Supervisors may release medicines before payment. The service checks this too. */
+  readonly canDefer = this.auth.hasPermission('billing.approve');
   readonly tabs: { key: Tab; label: string }[] = [
     { key: 'UNPAID', label: 'To pay' }, { key: 'OPEN', label: 'Not issued' }, { key: 'PAID', label: 'Paid' }
   ];
@@ -370,6 +394,7 @@ export class CashierComponent implements OnInit {
   term = '';
   chargeCode = '';
   chargeQuantity = 1;
+  deferReason = '';
   method: PaymentMethod = 'CASH';
   amount: number | null = null;
   tendered: number | null = null;
@@ -420,6 +445,14 @@ export class CashierComponent implements OnInit {
 
   addCharge(inv: Invoice): void {
     this.act(this.billing.addCharge(inv.id, this.chargeCode, Number(this.chargeQuantity)), () => { this.chargeCode = ''; this.chargeQuantity = 1; });
+  }
+
+  defer(inv: Invoice): void {
+    this.act(this.billing.defer(inv.id, this.deferReason.trim()), () => { this.deferReason = ''; });
+  }
+
+  holdsMedicines(inv: Invoice): boolean {
+    return inv.lines.some((l) => l.sourceType === 'PRESCRIPTION_ITEM');
   }
 
   issue(inv: Invoice): void {
@@ -517,7 +550,8 @@ export class CashierComponent implements OnInit {
   }
 
   sourceText(source: string | null): string {
-    return source === 'CLINICAL_ORDER' ? 'ordered' : source === 'DISPENSING' ? 'dispensed' : 'added at the counter';
+    return source === 'CLINICAL_ORDER' ? 'ordered' : source === 'PRESCRIPTION_ITEM' ? 'verified by the pharmacy'
+      : source === 'DISPENSING' ? 'dispensed' : 'added at the counter';
   }
 
   mrn(p: Patient): string {

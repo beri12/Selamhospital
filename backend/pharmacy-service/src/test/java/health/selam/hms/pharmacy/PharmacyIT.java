@@ -190,6 +190,12 @@ abstract class PharmacyIT {
                 UUID.class, order);
     }
 
+    /** What the consumer does when billing's ChargesCleared names this item as paid. */
+    void paid(String item) {
+        dispensing.paymentCleared(org, List.of(UUID.fromString(item)), "PAID", "BOLE-INV-2027-000001",
+                "Tigist Alemu", Instant.parse("2027-01-04T06:00:00Z"), null);
+    }
+
     String itemId(JsonNode prescription, String code) {
         for (JsonNode i : prescription.get("items")) {
             if (i.get("medicineCode").asText().equals(code)) {

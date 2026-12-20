@@ -170,8 +170,9 @@ abstract class BillingIT {
                 BigDecimal.ONE, LocalDate.of(2027, 1, 4), UUID.randomUUID(), "Abebe Kebede", CLOCK.instant()));
     }
 
-    void dispensed(UUID source, UUID encounter, UUID patient, String code, String name, String quantity) {
-        invoices.capture(new Charge(ChargeConsumer.DISPENSING, source, org, bole, patient, encounter, code, name,
+    /** What the consumer does when a pharmacist's MedicationVerified arrives. */
+    void verified(UUID source, UUID encounter, UUID patient, String code, String name, String quantity) {
+        invoices.capture(new Charge(ChargeConsumer.PRESCRIPTION_ITEM, source, org, bole, patient, encounter, code, name,
                 new BigDecimal(quantity), LocalDate.of(2027, 1, 4), null, null, CLOCK.instant()));
     }
 

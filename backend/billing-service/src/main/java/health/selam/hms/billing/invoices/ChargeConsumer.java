@@ -1,17 +1,13 @@
 package health.selam.hms.billing.invoices;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import health.selam.hms.billing.BillingDay;
 import health.selam.hms.billing.invoices.InvoiceDtos.Charge;
 import health.selam.hms.common.events.EventMessage;
 import health.selam.hms.common.events.InvalidEventException;
 import java.math.BigDecimal;
-import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.UUID;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.springframework.kafka.annotation.KafkaListener;
@@ -20,7 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Charges from the services that do the work: a laboratory test when it is
- * ordered, a medicine when it is given out. The service code billed is the
+ * ordered, a medicine when a pharmacist verifies it. The service code billed is the
  * lab test's or the medicine's code, which the organisation's catalogue uses
  * for the same service. Each source is billed once.
  */
@@ -28,7 +24,8 @@ import org.springframework.transaction.annotation.Transactional;
 public class ChargeConsumer {
 
     public static final String CLINICAL_ORDER = "CLINICAL_ORDER";
-    public static final String DISPENSING = "DISPENSING";
+    /** A prescribed medicine, billed when verified; its source is the prescription item. */
+    public static final String PRESCRIPTION_ITEM = "PRESCRIPTION_ITEM";
 
     private final InvoiceService invoices;
     private final BillingDay day;
@@ -59,43 +56,36 @@ public class ChargeConsumer {
                 day.dateAt(org, facility, at), e.uuid("orderedBy"), e.optionalText("orderedByName", 160), at));
     }
 
+    /**
+     * A medicine is charged when a pharmacist verifies it, for the quantity prescribed, so the patient can pay
+     * before it is given out (brief workflow 3). Given out in two goes, it is still one charge.
+     */
     @KafkaListener(id = "billing-dispensing", topics = "${selam.billing.pharmacy-topic:selam.pharmacy}")
     @Transactional
     public void onPharmacy(ConsumerRecord<String, String> message) {
-        if (!EventMessage.type(message).equals("MedicationDispensed")) {
+        String type = EventMessage.type(message);
+        if (type.equals("PrescriptionItemRejected")) {
+            EventMessage e = EventMessage.read(message, mapper);
+            e.requireVersion("1", "is not a version billing reads.");
+            invoices.withdraw(PRESCRIPTION_ITEM, e.uuid("prescriptionItemId"));
+            return;
+        }
+        if (!type.equals("MedicationVerified")) {
             return;
         }
         EventMessage e = EventMessage.read(message, mapper);
         e.requireVersion("1", "is not a version billing reads.");
-        UUID dispensing = e.uuid("dispensingId");
         UUID org = e.uuid("organizationId");
         UUID facility = e.uuid("facilityId");
-        UUID patient = e.uuid("patientId");
-        UUID encounter = e.uuid("encounterId");
-        Instant at = instant(e, "dispensedAt");
-        List<JsonNode> lines = e.objectList("lines");
-        if (lines.isEmpty()) {
-            throw new InvalidEventException("MedicationDispensed has no lines");
+        Instant at = instant(e, "verifiedAt");
+        BigDecimal quantity = e.decimal("quantity");
+        if (quantity.signum() <= 0 || quantity.scale() > 3 || quantity.precision() - quantity.scale() > 7) {
+            throw new InvalidEventException("MedicationVerified has a quantity out of range");
         }
-        List<Charge> charges = new ArrayList<>();
-        for (JsonNode line : lines) {
-            UUID item = uuid(line, "prescriptionItemId");
-            String code = text(line, "medicineCode", 60, true);
-            BigDecimal quantity;
-            try {
-                quantity = new BigDecimal(text(line, "quantity", 20, true));
-            } catch (NumberFormatException ex) {
-                throw new InvalidEventException("MedicationDispensed has an unreadable quantity");
-            }
-            if (quantity.signum() <= 0 || quantity.scale() > 3 || quantity.precision() - quantity.scale() > 7) {
-                throw new InvalidEventException("MedicationDispensed has a quantity out of range");
-            }
-            // One charge per item per dispensing: a medicine given in two goes is billed twice, once for each.
-            UUID source = UUID.nameUUIDFromBytes((dispensing + "/" + item).getBytes(StandardCharsets.UTF_8));
-            charges.add(new Charge(DISPENSING, source, org, facility, patient, encounter, code,
-                    text(line, "medicineName", 255, false), quantity, day.dateAt(org, facility, at), null, null, at));
-        }
-        charges.forEach(invoices::capture);
+        invoices.capture(new Charge(PRESCRIPTION_ITEM, e.uuid("prescriptionItemId"), org, facility,
+                e.uuid("patientId"), e.uuid("encounterId"), e.text("medicineCode", 60),
+                e.optionalText("medicineName", 255), quantity, day.dateAt(org, facility, at),
+                e.optionalUuid("verifiedBy"), e.optionalText("verifiedByName", 160), at));
     }
 
     private static Instant instant(EventMessage e, String field) {
@@ -104,27 +94,5 @@ public class ChargeConsumer {
         } catch (DateTimeParseException ex) {
             throw new InvalidEventException(e.type() + " has an unreadable " + field);
         }
-    }
-
-    private static UUID uuid(JsonNode line, String field) {
-        try {
-            return UUID.fromString(text(line, field, 36, true));
-        } catch (IllegalArgumentException ex) {
-            throw new InvalidEventException("A dispensed line's " + field + " is not an identifier.");
-        }
-    }
-
-    private static String text(JsonNode line, String field, int max, boolean required) {
-        JsonNode v = line.get(field);
-        if (v == null || v.isNull()) {
-            if (required) {
-                throw new InvalidEventException("A dispensed line has no " + field + ".");
-            }
-            return null;
-        }
-        if (!v.isTextual() || v.asText().isBlank() || v.asText().length() > max) {
-            throw new InvalidEventException("A dispensed line's " + field + " is not text.");
-        }
-        return v.asText();
     }
 }
