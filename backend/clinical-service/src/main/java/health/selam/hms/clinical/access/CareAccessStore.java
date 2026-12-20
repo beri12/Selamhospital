@@ -34,14 +34,18 @@ public class CareAccessStore {
     }
 
     /** Keeps the latest state of an inpatient stay, by when it happened. */
-    public void stay(UUID admissionId, UUID org, UUID facility, UUID patient, String status, Instant at) {
+    public void stay(UUID admissionId, UUID org, UUID facility, UUID patient, String status, Instant at,
+                     Instant startedAt) {
         jdbc.update("""
-                INSERT INTO patient_stays (admission_id, organization_id, facility_id, patient_id, status, updated_at)
-                VALUES (:admission, :org, :facility, :patient, :status, :at)
-                ON CONFLICT (admission_id) DO UPDATE SET status = EXCLUDED.status, updated_at = EXCLUDED.updated_at
+                INSERT INTO patient_stays (admission_id, organization_id, facility_id, patient_id, status, updated_at,
+                                           started_at)
+                VALUES (:admission, :org, :facility, :patient, :status, :at, :started)
+                ON CONFLICT (admission_id) DO UPDATE SET status = EXCLUDED.status, updated_at = EXCLUDED.updated_at,
+                    started_at = LEAST(patient_stays.started_at, EXCLUDED.started_at)
                 WHERE patient_stays.updated_at <= EXCLUDED.updated_at AND patient_stays.status <> 'DISCHARGED'""",
                 new MapSqlParameterSource("admission", admissionId).addValue("org", org).addValue("facility", facility)
-                        .addValue("patient", patient).addValue("status", status).addValue("at", Timestamp.from(at)));
+                        .addValue("patient", patient).addValue("status", status).addValue("at", Timestamp.from(at))
+                        .addValue("started", Timestamp.from(startedAt)));
     }
 
     /**

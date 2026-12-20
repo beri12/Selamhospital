@@ -71,11 +71,10 @@ clinicians are in the patient's care team (`ADMITTED` in
   clearance is a human check by billing staff against the patient's invoices,
   and the screen says so.
 - **No bed reservation or waiting-list expiry**, no ward closures from the
-  screen, no handover, nursing observations or medication administration yet
-  (the next module).
-- The clinical service's stay consumer is tested by calling it directly; in
-  the browser test the patient was already in the care team through the queue,
-  so the Kafka path from admission to clinical was not checked there.
+  screen, no handover. Observations and medicines are in `docs/nursing.md`.
+- The path from the admission event to the clinical care team is checked over
+  Kafka by the nursing browser test (`docs/nursing.md`), whose patient never
+  had a queue ticket.
 
 ## Tests
 

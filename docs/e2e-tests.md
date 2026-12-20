@@ -17,6 +17,7 @@ They live in `frontend/e2e/` and use Playwright.
 | 3. Prescription → pharmacy verifies → payment → dispensing → stock deduction | `w03-prescription-dispensing.spec.ts` | The doctor prescribes amoxicillin; the pharmacist verifies it and is shown "Waiting for payment" with no Dispense control, and the API refuses with `PAYMENT_REQUIRED`; stock is untouched. The cashier finds the 262.50 charge "verified by the pharmacy", issues the invoice and takes 300 in cash with 37.50 change. The pharmacist checks again, sees it paid against the invoice number, and gives 21 capsules from the batch expiring first. The shelf holds 21 fewer, the doctor sees it dispensed and the shift closes level. A second test: the cashier is refused a deferral; the accountant defers payment with a reason, the pharmacist sees who released it and why and dispenses, and the invoice is still owed. |
 | 4. Lab order → collection → result entry → approval → doctor review | `w04-laboratory.spec.ts` | The doctor orders a blood count. The nurse collects the specimen and gets a barcode. The technician scans it in, enters haemoglobin 11.2 and sees it flagged low against the adult male range. The doctor cannot see the result before release. The pathologist verifies and releases it, and the doctor reads it and records the review. |
 | 5. Admission → bed → transfer → discharge | `w05-inpatient-admission.spec.ts` | The administrator sets up a ward with two beds. The doctor asks for an emergency admission from the consultation; a nurse is refused asking. The nurse finds the request on the bed board and admits to bed M1, and a second patient is refused that bed (`BED_NOT_FREE`). The nurse moves the patient to M2 with a reason; discharge stays disabled. The doctor signs the summary, the cashier (offered no deferral) records the bill paid, and the nurse discharges home. M2 shows as being cleaned, and the nurse sets it free. |
+| 6. Ward round order → observations → medication administration | `w06-nursing-observations-mar.spec.ts` | A patient with no queue ticket is admitted; the doctor can start an inpatient encounter only once the admission reached the clinical service, and orders amoxicillin. A doctor is refused giving a dose. The nurse sees the patient on the station with no observations, records a full set and is shown score 12, high, and told to escalate. The nurse gives the ordered 500 mg against the record; a second dose at once is stopped with "less than an hour ago" and asks why it is due again. The station puts the patient's score first. |
 | 7. Invoice → itemised billing → split payment → receipt → reconciliation | `w07-billing-split-payment.spec.ts` | The lab order's charge is on the open invoice; the cashier adds the consultation and issues the invoice at 300.00, which freezes the lines. The cashier takes 120 in cash with change, gets a refusal for Telebirr (not connected), and takes 180 by bank transfer with its reference. Each payment gets its own receipt, and the invoice is paid. The shift closes 5 birr short and cannot close without a note. The accountant sees the variance and the totals by method, and a doctor is refused the invoice list. |
 | 13. Completed clinical service → charge capture → invoice reconciliation | `w13-charge-capture.spec.ts` | The laboratory completes a blood count and the pharmacy verifies 15 capsules. The cashier types in nothing: the invoice holds exactly those two charges at the approved prices (337.50). It is paid in full, the pharmacy then gives the capsules, the shift closes level, and the accountant's view agrees. |
 | Security: care relationship and break-glass (`docs/security.md`) | `security-break-glass.spec.ts` | A second doctor opens a consultation for a registered patient who is not attending and has no one caring for them. The screen refuses and asks for a reason; a one-word reason is not accepted. With a real one the record opens with the "Emergency access until" warning. A doctor is refused the review list. The medical director finds the opening with its reason, cannot mark it not appropriate without a note, marks it appropriate, and sees it under the reviewed ones with their name. |
@@ -34,7 +35,9 @@ They live in `frontend/e2e/` and use Playwright.
   charged.
 - **Workflow 5, bed days.** The stay is not charged; the cashier records the
   bill as cleared by hand (`docs/admission.md`).
-- Workflows 6, 8 to 12 and 14 to 20 have no modules yet, so no tests.
+- **Workflow 6, controlled medicines and witnesses** are covered by
+  `NursingIT`, not the browser: the test world has one nurse.
+- Workflows 8 to 12 and 14 to 20 have no modules yet, so no tests.
 
 ## Running them
 
@@ -101,7 +104,7 @@ the payment gate, workflow 3 became two tests; all seven passed on one stack
 consultation through the API first check the patient in with a walk-in ticket
 (`consult` in `support/api.ts`), as the clinic does; all eight, with the
 break-glass test, passed on one stack. With admission, all nine passed on one
-stack (1.1 minutes).
+stack (1.1 minutes); with nursing, all ten (1.2 minutes).
 
 The payment gate was checked the same way at the service level: with the
 pharmacy's "not yet paid" refusal removed, two `PharmacyFlowIT` tests failed.

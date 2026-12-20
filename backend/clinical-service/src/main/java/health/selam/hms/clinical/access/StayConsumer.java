@@ -33,7 +33,18 @@ public class StayConsumer {
         }
         EventMessage e = EventMessage.read(message, mapper);
         e.requireVersion("1", "is not a version this service reads.");
+        // Only PatientAdmitted says when the stay began; a move or discharge
+        // seen first stands in until it arrives.
+        java.time.Instant started = e.occurredAt();
+        String admittedAt = "PatientAdmitted".equals(e.type()) ? e.optionalText("admittedAt", 40) : null;
+        if (admittedAt != null) {
+            try {
+                started = java.time.Instant.parse(admittedAt);
+            } catch (java.time.format.DateTimeParseException bad) {
+                throw new health.selam.hms.common.events.InvalidEventException("admittedAt is not a time.");
+            }
+        }
         store.stay(e.uuid("admissionId"), e.uuid("organizationId"), e.uuid("facilityId"), e.uuid("patientId"),
-                state, e.occurredAt());
+                state, e.occurredAt(), started);
     }
 }

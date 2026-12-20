@@ -107,10 +107,11 @@ Measured on 20 December 2026; see `docs/assessment/2026-12-architecture-assessme
   (`docs/appointments.md`), triage and consultation (`docs/triage.md`,
   `docs/consultation.md`), laboratory (`docs/laboratory.md`), pharmacy
   (`docs/pharmacy.md`), billing and the cashier (`docs/billing.md`), admission,
-  wards and beds to discharge (`docs/admission.md`), gateway
+  wards and beds to discharge (`docs/admission.md`), ward observations and
+  the medication administration record (`docs/nursing.md`), gateway
   routing and edge security.
 - Tested in a browser against the whole stack: the brief's workflows 1, 2, 3,
-  4, 5, 7 and 13 (`docs/e2e-tests.md`), workflow 3 with payment before
+  4, 5, 6, 7 and 13 (`docs/e2e-tests.md`), workflow 3 with payment before
   dispensing and a supervisor's deferral.
 - Schema only: insurance, notification.
 - Every data-owning service starts against PostgreSQL and applies its migrations

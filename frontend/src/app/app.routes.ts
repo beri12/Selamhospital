@@ -101,6 +101,16 @@ export const routes: Routes = [
     loadComponent: () => import('./features/admission/admission.component').then((m) => m.AdmissionComponent)
   },
   {
+    path: 'nursing',
+    canActivate: [permissionGuard('observation.record', 'medication.administer')],
+    loadComponent: () => import('./features/nursing/nursing-station.component').then((m) => m.NursingStationComponent)
+  },
+  {
+    path: 'nursing/patients/:patientId',
+    canActivate: [permissionGuard('observation.record', 'medication.administer', 'encounter.document')],
+    loadComponent: () => import('./features/nursing/ward-chart.component').then((m) => m.WardChartComponent)
+  },
+  {
     path: 'organisation',
     canActivate: [permissionGuard('facility.manage')],
     loadComponent: () =>

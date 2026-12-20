@@ -31,6 +31,9 @@ import { AdmissionService } from './admission.service';
           <p><span class="font-semibold">Reason:</span> {{ a.reason }}</p>
           <p>Admitted {{ a.admittedAt | date: 'd MMM y, HH:mm' }} by {{ a.admittedByName }} · attending {{ a.attendingDoctorName }}</p>
           @if (a.current; as c) { <p class="font-semibold">Now in {{ c.wardName }}, bed {{ c.bedLabel }}</p> }
+          @if (a.status !== 'DISCHARGED' && (can('observation.record') || can('medication.administer'))) {
+            <a [routerLink]="['/nursing/patients', a.patientId]" class="text-teal underline font-semibold">Observations and medicines</a>
+          }
           <h2 class="font-bold mt-2">Beds</h2>
           <ul class="flex flex-col gap-1">
             @for (s of a.stays; track s.from) {

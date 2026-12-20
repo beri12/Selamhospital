@@ -24,6 +24,7 @@ const NAV: NavItem[] = [
   { path: '/pharmacy', label: 'Pharmacy', permissions: ['pharmacy.dispense'] },
   { path: '/pharmacy/stock', label: 'Pharmacy stock', permissions: ['stock.manage'] },
   { path: '/wards', label: 'Wards and beds', permissions: ['admission.manage', 'admission.request', 'ward.manage'] },
+  { path: '/nursing', label: 'Nursing station', permissions: ['medication.administer'] },
   { path: '/billing', label: 'Cashier', permissions: ['billing.collect', 'billing.invoice'] },
   { path: '/organisation', label: 'Organisation', permissions: ['facility.manage'] },
   { path: '/clinic-sessions', label: 'Clinic sessions', permissions: ['schedule.manage'] },

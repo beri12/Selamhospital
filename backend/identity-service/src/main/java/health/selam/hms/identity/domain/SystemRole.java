@@ -23,12 +23,12 @@ public enum SystemRole {
             "schedule.manage", "report.read", "admission.manage")),
     DOCTOR("Doctor", true, 10, Set.of(
             "patient.read", "patient.register", "triage.record", "encounter.document", "encounter.sign",
-            "order.place", "prescription.write", "queue.call", "admission.request")),
+            "order.place", "prescription.write", "queue.call", "admission.request", "observation.record")),
     MEDICAL_DIRECTOR("Medical director", true, 10, Set.of(
             "patient.read", "patient.register", "triage.record", "encounter.document", "encounter.sign",
-            "order.place", "prescription.write", "queue.call", "access.review", "admission.request")),
+            "order.place", "prescription.write", "queue.call", "access.review", "admission.request", "observation.record")),
     NURSE("Nurse", true, 10, Set.of("patient.read", "patient.register", "triage.record", "encounter.document",
-            "queue.call", "lab.collect", "admission.manage")),
+            "queue.call", "lab.collect", "admission.manage", "observation.record", "medication.administer")),
     RECEPTIONIST("Receptionist", false, 10, Set.of(
             "patient.read", "patient.register", "patient.update", "appointment.manage", "queue.manage")),
     MEDICAL_RECORDS("Medical records officer", false, 10, Set.of(
