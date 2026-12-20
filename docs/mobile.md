@@ -133,8 +133,9 @@ taller line for Ge'ez.
 ## The backend for frontends
 
 `backend/mobile-bff-service` exists with one endpoint, `/mobile/v1/home-summary`
-for the patient application. It is not in Docker Compose, the gateway or the
-browser-test stack, has never been started, and the routes it calls
+for the patient application. Docker Compose has it, and the gateway sends
+`/mobile/v1/**` to it, but the browser-test stack does not start it. It has
+never been started here, and the routes it calls
 (`/api/v1/appointments/next`, `/api/v1/lab/patients/{id}/released`,
 `/api/v1/billing/patients/{id}/outstanding`) have not been checked against the
 services. The ward applications do not use it: the two calls a ward screen

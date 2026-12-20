@@ -16,10 +16,10 @@ backend-test:
 	cd backend && mvn -q verify
 
 backend-up:
-	docker compose -f infra/docker-compose.yml up -d gateway identity-service organization-service audit-service patient-service clinical-service laboratory-service pharmacy-service billing-service
+	docker compose -f infra/docker-compose.yml up -d gateway identity-service organization-service audit-service patient-service appointment-service clinical-service laboratory-service pharmacy-service billing-service admission-service
 
 backend-down:
-	docker compose -f infra/docker-compose.yml stop gateway identity-service organization-service audit-service patient-service clinical-service laboratory-service pharmacy-service billing-service
+	docker compose -f infra/docker-compose.yml stop gateway identity-service organization-service audit-service patient-service appointment-service clinical-service laboratory-service pharmacy-service billing-service admission-service
 
 frontend-dev:
 	cd frontend && npm install && npm run start

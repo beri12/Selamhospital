@@ -1,0 +1,5 @@
+# Build output and editor files stay out of the image build context.
+**/target
+**/.idea
+**/*.iml
+**/.DS_Store
