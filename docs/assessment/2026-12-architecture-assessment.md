@@ -209,8 +209,8 @@ a dose the server refused was sent again every two minutes until the whole
 queue stopped, and the session store could never refresh a token. `selam_doctor`
 reads the same ward (the inpatients, a count of those whose score asks for a
 doctor, the chart and what nurses gave) and charts observations; its contract
-test also passes against the stack. `selam_clinician` is superseded by the two
-and kept until its retirement is agreed. The ward
+test also passes against the stack. `selam_clinician`, which they replace, was
+retired at the owner's request. The ward
 applications call the gateway directly; the mobile BFF has never run
 (`docs/mobile.md`). No Android or iOS build has been run: there is no Android
 SDK or Xcode in the build environment.
