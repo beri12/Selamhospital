@@ -1,7 +1,7 @@
 SHELL := /bin/bash
 
 .PHONY: infra-up infra-down backend-build backend-up backend-down frontend-dev \
-        mobile-bootstrap mobile-patient mobile-clinician mobile-test test lint
+        mobile-bootstrap mobile-patient mobile-nurse mobile-doctor mobile-clinician mobile-test test lint
 
 infra-up:
 	docker compose -f infra/docker-compose.yml up -d postgres kafka redis minio mailhog
@@ -24,12 +24,22 @@ backend-down:
 frontend-dev:
 	cd frontend && npm install && npm run start
 
+# The gateway the ward applications call when run from here.
+SELAM_GATEWAY ?= http://localhost:8080
+
 mobile-bootstrap:
 	cd mobile && dart pub global activate melos && melos bootstrap
 
 mobile-patient:
 	cd mobile/apps/selam_patient && flutter run
 
+mobile-nurse:
+	cd mobile/apps/selam_nurse && flutter run --dart-define=SELAM_GATEWAY=$(SELAM_GATEWAY)
+
+mobile-doctor:
+	cd mobile/apps/selam_doctor && flutter run --dart-define=SELAM_GATEWAY=$(SELAM_GATEWAY)
+
+# Superseded by mobile-nurse and mobile-doctor; kept until its retirement is agreed.
 mobile-clinician:
 	cd mobile/apps/selam_clinician && flutter run
 

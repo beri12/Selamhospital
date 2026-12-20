@@ -10,7 +10,7 @@ authentication, permission, facility and care-team checks in the services.
 | Application | For | State |
 | --- | --- | --- |
 | `selam_nurse` | ward nurses | **Working against the real services**: sign-in with the authenticator code, the nursing station, observations, the medication administration record, offline doses, the controlled-drug witness. Tested against the running stack. |
-| `selam_doctor` | doctors on the ward | Not built yet. |
+| `selam_doctor` | doctors on the ward | **Working against the real services**: sign-in, the inpatients with their scores and a count of those needing review, the chart's observations and the medicines nurses gave, and charting observations. Tested against the running stack. |
 | `selam_patient` | patients and guardians | Screens and rules only. It calls `/mobile/v1/home-summary` on the mobile backend for frontends, which has never run (see below). |
 | `selam_manage` | branch and group managers | Screens only, no backend. |
 | `selam_clinician` | doctors and nurses | **Superseded** by `selam_nurse` and `selam_doctor`. Kept, not deleted, until its retirement is agreed. Its medication controller posts to `/mobile/v1/mar/{dose}/administer`, which no service serves, and checks wristband and product barcodes the services do not hold. |
@@ -29,12 +29,12 @@ mobile/
     selam_core/   sign-in and session, API client, ward API and models, outbox, clinical rules
     selam_ui/     theme, fonts, the widgets that carry a clinical meaning, ward widgets
   apps/
-    selam_nurse/  selam_patient/  selam_manage/  selam_clinician/
+    selam_nurse/  selam_doctor/  selam_patient/  selam_manage/  selam_clinician/
 ```
 
 `selam_core` holds the calls and models; `selam_ui` the pieces both ward
-applications show (`RiskChip`, `ObservationTile`, `MarOrderHeader`,
-`administrationSentence`). They show what the clinical service returned. No
+applications show (`SelamSignInScreen`, `ObservationForm`, `RiskChip`,
+`ObservationTile`, `MarOrderHeader`, `administrationSentence`, `SelamNotice`). They show what the clinical service returned. No
 application scores an observation or decides whether a dose may be given.
 
 ## Sign-in and session
@@ -55,6 +55,20 @@ application scores an observation or decides whether a dose may be given.
   on the phone and the sign-in screen returns.
 - Signing out ends the session on the server and forgets it here, whatever the
   server answered.
+
+## The doctor application
+
+`selam_doctor` lists the admitted patients at the signed-in facility, highest
+score first as the clinical service orders them, and says how many have a score
+that asks for a doctor now (low-medium, medium or high); a switch shows only
+those. The chart shows seven days of observations and, for each active order,
+what nurses gave, who witnessed it and what was entered in error. A doctor with
+`observation.record` may chart a set of observations, sent live and scored by
+the service. There is no give or witness button: orders are changed at the
+workstation, and the clinical service refuses a dose from anyone without
+`medication.administer` whatever an application sends. An account with none of
+`encounter.document`, `observation.record` or `medication.administer` is told it
+cannot read the ward, rather than shown an empty one. It queues nothing.
 
 ## Offline doses
 
@@ -147,21 +161,24 @@ Google's CDN, which a hospital network may block. With an empty
 `SELAM_GATEWAY` the web build calls the gateway on its own origin, behind a
 reverse proxy.
 
-Android and iOS projects are generated for `selam_nurse`.
+Android and iOS projects are generated for `selam_nurse` and `selam_doctor`.
 No Android or iOS build has been run yet: the build environment has no
 Android SDK or Xcode.
 
 ### Contract tests against the running stack
 
-The nurse application has a test that drives its real services through the
-gateway: sign-in, the station, a scored observation, a dose through the outbox
-and its replay, a refusal held for a person, and a witnessed controlled dose.
+Each ward application has a test that drives its real services through the
+gateway. The nurse's: sign-in, the station, a scored observation, a dose
+through the outbox and its replay, a refusal held for a person, and a witnessed
+controlled dose. The doctor's: the inpatients and names, the medicines a nurse
+gave, a scored observation, and the services' 403 when a doctor tries to give a
+dose.
 They are skipped unless a gateway is named. They use the organisation the
 browser tests' global set-up builds:
 
 ```
 cd frontend && ./e2e/stack.sh up
 E2E_CHROMIUM=/opt/pw-browsers/chromium npx playwright test w06 --trace off
-cd ../mobile/apps/selam_nurse
+cd ../mobile/apps/selam_nurse    # or selam_doctor
 SELAM_GATEWAY=http://localhost:8080 flutter test test/contract
 ```

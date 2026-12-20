@@ -78,10 +78,3 @@ class Services extends InheritedWidget {
   @override
   bool updateShouldNotify(Services oldWidget) => oldWidget.services != services;
 }
-
-/// The service's own sentence for a refusal, or a plain one for no network.
-String refusalText(Object e) => switch (e) {
-      ApiException(:final ApiError error) => error.message,
-      OfflineException() => 'The hospital network could not be reached. Check the Wi-Fi and try again.',
-      _ => 'That did not work. Try again.',
-    };

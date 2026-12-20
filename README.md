@@ -30,10 +30,10 @@ selam-hms/
     integration-service/ HL7, FHIR, DICOM, payment and analyser adapters
     analytics-service/ Read models and reporting endpoints
     audit-service/    Append only audit trail
-    mobile-bff-service/ Screen shaped endpoints for the Flutter applications
+    mobile-bff-service/ Screen shaped endpoints for the patient app (never run yet)
   ai-service/         Python FastAPI, drafting and forecasting only
   frontend/           Angular workspace, one app per role area
-  mobile/             Flutter workspace: patient, clinician and manage apps
+  mobile/             Flutter workspace: nurse, doctor, patient and manage apps
                       plus the shared selam_core and selam_ui packages
   desktop/            Electron shell that loads the Angular workstation build
   infra/              Docker compose, Kubernetes manifests, SQL bootstrap
@@ -53,7 +53,8 @@ make backend-up        # start the services that are implemented
 make frontend-dev      # Angular dev server on http://localhost:4200
 make mobile-bootstrap  # melos bootstrap across the Flutter workspace
 make mobile-patient    # flutter run, patient application
-make mobile-clinician  # flutter run, doctor and nurse application
+make mobile-nurse      # flutter run, nurse application
+make mobile-doctor     # flutter run, doctor application
 ```
 
 Default local ports
@@ -88,11 +89,12 @@ events and explicit state machines, never with distributed transactions.
 
 ## Mobile
 
-Three Flutter applications ship from `mobile/`, sharing two packages. The apps
-talk to the mobile backend for frontends and never to a domain service
-directly, so a ward screen is one request rather than five. Every write goes
-through a local outbox, which is what makes a medication round survive an
-outage. See `docs/mobile.md`.
+Flutter applications ship from `mobile/`, sharing two packages. The nurse and
+doctor applications work against the real services through the gateway: the
+nursing station and scores, observations, the medication record with offline
+doses through an encrypted outbox, and the controlled-drug witness. The patient
+and management applications are screens without a working backend yet. See
+`docs/mobile.md`.
 
 ## Status
 
@@ -116,8 +118,10 @@ Measured on 20 December 2026; see `docs/assessment/2026-12-architecture-assessme
 - Schema only: insurance, notification.
 - Every data-owning service starts against PostgreSQL and applies its migrations
   (`mvn verify` runs this check).
-- The mobile core's clinical rules are tested in Dart. The apps have not been
-  built in this assessment.
+- Mobile: every package analyzes clean and its tests pass on Flutter 3.50. The
+  nurse and doctor applications passed contract tests against the running
+  stack, and the nurse application's web build was driven in Chromium against
+  it. No Android or iOS build has been run (no SDK in the build environment).
 
 The assessment's section 10 gives the build order.
 

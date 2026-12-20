@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:selam_core/selam_core.dart';
 import 'package:selam_ui/selam_ui.dart';
 
-import 'notice.dart';
 import 'services.dart';
 
 sealed class DoseOutcome {
@@ -241,7 +240,7 @@ class _DoseSheetState extends State<DoseSheet> {
               ],
               if (_repeatNeeded(s)) ...<Widget>[
                 const SizedBox(height: SelamSpacing.sm),
-                const Notice(tone: StatusTone.caution, text: 'This order was given less than an hour ago.'),
+                const SelamNotice(tone: StatusTone.caution, text: 'This order was given less than an hour ago.'),
                 TextField(
                   controller: _repeat,
                   decoration: const InputDecoration(labelText: 'Why it is due again'),
@@ -249,7 +248,7 @@ class _DoseSheetState extends State<DoseSheet> {
               ],
               const SizedBox(height: SelamSpacing.sm),
               TextField(controller: _note, decoration: const InputDecoration(labelText: 'Note (optional)')),
-              if (_error != null) Notice(tone: StatusTone.critical, text: _error!),
+              if (_error != null) SelamNotice(tone: StatusTone.critical, text: _error!),
               const SizedBox(height: SelamSpacing.md),
               FilledButton(
                 onPressed: _busy ? null : _submit,

@@ -1,21 +1,35 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:selam_core/selam_core.dart';
-import 'package:selam_ui/selam_ui.dart';
 
-import 'services.dart';
+import '../theme/selam_colors.dart';
+import '../theme/selam_spacing.dart';
+import 'notice.dart';
 
 enum _Step { credentials, code, newPassword }
 
 /// Sign-in against the identity service: password, then the authenticator
 /// code when the service asks for one, or a new password on first use.
-class SignInScreen extends StatefulWidget {
-  const SignInScreen({super.key});
+class SelamSignInScreen extends StatefulWidget {
+  const SelamSignInScreen({
+    required this.title,
+    required this.auth,
+    required this.onSignedIn,
+    this.organizationCode,
+    super.key,
+  });
+
+  final String title;
+  final AuthApi auth;
+
+  /// The code remembered from the last sign-in on this phone.
+  final String? organizationCode;
+  final void Function(SessionUser user, String organizationCode) onSignedIn;
 
   @override
-  State<SignInScreen> createState() => _SignInScreenState();
+  State<SelamSignInScreen> createState() => _SelamSignInScreenState();
 }
 
-class _SignInScreenState extends State<SignInScreen> {
+class _SelamSignInScreenState extends State<SelamSignInScreen> {
   final TextEditingController _org = TextEditingController();
   final TextEditingController _username = TextEditingController();
   final TextEditingController _password = TextEditingController();
@@ -27,11 +41,9 @@ class _SignInScreenState extends State<SignInScreen> {
   bool _busy = false;
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (_org.text.isEmpty) {
-      _org.text = Services.of(context).organizationCode ?? '';
-    }
+  void initState() {
+    super.initState();
+    _org.text = widget.organizationCode ?? '';
   }
 
   @override
@@ -43,7 +55,7 @@ class _SignInScreenState extends State<SignInScreen> {
   }
 
   Future<void> _submit() async {
-    final NurseServices s = Services.of(context);
+    final AuthApi auth = widget.auth;
     if (_org.text.trim().isEmpty || _username.text.trim().isEmpty || _password.text.isEmpty) {
       setState(() => _error = 'Enter the organisation code, your username and your password.');
       return;
@@ -55,7 +67,7 @@ class _SignInScreenState extends State<SignInScreen> {
     });
     try {
       if (_step == _Step.newPassword) {
-        await s.auth.changeExpiredPassword(
+        await auth.changeExpiredPassword(
           organizationCode: _org.text,
           username: _username.text,
           currentPassword: _password.text,
@@ -64,16 +76,15 @@ class _SignInScreenState extends State<SignInScreen> {
         _password.text = _newPassword.text;
         _newPassword.clear();
       }
-      final SessionUser user = await s.auth.signIn(
+      final SessionUser user = await auth.signIn(
         organizationCode: _org.text,
         username: _username.text,
         password: _password.text,
         code: _step == _Step.code ? _code.text.trim() : null,
       );
-      s.organizationCode = _org.text.trim();
       _password.clear();
       _code.clear();
-      s.user.value = user;
+      widget.onSignedIn(user, _org.text.trim());
     } on ApiException catch (e) {
       setState(() {
         switch (e.error.code) {
@@ -114,9 +125,9 @@ class _SignInScreenState extends State<SignInScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: <Widget>[
-                    Text('Selam Nurse', style: theme.textTheme.headlineLarge),
+                    Text(widget.title, style: theme.textTheme.headlineLarge),
                     const SizedBox(height: SelamSpacing.xs),
-                    Text('Sign in to your ward', style: theme.textTheme.bodyLarge),
+                    Text('Sign in with your hospital account', style: theme.textTheme.bodyLarge),
                     const SizedBox(height: SelamSpacing.lg),
                     TextField(
                       controller: _org,

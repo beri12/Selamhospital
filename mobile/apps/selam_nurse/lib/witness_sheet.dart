@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:selam_core/selam_core.dart';
 import 'package:selam_ui/selam_ui.dart';
 
-import 'notice.dart';
 import 'services.dart';
 
 /// The second nurse witnesses a controlled medicine by signing in on this
@@ -110,7 +109,7 @@ class _WitnessSheetState extends State<WitnessSheet> {
                 maxLength: 6,
                 decoration: const InputDecoration(labelText: 'Their authenticator code, if they have one'),
               ),
-              if (_error != null) Notice(tone: StatusTone.critical, text: _error!),
+              if (_error != null) SelamNotice(tone: StatusTone.critical, text: _error!),
               const SizedBox(height: SelamSpacing.md),
               FilledButton(onPressed: _busy ? null : _witness, child: const Text('Confirm as witness')),
               TextButton(

@@ -1,9 +1,12 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:selam_ui/selam_ui.dart';
+import 'package:selam_core/selam_core.dart';
+import '../theme/selam_colors.dart';
+import '../theme/selam_spacing.dart';
+import '../widgets/selam_status_chip.dart';
 
 /// A sentence the nurse must read, announced to a screen reader.
-class Notice extends StatelessWidget {
-  const Notice({super.key, required this.tone, required this.text});
+class SelamNotice extends StatelessWidget {
+  const SelamNotice({super.key, required this.tone, required this.text});
 
   final StatusTone tone;
   final String text;
@@ -26,3 +29,10 @@ class Notice extends StatelessWidget {
     );
   }
 }
+
+/// The service's own sentence for a refusal, or a plain one for no network.
+String refusalText(Object e) => switch (e) {
+      ApiException(:final ApiError error) => error.message,
+      OfflineException() => 'The hospital network could not be reached. Check the Wi-Fi and try again.',
+      _ => 'That did not work. Try again.',
+    };

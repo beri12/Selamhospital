@@ -5,8 +5,6 @@ import 'package:selam_core/selam_core.dart';
 import 'package:selam_ui/selam_ui.dart';
 
 import 'dose_sheet.dart';
-import 'notice.dart';
-import 'observation_form.dart';
 import 'services.dart';
 import 'witness_sheet.dart';
 
@@ -76,7 +74,7 @@ class _ChartScreenState extends State<ChartScreen> {
 
   Future<void> _recordObservations() async {
     final Observation? saved = await Navigator.of(context).push(MaterialPageRoute<Observation>(
-      builder: (_) => ObservationForm(patientId: widget.patientId),
+      builder: (_) => ObservationForm(ward: Services.of(context).ward, patientId: widget.patientId, clock: Services.of(context).clock),
     ),);
     if (saved != null) {
       _say(saved.risk == null
@@ -191,12 +189,12 @@ class _ChartScreenState extends State<ChartScreen> {
             if (_message != null)
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: SelamSpacing.md),
-                child: Notice(tone: StatusTone.info, text: _message!),
+                child: SelamNotice(tone: StatusTone.info, text: _message!),
               ),
             if (_error != null)
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: SelamSpacing.md),
-                child: Notice(tone: StatusTone.critical, text: _error!),
+                child: SelamNotice(tone: StatusTone.critical, text: _error!),
               ),
             for (final OutboxEntry e in _local.where((OutboxEntry e) => e.refused))
               Padding(

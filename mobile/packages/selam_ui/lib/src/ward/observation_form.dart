@@ -1,18 +1,20 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:selam_core/selam_core.dart';
-import 'package:selam_ui/selam_ui.dart';
 
+import '../theme/selam_spacing.dart';
+import '../widgets/selam_status_chip.dart';
 import 'notice.dart';
-import 'services.dart';
 
 /// A set of observations. It is sent live: the clinical service scores it and
 /// the answer is what the nurse acts on, so the form waits for it rather than
 /// queueing a score nobody has seen.
 class ObservationForm extends StatefulWidget {
-  const ObservationForm({required this.patientId, super.key});
+  const ObservationForm({required this.ward, required this.patientId, this.clock = DateTime.now, super.key});
 
+  final WardApi ward;
   final String patientId;
+  final DateTime Function() clock;
 
   @override
   State<ObservationForm> createState() => _ObservationFormState();
@@ -39,9 +41,8 @@ class _ObservationFormState extends State<ObservationForm> {
   int? _int(String k) => int.tryParse(_f[k]!.text.trim());
 
   Future<void> _save() async {
-    final NurseServices s = Services.of(context);
     final ObservationInput input = ObservationInput(
-      observedAt: s.clock(),
+      observedAt: widget.clock(),
       respiratoryRate: _int('rr'),
       oxygenSaturation: _int('spo2'),
       onOxygen: _onOxygen,
@@ -59,7 +60,7 @@ class _ObservationFormState extends State<ObservationForm> {
       _fieldErrors = <String, String>{};
     });
     try {
-      final Observation saved = await s.ward.recordObservation(widget.patientId, input);
+      final Observation saved = await widget.ward.recordObservation(widget.patientId, input);
       if (mounted) {
         Navigator.of(context).pop(saved);
       }
@@ -133,7 +134,7 @@ class _ObservationFormState extends State<ObservationForm> {
             maxLength: 1000,
             decoration: const InputDecoration(labelText: 'Note (optional)'),
           ),
-          if (_error != null) Notice(tone: StatusTone.critical, text: _error!),
+          if (_error != null) SelamNotice(tone: StatusTone.critical, text: _error!),
           const SizedBox(height: SelamSpacing.md),
           FilledButton(onPressed: _busy ? null : _save, child: const Text('Record observations')),
         ],

@@ -3,7 +3,6 @@ import 'package:selam_core/selam_core.dart';
 import 'package:selam_ui/selam_ui.dart';
 
 import 'services.dart';
-import 'sign_in_screen.dart';
 import 'ward_screen.dart';
 
 class NurseApp extends StatelessWidget {
@@ -31,7 +30,16 @@ class NurseApp extends StatelessWidget {
         home: ValueListenableBuilder<SessionUser?>(
           valueListenable: services.user,
           builder: (BuildContext context, SessionUser? user, _) => switch (user) {
-            null => const SignInScreen(),
+            null => SelamSignInScreen(
+                title: 'Selam Nurse',
+                auth: services.auth,
+                organizationCode: services.organizationCode,
+                onSignedIn: (SessionUser user, String organization) {
+                  services
+                    ..organizationCode = organization
+                    ..user.value = user;
+                },
+              ),
             SessionUser(mfaEnrolmentOnly: true) => const _Stop(
                 'This account must set up an authenticator app before it can do anything else. '
                 'Set it up at a Selam workstation, then sign in here again.',

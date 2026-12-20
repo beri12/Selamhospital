@@ -5,7 +5,6 @@ import 'package:selam_core/selam_core.dart';
 import 'package:selam_ui/selam_ui.dart';
 
 import 'chart_screen.dart';
-import 'notice.dart';
 import 'services.dart';
 
 /// The nursing station: every admitted patient here, highest early warning
@@ -118,19 +117,19 @@ class _WardScreenState extends State<WardScreen> {
           children: <Widget>[
             if (me != null) Text('Signed in as ${me.fullName}', style: theme.textTheme.bodySmall),
             if (me?.mfaEnrolBy != null)
-              Notice(
+              SelamNotice(
                 tone: StatusTone.caution,
                 text: 'Set up an authenticator app before ${wardTime(me!.mfaEnrolBy!)}. '
                     'After that this account cannot sign in without one. It is set up at a Selam workstation.',
               ),
             if (_refused.isNotEmpty)
-              Notice(
+              SelamNotice(
                 tone: StatusTone.critical,
                 text: '${_refused.length} ${_refused.length == 1 ? 'record was' : 'records were'} refused by the '
                     'hospital system and not saved. Open the patient to see why.',
               ),
             if (_error != null) ...<Widget>[
-              Notice(tone: StatusTone.critical, text: _error!),
+              SelamNotice(tone: StatusTone.critical, text: _error!),
               TextButton(onPressed: _load, child: const Text('Try again')),
             ],
             if (patients == null && _error == null)
