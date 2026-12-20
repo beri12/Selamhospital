@@ -29,15 +29,21 @@ public interface PatientRepository extends JpaRepository<Patient, UUID> {
     @Query("select p from Patient p where p.id = :id and p.organizationId = :org")
     Optional<Patient> lockByIdAndOrganizationId(@Param("id") UUID id, @Param("org") UUID organizationId);
 
+    /** Any part of a name, the phone or national number, or a whole MRN such as BOLE-000001. */
     @Query("""
            select p from Patient p
            where p.organizationId = :org
              and p.status <> health.selam.hms.patient.domain.PatientStatus.MERGED
              and (
                lower(p.firstName) like lower(concat('%', :term, '%'))
+               or lower(p.middleName) like lower(concat('%', :term, '%'))
                or lower(p.lastName) like lower(concat('%', :term, '%'))
                or p.phone like concat('%', :term, '%')
                or p.nationalIdentifier like concat('%', :term, '%')
+               or exists (select 1 from PatientIdentifier i
+                          where i.patient = p
+                            and i.identifierType = health.selam.hms.patient.domain.IdentifierType.MRN
+                            and i.identifierValue = upper(:term))
              )
            """)
     Page<Patient> search(@Param("org") UUID organizationId, @Param("term") String term, Pageable pageable);

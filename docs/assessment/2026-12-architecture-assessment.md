@@ -291,7 +291,7 @@ test environment from the provider.
 |---|---|---|---|---|---|
 | Identity and access | Done | Done | Sign-in done | 29 + 7 web | **Done (backend)**; facility assignments checked against the organisation |
 | Organisation, facilities, catalogue, tariffs | Done | Done | Done | 8 unit, 3 HTTP | **Done**; billing prices from its approved tariffs |
-| Patient registration, MRN, duplicates | Done | Done | Form exists, verified in browser | 11 | **Working** |
+| Patient registration, MRN, duplicates | Done | Done | Done, verified in browser | 12, browser workflow 1 | **Working**; search finds a patient by whole MRN |
 | Patient card and barcode | Done | Done | Done | 5 unit, 4 HTTP, 2 Kafka, 5 web, browser check | **Done**; see `docs/patient-card.md`. MRNs carry the facility code |
 | Appointments and reception queue | Done | Done | Done | 4 unit, 7 HTTP, 2 Kafka, 4 board web | **Done**; see `docs/appointments.md`. Reminders and cross-instance live fan-out not yet |
 | Triage | Done | Done | Done | 4 HTTP, 1 Kafka, queue rules, 3 web | **Done**; see `docs/triage.md`. Level is the nurse's; adult bands only; facility scale not configured |
@@ -328,7 +328,9 @@ booked or billed until facilities and tariffs have an owner.
 9. Pharmacy API: verify prescription, dispense from batch, deduct stock. *Done.*
 10. Billing API: charge capture from completed orders, itemised invoice,
     split payment, receipt, cashier shift and reconciliation. *Done.*
-11. End-to-end tests for brief workflows 1, 2, 3, 4, 7 and 13.
+11. End-to-end tests for brief workflows 1, 2, 3, 4, 7 and 13. *Done*; see
+    `docs/e2e-tests.md`. Workflow 3's payment before dispensing is not built:
+    the test pays after dispensing and says so.
 
 **Phases 2 to 6** follow the brief's grouping. Two adjustments:
 
@@ -344,7 +346,7 @@ PostgreSQL 16 in Testcontainers):
 
 - identity: 14 unit, 14 HTTP integration, 1 facility events with Kafka
 - organisation: 8 tariff rule, 3 HTTP integration
-- patient: 7 unit, 4 registration integration, 6 HTTP access integration, 4 card integration, 2 facility events with Kafka
+- patient: 7 unit, 4 registration integration, 7 HTTP access integration, 4 card integration, 2 facility events with Kafka
 - gateway: 30 routing and edge security
 - appointment: 4 slot planner, 7 HTTP integration (booking, rules, concurrency, live stream, facility isolation, triage events), 3 reference and triage events with Kafka
 - clinical: 4 triage and 6 consultation HTTP integration (recording, versions, signing, database guards, facility isolation, orders checked against the laboratory catalogue and the formulary, allergy check by drug class)
@@ -356,6 +358,11 @@ PostgreSQL 16 in Testcontainers):
 - billing: 5 rule tests (tariff choice, totals, change, expected cash, numbers), 6 HTTP integration (charges, issuing, split payment, unpriced charges, frozen lines, payment rules and idempotency, shift reconciliation, access), 1 tariff and charge consumer with Kafka
 - every data-owning service: one boot test that applies all migrations and
   validates the entity mappings
+
+Run by Playwright against the whole stack (`docs/e2e-tests.md`):
+
+- six browser tests, one per brief workflow 1, 2, 3, 4, 7 and 13, with the
+  card part of workflow 19; all pass on a fresh stack and again on a reused one
 
 Not verified here: Flutter (no SDK in this environment), the AI service, the
 Electron shell, the Kubernetes manifests, and any external integration.

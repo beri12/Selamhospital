@@ -7,6 +7,15 @@ npm run test
 npm run build
 ```
 
+Browser tests of the brief's workflows against the real services, with the
+stack started by `e2e/stack.sh up`:
+
+```bash
+npm run e2e -- --trace off
+```
+
+See `docs/e2e-tests.md`.
+
 ## How this maps to the design canvas
 
 Every token in `tailwind.config.js` is the same value as the design system

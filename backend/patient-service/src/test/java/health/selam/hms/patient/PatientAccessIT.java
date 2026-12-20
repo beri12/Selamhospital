@@ -158,6 +158,28 @@ class PatientAccessIT {
     }
 
     @Test
+    @DisplayName("Search finds a patient by a whole MRN, in any letter case, and only within the organisation")
+    void searchByMedicalRecordNumber() {
+        String ours = token(KEYS, ISSUER, ORG, BOLE, List.of(BOLE), List.of("RECEPTIONIST"));
+        String theirs = token(KEYS, ISSUER, OTHER_ORG, BOLE, List.of(BOLE), List.of("SUPER_ADMIN"));
+        JsonNode created = read(post("/api/v1/patients?acceptPossibleDuplicate=true", ours,
+                registration("Bethlehem", "Asfaw"))).get("data");
+        String mrn = null;
+        for (JsonNode i : created.get("identifiers")) {
+            if ("MRN".equals(i.get("type").asText())) mrn = i.get("value").asText();
+        }
+        assertThat(mrn).as("an MRN was issued").isNotNull();
+
+        for (String term : List.of(mrn, mrn.toLowerCase())) {
+            JsonNode found = read(get("/api/v1/patients/search?term=" + term, ours)).get("data");
+            assertThat(found.get("totalItems").asInt()).as(term).isEqualTo(1);
+            assertThat(found.get("items").get(0).get("id").asText()).isEqualTo(created.get("id").asText());
+        }
+        assertThat(read(get("/api/v1/patients/search?term=" + mrn, theirs)).get("data").get("totalItems").asInt())
+                .as("another organisation's search").isZero();
+    }
+
+    @Test
     @DisplayName("A role without registration rights is refused with 403, not a server error")
     void roleIsEnforced() {
         String cashier = token(KEYS, ISSUER, ORG, BOLE, List.of(BOLE), List.of("CASHIER"));

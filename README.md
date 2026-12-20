@@ -96,18 +96,22 @@ outage. See `docs/mobile.md`.
 
 ## Status
 
-Measured on 19 December 2026; see `docs/assessment/2026-12-architecture-assessment.md`.
+Measured on 20 December 2026; see `docs/assessment/2026-12-architecture-assessment.md`.
 
 - Working and tested over HTTP: identity (sign-in, tokens, MFA, sessions, user
   administration, facility switching), organisation structure and approved
   prices (`docs/organization-service.md`), the audit trail from every service's
   outbox through Kafka, with search (`docs/audit-service.md`), patient
   registration with duplicate detection and facility isolation, patient cards
-  with scan-to-open (`docs/patient-card.md`), gateway routing and edge
-  security.
-- Domain rules written and unit tested, no tested HTTP path yet: clinical,
-  laboratory, pharmacy, billing.
-- Schema only: appointment, admission, insurance, notification.
+  with scan-to-open (`docs/patient-card.md`), appointments and the clinic queue
+  (`docs/appointments.md`), triage and consultation (`docs/triage.md`,
+  `docs/consultation.md`), laboratory (`docs/laboratory.md`), pharmacy
+  (`docs/pharmacy.md`), billing and the cashier (`docs/billing.md`), gateway
+  routing and edge security.
+- Tested in a browser against the whole stack: the brief's workflows 1, 2, 3,
+  4, 7 and 13 (`docs/e2e-tests.md`). Workflow 3's payment before dispensing is
+  not built; the test pays after dispensing and says so.
+- Schema only: admission, insurance, notification.
 - Every data-owning service starts against PostgreSQL and applies its migrations
   (`mvn verify` runs this check).
 - The mobile core's clinical rules are tested in Dart. The apps have not been
