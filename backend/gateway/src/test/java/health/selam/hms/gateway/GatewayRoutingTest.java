@@ -62,6 +62,8 @@ class GatewayRoutingTest {
             "/api/v1/pharmacy/dispense, pharmacy",
             "/api/v1/billing/invoices, billing",
             "/api/v1/beds, admission",
+            "/api/v1/wards/1/beds, admission",
+            "/api/v1/admissions/1/discharge, admission",
             "/mobile/v1/home, mobile-bff"
     })
     @DisplayName("Every service path reaches its service")

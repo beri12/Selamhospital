@@ -23,6 +23,8 @@ import org.springframework.stereotype.Component;
  *   <li>every clinician working there while the patient is attending: a queue
  *       ticket waiting, called or in the room, or closed in the last
  *       {@link #ATTENDING_AFTER} hours (outpatient care is a team at the clinic);</li>
+ *   <li>every clinician working there while the patient is admitted, or for
+ *       {@link #ATTENDING_AFTER} hours after discharge (the ward team);</li>
  *   <li>the doctor of an open consultation, or one started in the last
  *       {@link #RECENT} days;</li>
  *   <li>whoever triaged the patient, or wrote in one of their consultations,

@@ -81,6 +81,7 @@ services:
       LABORATORY_URI: http://laboratory-service:8085
       PHARMACY_URI: http://pharmacy-service:8086
       BILLING_URI: http://billing-service:8087
+      ADMISSION_URI: http://admission-service:8088
       MOBILE_BFF_URI: http://mobile-bff-service:8093
     ports: ["8080:8080"]
     depends_on: [redis, identity-service]
@@ -219,6 +220,21 @@ services:
       JWT_ISSUER: ${JWT_ISSUER:-http://localhost:8080}
       PATIENT_SERVICE_URL: http://patient-service:8082
     ports: ["8087:8087"]
+    depends_on:
+      postgres: { condition: service_healthy }
+      kafka: { condition: service_started }
+
+  admission-service:
+    build: { context: ../backend, dockerfile: admission-service/Dockerfile }
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/admission_db
+      DB_USER: ${POSTGRES_USER:-selam}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-change_me_locally}
+      KAFKA_BOOTSTRAP: kafka:9092
+      JWT_JWK_SET_URI: http://identity-service:8081/.well-known/jwks.json
+      JWT_ISSUER: ${JWT_ISSUER:-http://localhost:8080}
+      PATIENT_SERVICE_URL: http://patient-service:8082
+    ports: ["8088:8088"]
     depends_on:
       postgres: { condition: service_healthy }
       kafka: { condition: service_started }

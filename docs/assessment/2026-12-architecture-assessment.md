@@ -102,7 +102,7 @@ one brief entry each:
 | laboratory | laboratory; analyzer integration later | Keep. |
 | pharmacy | pharmacy, dispensing | Keep. |
 | billing | billing, payment, revenue integrity | Keep. Invoices, payments and shifts over HTTP (`docs/billing.md`). Split payment out only when a second provider adapter makes the boundary clear. |
-| admission | admission, bed management | Keep. Schema only. |
+| admission | admission, bed management | Built: wards, beds, admission to discharge. |
 | insurance | insurance | Keep. Schema only. |
 | notification | notification | Keep. Schema only. |
 | audit | audit | Keep. Consumer and search API written and tested with Kafka (`docs/audit-service.md`). |
@@ -254,7 +254,7 @@ Open items, in priority order:
    administrative roles after a seven-day grace period (`docs/security.md`).
 2. ~~Care-relationship checks and break-glass.~~ *Done* in the clinical
    service; the medical director is not yet notified (no notification
-   service), and inpatient teams come with admission.
+   service). Inpatients are in the care team while admitted.
 3. **Cross-branch search** returns organisation-wide results to any
    authenticated user. It should apply the consent flag and role.
 4. Access tokens remain valid up to 15 minutes after logout or suspension. That
@@ -327,7 +327,7 @@ booked or billed until facilities and tariffs have an owner.
 9. Pharmacy API: verify prescription, dispense from batch, deduct stock. *Done.*
 10. Billing API: charge capture from completed orders, itemised invoice,
     split payment, receipt, cashier shift and reconciliation. *Done.*
-11. End-to-end tests for brief workflows 1, 2, 3, 4, 7 and 13. *Done*; see
+11. End-to-end tests for brief workflows 1, 2, 3, 4, 5, 7 and 13. *Done*; see
     `docs/e2e-tests.md`.
 12. Payment before dispensing (workflow 3): medicines charged at verification,
     released by payment in full or a supervisor's recorded deferral. *Done.*
@@ -336,6 +336,9 @@ booked or billed until facilities and tariffs have an owner.
 
 13. MFA enforcement with a grace period and enrolment-only tokens. *Done.*
 14. Care relationship and break-glass with medical director review. *Done.*
+15. Admission, wards and beds: request, admit, transfer, signed discharge
+    summary, financial clearance, discharge (`docs/admission.md`). *Done*;
+    bed days are not billed yet.
 
 **Phases 2 to 6** follow the brief's grouping. Two adjustments:
 
@@ -352,12 +355,13 @@ PostgreSQL 16 in Testcontainers):
 - identity: 14 unit, 15 HTTP integration (MFA enforcement included), 1 facility events with Kafka
 - organisation: 8 tariff rule, 3 HTTP integration
 - patient: 7 unit, 4 registration integration, 7 HTTP access integration, 4 card integration, 2 facility events with Kafka
-- gateway: 30 routing and edge security
+- gateway: 33 routing and edge security
 - appointment: 4 slot planner, 7 HTTP integration (booking, rules, concurrency, live stream, facility isolation, triage events), 3 reference and triage events with Kafka
-- clinical: 4 triage, 6 consultation and 3 care-access HTTP integration (care team, break-glass and review, queue attendance events; recording, versions, signing, database guards, facility isolation, orders checked against the laboratory catalogue and the formulary, allergy check by drug class)
+- admission: 3 HTTP integration (admission to discharge, duplicates and a race for one bed, refusals and database guards)
+- clinical: 4 triage, 6 consultation and 4 care-access HTTP integration (care team, break-glass and review, queue attendance and inpatient stay events; recording, versions, signing, database guards, facility isolation, orders checked against the laboratory catalogue and the formulary, allergy check by drug class)
 - laboratory: 4 rule tests (ranges, flags, overlaps, barcodes), 6 HTTP integration (catalogue, workflow, critical values, amendments, refusals, isolation and database guards), 1 order consumer with Kafka
 - pharmacy: 5 rule tests (first expiring first, unusable stock, prescription state), 10 HTTP integration (formulary, stock, dispensing, controlled medicines, rejection, patient checks, isolation, ledger guards, payment before dispensing, deferral), 1 prescription consumer with Kafka
-- Angular: 53 Karma specs, including the cashier counter, the pharmacy counter and prescriptions panel, the laboratory worklist and consultation panel, the consultation, the triage form, the queue board, the live stream client and the offline rule for live-only writes
+- Angular: 59 Karma specs, including the bed board, the inpatient stay, the cashier counter, the pharmacy counter and prescriptions panel, the laboratory worklist and consultation panel, the consultation, the triage form, the queue board, the live stream client and the offline rule for live-only writes
 - audit: 2 end-to-end integration with Kafka and PostgreSQL in Testcontainers
 - common: 5 audit aspect
 - billing: 5 rule tests (tariff choice, totals, change, expected cash, numbers), 7 HTTP integration (charges, issuing, split payment, unpriced charges, frozen lines, payment rules and idempotency, shift reconciliation, access, payment clearance and deferral), 1 tariff and charge consumer with Kafka
@@ -366,8 +370,8 @@ PostgreSQL 16 in Testcontainers):
 
 Run by Playwright against the whole stack (`docs/e2e-tests.md`):
 
-- six browser tests, one per brief workflow 1, 2, 3, 4, 7 and 13, with the
-  card part of workflow 19; all pass on a fresh stack and again on a reused one
+- nine browser tests: brief workflows 1, 2, 3 (two), 4, 5, 7 and 13, with the
+  card part of workflow 19, and break-glass; all pass on one stack
 
 Not verified here: Flutter (no SDK in this environment), the AI service, the
 Electron shell, the Kubernetes manifests, and any external integration.

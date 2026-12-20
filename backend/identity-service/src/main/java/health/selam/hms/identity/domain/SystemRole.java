@@ -18,17 +18,17 @@ public enum SystemRole {
             "user.read", "user.manage", "role.manage", "facility.manage", "audit.read", "report.read")),
     HOSPITAL_ADMIN("Hospital administrator", false, 80, Set.of(
             "user.read", "user.manage", "facility.manage", "tariff.manage", "patient.read", "patient.merge",
-            "schedule.manage", "report.read")),
+            "schedule.manage", "report.read", "admission.manage", "ward.manage")),
     BRANCH_ADMIN("Branch administrator", false, 70, Set.of("user.read", "user.manage", "patient.read",
-            "schedule.manage", "report.read")),
+            "schedule.manage", "report.read", "admission.manage")),
     DOCTOR("Doctor", true, 10, Set.of(
             "patient.read", "patient.register", "triage.record", "encounter.document", "encounter.sign",
-            "order.place", "prescription.write", "queue.call")),
+            "order.place", "prescription.write", "queue.call", "admission.request")),
     MEDICAL_DIRECTOR("Medical director", true, 10, Set.of(
             "patient.read", "patient.register", "triage.record", "encounter.document", "encounter.sign",
-            "order.place", "prescription.write", "queue.call", "access.review")),
+            "order.place", "prescription.write", "queue.call", "access.review", "admission.request")),
     NURSE("Nurse", true, 10, Set.of("patient.read", "patient.register", "triage.record", "encounter.document",
-            "queue.call", "lab.collect")),
+            "queue.call", "lab.collect", "admission.manage")),
     RECEPTIONIST("Receptionist", false, 10, Set.of(
             "patient.read", "patient.register", "patient.update", "appointment.manage", "queue.manage")),
     MEDICAL_RECORDS("Medical records officer", false, 10, Set.of(

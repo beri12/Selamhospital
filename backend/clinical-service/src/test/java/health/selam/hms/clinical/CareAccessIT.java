@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import health.selam.hms.clinical.access.AttendanceConsumer;
+import health.selam.hms.clinical.access.StayConsumer;
 import health.selam.hms.common.outbox.OutboxPublisher;
 import java.nio.charset.StandardCharsets;
 import java.sql.Timestamp;
@@ -26,6 +27,7 @@ class CareAccessIT extends ClinicalIT {
     static final String[] DOCTOR = {"triage.record", "encounter.document", "encounter.sign", "order.place"};
 
     @Autowired AttendanceConsumer attendance;
+    @Autowired StayConsumer stays;
 
     String dawit;     // saw the patient
     String hanna;     // another doctor at Bole, never involved
@@ -151,6 +153,32 @@ class CareAccessIT extends ClinicalIT {
         assertThat(jdbc.queryForObject("SELECT status FROM patient_attendance WHERE ticket_id = ?", String.class, ticket))
                 .as("a late, older event changes nothing").isEqualTo("CALLED");
         assertThatThrownBy(() -> ticket(ticket, patient, "LOST")).hasMessageContaining("not one this service knows");
+    }
+
+    @Test
+    @DisplayName("An admitted patient is under the ward team; twelve hours after discharge, no longer")
+    void inpatientStays() throws Exception {
+        UUID patient = PATIENTS.patient("ACTIVE", 61);
+        UUID admission = UUID.randomUUID();
+        assertThat(status(patient, hanna).get("relationship").isNull()).isTrue();
+        stay(admission, patient, "PatientAdmitted", CLOCK.instant().minus(java.time.Duration.ofDays(5)));
+        assertThat(status(patient, hanna).get("relationship").asText()).isEqualTo("ADMITTED");
+        stay(admission, patient, "PatientDischarged", CLOCK.instant().minus(java.time.Duration.ofHours(13)));
+        stay(admission, patient, "PatientTransferred", CLOCK.instant().minus(java.time.Duration.ofHours(14)));
+        assertThat(jdbc.queryForObject("SELECT status FROM patient_stays WHERE admission_id = ?", String.class,
+                admission)).as("a late transfer does not reopen the stay").isEqualTo("DISCHARGED");
+        assertThat(status(patient, hanna).get("relationship").isNull()).isTrue();
+    }
+
+    private void stay(UUID admission, UUID patient, String type, Instant at) throws Exception {
+        Map<String, Object> payload = Map.of("admissionId", admission.toString(), "organizationId", org.toString(),
+                "facilityId", bole.toString(), "patientId", patient.toString());
+        ConsumerRecord<String, String> r = new ConsumerRecord<>("selam.admission", 0, 0, admission.toString(),
+                json.writeValueAsString(payload));
+        r.headers().add(OutboxPublisher.EVENT_TYPE, type.getBytes(StandardCharsets.UTF_8));
+        r.headers().add(OutboxPublisher.EVENT_VERSION, "1".getBytes(StandardCharsets.UTF_8));
+        r.headers().add(OutboxPublisher.OCCURRED_AT, at.toString().getBytes(StandardCharsets.UTF_8));
+        stays.onAdmission(r);
     }
 
     private JsonNode status(UUID patient, String token) {

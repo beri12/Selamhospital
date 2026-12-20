@@ -10,6 +10,7 @@ import { PatientSummary, TriageLevel, dayAndTime, words } from '../appointments/
 import { AppointmentService, refusal } from '../appointments/appointment.service';
 import { LabOrdersPanelComponent } from '../laboratory/lab-orders-panel.component';
 import { PrescriptionsPanelComponent } from '../pharmacy/prescriptions-panel.component';
+import { AdmissionRequestComponent } from '../admission/admission-request.component';
 import { FLAG_TEXT, VITAL_FIELDS, Vital, Vitals } from '../triage/triage.models';
 import {
   CodingSystem, Diagnosis, DiagnosisRank, Encounter, EncounterSummary, Note, SECTIONS, Section
@@ -41,7 +42,7 @@ interface SectionState {
 @Component({
   selector: 'selam-consultation',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, LabOrdersPanelComponent, PrescriptionsPanelComponent, BreakGlassComponent],
+  imports: [CommonModule, FormsModule, RouterLink, LabOrdersPanelComponent, PrescriptionsPanelComponent, BreakGlassComponent, AdmissionRequestComponent],
   template: `
     <div class="flex flex-col gap-5 max-w-5xl">
       <div class="flex flex-wrap items-center gap-3">
@@ -201,6 +202,7 @@ interface SectionState {
 
         <selam-lab-orders [encounterId]="e.id" [open]="open(e)" [zone]="zone()" />
         <selam-prescriptions [encounterId]="e.id" [open]="open(e)" [zone]="zone()" />
+        @if (canAskAdmission) { <selam-admission-request [patientId]="e.patientId" [encounterId]="e.id" [open]="open(e)" /> }
 
         <!-- Signing and cancelling -->
         @if (open(e) && canSign) {
@@ -305,6 +307,7 @@ export class ConsultationComponent implements OnInit {
   readonly words = words;
   readonly canSign = this.auth.hasPermission('encounter.sign');
   readonly canDocument = this.auth.hasPermission('encounter.document');
+  readonly canAskAdmission = this.auth.hasPermission('admission.request');
 
   readonly encounter = signal<Encounter | null>(null);
   readonly patient = signal<PatientSummary | null>(null);

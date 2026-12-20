@@ -91,6 +91,16 @@ export const routes: Routes = [
     loadComponent: () => import('./features/billing/cashier.component').then((m) => m.CashierComponent)
   },
   {
+    path: 'wards',
+    canActivate: [permissionGuard('admission.manage', 'admission.request', 'ward.manage', 'billing.collect', 'billing.approve')],
+    loadComponent: () => import('./features/admission/bed-board.component').then((m) => m.BedBoardComponent)
+  },
+  {
+    path: 'admissions/:id',
+    canActivate: [permissionGuard('admission.manage', 'admission.request', 'encounter.document', 'ward.manage', 'billing.collect', 'billing.approve')],
+    loadComponent: () => import('./features/admission/admission.component').then((m) => m.AdmissionComponent)
+  },
+  {
     path: 'organisation',
     canActivate: [permissionGuard('facility.manage')],
     loadComponent: () =>

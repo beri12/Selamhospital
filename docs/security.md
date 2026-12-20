@@ -70,6 +70,9 @@ at the facility they work at (`CareAccess`). The team is:
   waiting, called or in the room, or closed in the last twelve hours. The
   clinical service keeps the tickets' status from `selam.queue`
   (identifiers only);
+- **every clinician there while the patient is admitted**, or for twelve
+  hours after discharge, from the admission service's `selam.admission`
+  events (`docs/admission.md`);
 - **the doctor of a consultation** that is open or started in the last
   thirty days;
 - **whoever triaged the patient, or wrote in one of their consultations**, in
@@ -77,8 +80,9 @@ at the facility they work at (`CareAccess`). The team is:
 
 Anyone else is refused with `CARE_RELATIONSHIP_REQUIRED`, and the refusal is
 audited. Recording a triage is not gated: it is often the first contact, in
-an emergency, and shows nothing earlier. Inpatient teams (ward, admitting
-consultant) join this list with admission.
+an emergency, and shows nothing earlier. The inpatient team is the whole
+facility's clinical staff while the patient is admitted; narrowing it to the
+ward is not built.
 
 ### Break glass
 
