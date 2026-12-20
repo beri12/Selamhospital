@@ -104,3 +104,14 @@ make mobile-patient     # flutter run, patient application
 make mobile-clinician   # flutter run, clinician application
 make mobile-test        # melos run test across packages and apps
 ```
+
+Needs Flutter 3.47 or newer (3.50 in CI). In this SDK the Material and
+Cupertino widgets come from the `material_ui` and `cupertino_ui` packages on
+pub.dev, not from `package:flutter/material.dart`, which is deprecated.
+
+Fonts are bundled in `packages/selam_ui/assets/fonts` (Inter, Space Grotesk,
+Noto Sans Ethiopic, all under the SIL Open Font License) and referenced as
+`packages/selam_ui/<Family>`, so every app gets them through the package.
+`SelamTheme.ethiopic` switches every text style to Noto Sans Ethiopic with a
+taller line for Ge'ez; `test/theme_test.dart` checks that the fonts load and
+that the switch reaches each style.

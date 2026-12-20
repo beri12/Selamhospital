@@ -1,4 +1,6 @@
-import 'package:flutter/material.dart';
+import 'dart:async';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/semantics.dart';
 
 import '../theme/selam_colors.dart';
@@ -32,7 +34,11 @@ class _SelamAlertBannerState extends State<SelamAlertBanner> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      SemanticsService.announce('${widget.title}. ${widget.body}', TextDirection.ltr);
+      unawaited(SemanticsService.sendAnnouncement(
+        View.of(context),
+        '${widget.title}. ${widget.body}',
+        Directionality.of(context),
+      ),);
     });
   }
 

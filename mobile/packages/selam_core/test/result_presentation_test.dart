@@ -34,7 +34,7 @@ void main() {
     });
 
     test('the server leaves the value out for a critical result, so the client cannot leak it', () {
-      final ResultSummary fromServer = ResultSummary.fromJson(<String, dynamic>{
+      final ResultSummary fromServer = ResultSummary.fromJson(const <String, dynamic>{
         'id': 'r1',
         'name': 'Serum potassium',
         'reportedAt': '2026-12-09T11:04:00Z',

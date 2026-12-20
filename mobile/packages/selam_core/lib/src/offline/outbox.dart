@@ -107,7 +107,7 @@ class Outbox {
             await _store.put(entry.copyWith(
               state: OutboxState.queued,
               attempts: entry.attempts + 1,
-            ));
+            ),);
             await _publish();
             return;
           case OutboxResult.rejected:
@@ -115,7 +115,7 @@ class Outbox {
               state: OutboxState.failed,
               attempts: entry.attempts + 1,
               lastError: 'Rejected by the server. It needs a person to look at it.',
-            ));
+            ),);
             await _publish();
             return;
         }

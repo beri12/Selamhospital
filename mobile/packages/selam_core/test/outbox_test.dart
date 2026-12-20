@@ -71,9 +71,9 @@ void main() {
     );
 
     await outbox.enqueue(
-        method: 'POST', path: '/patients', body: <String, dynamic>{}, idempotencyKey: 'k1');
+        method: 'POST', path: '/patients', body: <String, dynamic>{}, idempotencyKey: 'k1',);
     await outbox.enqueue(
-        method: 'POST', path: '/encounters', body: <String, dynamic>{}, idempotencyKey: 'k2');
+        method: 'POST', path: '/encounters', body: <String, dynamic>{}, idempotencyKey: 'k2',);
     await outbox.drain();
 
     expect(sent, isEmpty, reason: 'the encounter must not reach a server that has no patient yet');
@@ -118,7 +118,7 @@ void main() {
     );
 
     await outbox.enqueue(
-        method: 'POST', path: '/payments', body: <String, dynamic>{}, idempotencyKey: 'k');
+        method: 'POST', path: '/payments', body: <String, dynamic>{}, idempotencyKey: 'k',);
     await outbox.drain();
 
     expect(store.entries.single.state, OutboxState.failed);

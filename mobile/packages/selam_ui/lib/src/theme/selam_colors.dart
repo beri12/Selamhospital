@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// The same hexes as the web design system. A chip on the phone and a chip on
 /// the workstation are the same colour, deliberately.

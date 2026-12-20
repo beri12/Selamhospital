@@ -11,11 +11,9 @@ import 'outbox_entry.dart';
 /// in the Outbox, and all the judgement about conflicts lives on the server.
 class SyncService {
   SyncService({
-    required ApiClient api,
     required Outbox outbox,
     required Stream<bool> connectivity,
-  })  : _api = api,
-        _outbox = outbox {
+  }) : _outbox = outbox {
     _subscription = connectivity.listen((bool online) {
       if (online) {
         unawaited(_outbox.drain());
@@ -24,7 +22,6 @@ class SyncService {
     _timer = Timer.periodic(const Duration(minutes: 2), (_) => unawaited(_outbox.drain()));
   }
 
-  final ApiClient _api;
   final Outbox _outbox;
   late final StreamSubscription<bool> _subscription;
   late final Timer _timer;

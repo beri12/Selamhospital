@@ -190,8 +190,13 @@ is covered by unit tests only.
 
 Current state: a melos workspace with shared `selam_core` (API client, session,
 Drift outbox, NEWS score, result presentation) and `selam_ui` (theme and
-clinical widgets), and three apps. The Dart rules have tests. Flutter is not
-installed in this environment, so none of it was built or run here.
+clinical widgets), and three apps. Since December 2026 every package analyzes
+clean (`--fatal-infos --fatal-warnings`) and its tests pass on Flutter 3.50.3.
+The first real build found four faults that had never run: a `CardTheme` type
+error, font files declared but missing, an intl version conflict, and an
+Ethiopic text theme that left Amharic in Inter, which has no Ge'ez glyphs.
+Those are fixed and the fonts now ship in `selam_ui`. No app has yet run
+against the live backend.
 
 The brief asks for patient, doctor and nurse applications. The repository has
 one clinician app for both doctors and nurses, plus a management app. Proposed

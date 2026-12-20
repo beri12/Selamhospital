@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:selam_core/selam_core.dart';
 
 import '../theme/selam_colors.dart';

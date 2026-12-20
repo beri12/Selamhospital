@@ -1,0 +1,7 @@
+# Flutter and Dart build output
+.dart_tool/
+build/
+.flutter-plugins
+.flutter-plugins-dependencies
+# Libraries do not pin their dependencies; the apps commit pubspec.lock.
+packages/*/pubspec.lock

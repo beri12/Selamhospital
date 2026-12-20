@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:selam_core/selam_core.dart';
 import 'package:selam_patient/features/results/results_screen.dart';
@@ -17,7 +17,7 @@ void main() {
           state: ResultState.contactYourDoctor,
         ),
       ],
-    )));
+    ),),);
     await tester.pump();
 
     expect(find.text('Call the hospital'), findsOneWidget);
@@ -37,7 +37,7 @@ void main() {
           referenceRange: '12.0 to 15.5',
         ),
       ],
-    )));
+    ),),);
     await tester.pump();
 
     expect(find.text('10.2 g/dL'), findsOneWidget);
@@ -62,8 +62,8 @@ void main() {
             unit: 'x10^9/L',
           ),
         ],
-      )),
-    ));
+      ),),
+    ),);
     await tester.pump();
 
     expect(tester.takeException(), isNull);
