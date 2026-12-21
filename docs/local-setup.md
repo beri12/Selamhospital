@@ -191,7 +191,7 @@ $env:CHROME_BIN = "C:\Program Files\Google\Chrome\Application\chrome.exe"; npm r
 Analyse and unit-test the whole workspace:
 
 ```powershell
-dart pub global activate melos
+dart pub global activate melos 6.3.3
 cd mobile
 melos bootstrap
 melos run analyze

@@ -1,0 +1,11 @@
+# The melos workspace root. It holds no code: melos 3 to 6 need this file
+# beside melos.yaml to find the workspace. Each app and package keeps its own
+# pubspec and lock file.
+name: selam_mobile_workspace
+publish_to: none
+
+environment:
+  sdk: ^3.10.0
+
+dev_dependencies:
+  melos: ^6.3.3

@@ -24,7 +24,7 @@ Android 8 device as on a new one, and one team ships every application.
 ## Running it
 
 ```bash
-dart pub global activate melos
+dart pub global activate melos 6.3.3
 melos bootstrap
 
 cd apps/selam_patient && flutter run

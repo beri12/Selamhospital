@@ -28,7 +28,7 @@ frontend-dev:
 SELAM_GATEWAY ?= http://localhost:8080
 
 mobile-bootstrap:
-	cd mobile && dart pub global activate melos && melos bootstrap
+	cd mobile && dart pub global activate melos 6.3.3 && melos bootstrap
 
 mobile-patient:
 	cd mobile/apps/selam_patient && flutter run

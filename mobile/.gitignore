@@ -5,3 +5,7 @@ build/
 .flutter-plugins-dependencies
 # Libraries do not pin their dependencies; the apps commit pubspec.lock.
 packages/*/pubspec.lock
+
+# Written by melos bootstrap.
+pubspec_overrides.yaml
+*.iml
