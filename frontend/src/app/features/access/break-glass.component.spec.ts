@@ -32,20 +32,20 @@ describe('Break-glass', () => {
     fixture.detectChanges();
     const el: HTMLElement = fixture.nativeElement;
     const button = el.querySelector('button') as HTMLButtonElement;
-    expect(button.disabled).toBeTrue();
+    expect(button.disabled).toBe(true);
 
     fixture.componentInstance.reason = 'too short';
     fixture.detectChanges();
-    expect(button.disabled).toBeTrue();
+    expect(button.disabled).toBe(true);
     fixture.componentInstance.reason = grant.reason;
     fixture.detectChanges();
-    expect(button.disabled).toBeFalse();
+    expect(button.disabled).toBe(false);
     button.click();
     const req = backend.expectOne('/api/v1/care-access/patients/p1/break-glass');
     expect(req.request.body).toEqual({ reason: grant.reason });
     req.flush({ success: true, data: grant });
     fixture.detectChanges();
-    expect(opened).toBeTrue();
+    expect(opened).toBe(true);
     expect(el.textContent).toContain('Every view is recorded');
   });
 
@@ -60,7 +60,7 @@ describe('Break-glass', () => {
     const el: HTMLElement = fixture.nativeElement;
     expect(el.textContent).toContain("opened Almaz Bekele's record");
     const not = Array.from(el.querySelectorAll('button')).find((b) => b.textContent!.includes('Not appropriate'))!;
-    expect(not.disabled).toBeTrue();
+    expect(not.disabled).toBe(true);
     fixture.componentInstance.notes['g1'] = 'Not caring for this patient';
     fixture.detectChanges();
     not.click();

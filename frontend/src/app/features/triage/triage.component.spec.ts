@@ -33,7 +33,7 @@ describe('TriageComponent', () => {
     expect(el.textContent).toContain('Almaz Bekele');
     expect(el.textContent).toContain('Ticket OPDGEN-004');
     const submit = Array.from(el.querySelectorAll('button')).find((b) => b.textContent?.includes('Record triage'))!;
-    expect(submit.disabled).withContext('no level chosen yet').toBeTrue();
+    expect(submit.disabled, 'no level chosen yet').toBe(true);
 
     const c = fixture.componentInstance;
     c.complaint = ' Fever for three days ';

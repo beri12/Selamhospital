@@ -22,7 +22,7 @@ Not checked on Windows itself, and the Android emulator has not been run.
 | JDK 21 | `java -version` says 21 | `winget install EclipseAdoptium.Temurin.21.JDK` |
 | Docker Desktop, running | `docker ps` | docker.com (Kafka and Redis run in it) |
 | PostgreSQL 14 or newer | pgAdmin connects to it | postgresql.org |
-| Node 20 or newer | `node -v` | `winget install OpenJS.NodeJS.LTS` |
+| Node 22.22.3 or newer | `node -v` | `winget install OpenJS.NodeJS.LTS` |
 | Flutter 3.47 or newer | `flutter --version` | flutter.dev (only for the mobile applications) |
 
 Maven is not needed: `backend\mvnw.cmd` downloads it.
@@ -183,7 +183,7 @@ To check the frontend without the backend:
 ```powershell
 npm run lint
 npx ng build
-$env:CHROME_BIN = "C:\Program Files\Google\Chrome\Application\chrome.exe"; npm run test -- --watch=false
+npm run test -- --watch=false   # Vitest with jsdom: no browser needed
 ```
 
 ## 6. The mobile applications (Flutter)

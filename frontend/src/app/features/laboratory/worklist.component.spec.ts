@@ -67,7 +67,7 @@ describe('WorklistComponent', () => {
     fixture.detectChanges();
     expect(c.barcode).toBe('');
     expect(el.textContent).toContain('Enter results');
-    expect(button(el, 'Save results')!.disabled).toBeTrue();
+    expect(button(el, 'Save results')!.disabled).toBe(true);
     backend.verify();
   });
 
@@ -84,7 +84,7 @@ describe('WorklistComponent', () => {
     backend.expectOne('/api/v1/lab/tests/t-hb').flush({ success: true, data: TEST });
     fixture.detectChanges();
     expect(el.textContent).toContain('Critically low');
-    expect(button(el, 'Verify and release')!.disabled).toBeTrue();
+    expect(button(el, 'Verify and release')!.disabled).toBe(true);
     expect(c.values['HGB']).toBe('6.5');
 
     c.calledTo = 'Dr Dawit, ward 3';

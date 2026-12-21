@@ -1,6 +1,6 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { TestBed, fakeAsync, tick, discardPeriodicTasks } from '@angular/core/testing';
+import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { Subject } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
@@ -91,7 +91,7 @@ describe('QueueBoardComponent', () => {
   it('offers doctors a consultation for called and in-room tickets only', () => {
     const { fixture, backend } = setUp(['queue.call', 'encounter.sign']);
     const links = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('a'));
-    expect(links.some((a) => a.getAttribute('aria-label') === 'Consult ticket OPDGEN-002')).withContext('waiting').toBeFalse();
+    expect(links.some((a) => a.getAttribute('aria-label') === 'Consult ticket OPDGEN-002'), 'waiting').toBe(false);
     const consult = links.find((a) => a.getAttribute('aria-label') === 'Consult ticket OPDGEN-001')!;
     expect(consult.getAttribute('href')).toContain('/consultation?');
     expect(consult.getAttribute('href')).toContain('ticket=t2');
@@ -101,19 +101,19 @@ describe('QueueBoardComponent', () => {
   it('does not offer a consultation without the right to sign one', () => {
     const { fixture, backend } = setUp(['queue.call', 'encounter.document']);
     const links = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('a'));
-    expect(links.some((a) => (a.getAttribute('aria-label') ?? '').startsWith('Consult'))).toBeFalse();
+    expect(links.some((a) => (a.getAttribute('aria-label') ?? '').startsWith('Consult'))).toBe(false);
     backend.verify();
   });
 
-  it('reloads the board when the stream says the queue moved', fakeAsync(() => {
+  it('reloads the board when the stream says the queue moved', () => {
+    vi.useFakeTimers();
     const { stream, backend, fixture } = setUp(['triage.record']);
     stream.next('changed');
-    tick(300);
+    vi.advanceTimersByTime(300);
     backend.expectOne('/api/v1/clinics/d1/queue').flush({ success: true, data: board });
     stream.next('down');
     fixture.detectChanges();
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('Reconnecting');
     backend.verify();
-    discardPeriodicTasks();
-  }));
+  });
 });

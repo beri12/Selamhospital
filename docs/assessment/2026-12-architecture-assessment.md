@@ -158,6 +158,12 @@ Remaining concerns:
 
 ## 5. Angular frontend assessment
 
+**Since the assessment (21 December 2026):** the workstation runs on Angular
+22, which clears the security advisories against Angular 18 and 19. Unit tests
+run on Vitest instead of Karma, which is no longer maintained. Material, the CDK
+and animations were declared but never used, and were removed. The findings
+below describe the code as it was measured.
+
 - **Does not build**: no `angular.json`, `tsconfig.json`, or lockfile, while
   CI runs `npm ci`.
 - **Sign-in button does nothing.** There is no authentication flow; the
@@ -175,7 +181,7 @@ Remaining concerns:
   display, accessibility checks, component tests.
 
 **Fixed this session:** the workspace now builds (`angular.json`, TypeScript
-configs, lockfile, Karma). Sign-in calls the identity service, with the
+configs, lockfile, unit tests). Sign-in calls the identity service, with the
 six-digit code step and the forced first password change. The bearer token is
 added to platform calls. An expired token is refreshed once, and concurrent
 calls share that refresh. A reload restores the session, and the idle lock
@@ -387,7 +393,7 @@ PostgreSQL 16 in Testcontainers):
 - clinical: 11 early warning score, 4 triage, 6 consultation, 3 nursing and 4 care-access HTTP integration (care team, break-glass and review, queue attendance and inpatient stay events; recording, versions, signing, database guards, facility isolation, orders checked against the laboratory catalogue and the formulary, allergy check by drug class)
 - laboratory: 4 rule tests (ranges, flags, overlaps, barcodes), 6 HTTP integration (catalogue, workflow, critical values, amendments, refusals, isolation and database guards), 1 order consumer with Kafka
 - pharmacy: 5 rule tests (first expiring first, unusable stock, prescription state), 10 HTTP integration (formulary, stock, dispensing, controlled medicines, rejection, patient checks, isolation, ledger guards, payment before dispensing, deferral), 1 prescription consumer with Kafka
-- Angular: 64 Karma specs, including the nursing station and ward chart, the bed board, the inpatient stay, the cashier counter, the pharmacy counter and prescriptions panel, the laboratory worklist and consultation panel, the consultation, the triage form, the queue board, the live stream client and the offline rule for live-only writes
+- Angular: 64 unit tests (Vitest), including the nursing station and ward chart, the bed board, the inpatient stay, the cashier counter, the pharmacy counter and prescriptions panel, the laboratory worklist and consultation panel, the consultation, the triage form, the queue board, the live stream client and the offline rule for live-only writes
 - audit: 2 end-to-end integration with Kafka and PostgreSQL in Testcontainers
 - common: 5 audit aspect
 - billing: 5 rule tests (tariff choice, totals, change, expected cash, numbers), 7 HTTP integration (charges, issuing, split payment, unpriced charges, frozen lines, payment rules and idempotency, shift reconciliation, access, payment clearance and deferral), 1 tariff and charge consumer with Kafka

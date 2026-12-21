@@ -105,7 +105,7 @@ and the outcome.
   and its override; a controlled dose waiting for a witness, the nurse unable
   to witness their own, a witness too late. With the allergy block removed the
   test failed; the code was restored.
-- Karma: the ward chart and the station.
+- Unit tests (Vitest): the ward chart and the station.
 - Playwright `w06-nursing-observations-mar.spec.ts` (brief workflow 6), on a
   patient with no queue ticket, so the care team comes from the admission
   event over Kafka.

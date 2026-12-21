@@ -45,15 +45,15 @@ describe('AuthService and authInterceptor', () => {
   it('signs in, keeps the access token in memory and the refresh token for the tab', () => {
     auth.login({ organizationCode: 'SELAM', username: 'abebe', password: 'pw' }).subscribe();
     const req = backend.expectOne('/api/v1/auth/login');
-    expect(req.request.headers.has('Authorization')).toBeFalse();
+    expect(req.request.headers.has('Authorization')).toBe(false);
     expect(req.request.body.totpCode).toBeUndefined();
     req.flush(tokens('a1', 'r1'));
 
-    expect(auth.isAuthenticated()).toBeTrue();
+    expect(auth.isAuthenticated()).toBe(true);
     expect(auth.token).toBe('a1');
     expect(sessionStorage.getItem('selam.refresh')).toBe('r1');
-    expect(auth.hasPermission('patient.register')).toBeTrue();
-    expect(auth.hasPermission('billing.collect')).toBeFalse();
+    expect(auth.hasPermission('patient.register')).toBe(true);
+    expect(auth.hasPermission('billing.collect')).toBe(false);
   });
 
   it('adds the bearer token to platform calls only', () => {
@@ -63,7 +63,7 @@ describe('AuthService and authInterceptor', () => {
     http.get('/api/v1/patients').subscribe();
     http.get('https://elsewhere.example/x').subscribe();
     expect(backend.expectOne('/api/v1/patients').request.headers.get('Authorization')).toBe('Bearer a1');
-    expect(backend.expectOne('https://elsewhere.example/x').request.headers.has('Authorization')).toBeFalse();
+    expect(backend.expectOne('https://elsewhere.example/x').request.headers.has('Authorization')).toBe(false);
   });
 
   it('refreshes once on 401, shares the refresh between concurrent calls and retries', () => {
@@ -90,7 +90,7 @@ describe('AuthService and authInterceptor', () => {
   });
 
   it('clears the session when the refresh is refused and sends the user to sign in', () => {
-    const navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     auth.login({ organizationCode: 'SELAM', username: 'abebe', password: 'pw' }).subscribe();
     backend.expectOne('/api/v1/auth/login').flush(tokens('a1', 'r1'));
 
@@ -99,9 +99,9 @@ describe('AuthService and authInterceptor', () => {
     backend.expectOne('/api/v1/a').flush({}, { status: 401, statusText: 'Unauthorized' });
     backend.expectOne('/api/v1/auth/refresh').flush({}, { status: 401, statusText: 'Unauthorized' });
 
-    expect(failed).toBeTrue();
+    expect(failed).toBe(true);
     expect(navigate).toHaveBeenCalledWith(['/sign-in']);
-    expect(auth.isAuthenticated()).toBeFalse();
+    expect(auth.isAuthenticated()).toBe(false);
     expect(sessionStorage.getItem('selam.refresh')).toBeNull();
   });
 
@@ -140,7 +140,7 @@ describe('AuthService and authInterceptor', () => {
     const req = backend.expectOne('/api/v1/auth/logout');
     expect(req.request.headers.get('Authorization')).toBe('Bearer a1');
     req.flush({ success: true });
-    expect(auth.isAuthenticated()).toBeFalse();
+    expect(auth.isAuthenticated()).toBe(false);
     expect(sessionStorage.getItem('selam.refresh')).toBeNull();
   });
 });

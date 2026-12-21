@@ -8,11 +8,11 @@ import { LIVE_ONLY, SHOWS_OWN_ERRORS, apiInterceptor } from './api.interceptor';
 describe('apiInterceptor offline path', () => {
   let http: HttpClient;
   let backend: HttpTestingController;
-  const queue = { enqueue: jasmine.createSpy('enqueue') };
-  const notifications = jasmine.createSpyObj('NotificationService', ['info', 'error', 'warn', 'success']);
+  const queue = { enqueue: vi.fn() };
+  const notifications = { info: vi.fn(), error: vi.fn(), warn: vi.fn(), success: vi.fn() };
 
   beforeEach(() => {
-    queue.enqueue.calls.reset();
+    queue.enqueue.mockClear();
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(withInterceptors([apiInterceptor])),
@@ -39,7 +39,7 @@ describe('apiInterceptor offline path', () => {
     http.post('/api/v1/clinics/d1/queue/call-next', {}, { context }).subscribe({ error: () => (failed = true) });
     backend.expectOne('/api/v1/clinics/d1/queue/call-next').error(new ProgressEvent('error'), { status: 0 });
     expect(queue.enqueue).not.toHaveBeenCalled();
-    expect(failed).toBeTrue();
+    expect(failed).toBe(true);
     expect(notifications.error).toHaveBeenCalled();
   });
 });

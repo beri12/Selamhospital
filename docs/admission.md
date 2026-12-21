@@ -86,5 +86,5 @@ clinicians are in the patient's care team (`ADMITTED` in
 - `CareAccessIT.inpatientStays`: admitted patients are in the care team;
   thirteen hours after discharge they are not; a late transfer does not reopen
   the stay.
-- Karma: the bed board, the stay page and the consultation panel.
+- Unit tests (Vitest): the bed board, the stay page and the consultation panel.
 - Playwright `w05-inpatient-admission.spec.ts` (brief workflow 5).

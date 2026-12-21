@@ -69,7 +69,7 @@ describe('Ward chart', () => {
     const key = c.forms['o1'].key;
     c.submit(line as never);
     backend.expectOne('/api/v1/nursing/patients/p1/administrations').error(new ProgressEvent('offline'), { status: 0 });
-    expect(c.forms['o1'].key).withContext('a retry is the same dose').toBe(key);
+    expect(c.forms['o1'].key, 'a retry is the same dose').toBe(key);
 
     c.submit(line as never);
     const second = backend.expectOne('/api/v1/nursing/patients/p1/administrations');
@@ -79,7 +79,7 @@ describe('Ward chart', () => {
       { status: 409, statusText: 'Conflict' });
     fixture.detectChanges();
     expect(c.forms['o1'].needs).toBe('ALLERGY_OVERRIDE_REQUIRED');
-    expect(c.forms['o1'].key).withContext('a refused dose was not recorded').not.toBe(key);
+    expect(c.forms['o1'].key, 'a refused dose was not recorded').not.toBe(key);
     expect(fixture.nativeElement.textContent).toContain('Why give it despite the allergy');
     backend.verify();
   });
@@ -95,10 +95,10 @@ describe('Ward chart', () => {
     c.open(line as never, 'NOT_GIVEN');
     fixture.detectChanges();
     const record = Array.from(el.querySelectorAll('button')).find((b) => b.textContent?.includes('Record as not given')) as HTMLButtonElement;
-    expect(record.disabled).toBeTrue();
+    expect(record.disabled).toBe(true);
     c.forms['o1'].notGivenReason = 'REFUSED';
     fixture.detectChanges();
-    expect(record.disabled).toBeFalse();
+    expect(record.disabled).toBe(false);
 
     (Array.from(el.querySelectorAll('button')).find((b) => b.textContent?.trim() === 'Witness') as HTMLButtonElement).click();
     backend.expectOne('/api/v1/nursing/administrations/a1/witness').flush({ success: true, data: { ...awaiting.administrations[0], status: 'WITNESSED' } });
@@ -111,7 +111,7 @@ describe('Ward chart', () => {
     const fixture = open(backend);
     const el: HTMLElement = fixture.nativeElement;
     expect(el.textContent).toContain('Record observations');
-    expect(Array.from(el.querySelectorAll('button')).some((b) => b.textContent?.trim() === 'Give')).toBeFalse();
+    expect(Array.from(el.querySelectorAll('button')).some((b) => b.textContent?.trim() === 'Give')).toBe(false);
     backend.verify();
   });
 });

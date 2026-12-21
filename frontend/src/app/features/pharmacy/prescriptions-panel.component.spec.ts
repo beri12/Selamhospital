@@ -53,7 +53,7 @@ describe('PrescriptionsPanelComponent', () => {
     c.quantity = 21;
     c.prescribe();
     const placed = backend.expectOne((r) => r.method === 'POST' && r.url === '/api/v1/encounters/e1/orders');
-    expect(placed.request.body).toEqual(jasmine.objectContaining({ orderType: 'MEDICATION', itemCode: 'AMOX500', dose: '1 capsule',
+    expect(placed.request.body).toEqual(expect.objectContaining({ orderType: 'MEDICATION', itemCode: 'AMOX500', dose: '1 capsule',
       route: 'ORAL', frequency: 'Three times a day', durationDays: 7, quantity: 21, safetyOverrideReason: null }));
     placed.flush({ success: true, data: { id: 'c1', warning: null } });
 
@@ -79,7 +79,7 @@ describe('PrescriptionsPanelComponent', () => {
     fixture.detectChanges();
     expect(el.textContent).toContain('recorded anaphylaxis');
     const submit = Array.from(el.querySelectorAll('button')).find((b) => b.textContent?.includes('Prescribe with this reason'))!;
-    expect(submit.disabled).toBeTrue();
+    expect(submit.disabled).toBe(true);
 
     c.override = 'Tolerated amoxicillin in 2025';
     c.prescribe();

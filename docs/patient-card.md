@@ -168,7 +168,7 @@ field, which is ready for the next scan.
   - a late older event is ignored, and an unused event type is skipped;
   - four unreadable events go to the dead letter topic, and the event behind
     them is still applied.
-- **`code128.spec.ts` (5, Karma):** the symbol table, a hand-computed check
+- **`code128.spec.ts` (5, Vitest):** the symbol table, a hand-computed check
   symbol, layout, and refused characters, plus the QR size for a card number.
 - **Browser check** (Playwright, against the identity, organisation and
   patient services on PostgreSQL), not in CI:

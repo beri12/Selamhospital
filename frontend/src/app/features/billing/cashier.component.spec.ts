@@ -117,7 +117,7 @@ describe('CashierComponent', () => {
     c.counted = 290;
     fixture.detectChanges();
     expect(el.textContent).toContain('What explains the difference of -10.00');
-    expect(button(el, 'Close shift')!.disabled).toBeTrue();
+    expect(button(el, 'Close shift')!.disabled).toBe(true);
     c.varianceNote = 'Change given twice';
     fixture.detectChanges();
     button(el, 'Close shift')!.click();
@@ -147,7 +147,7 @@ describe('CashierComponent', () => {
     c.open('inv1');
     backend.expectOne('/api/v1/billing/invoices/inv1').flush({ success: true, data: medicines() });
     fixture.detectChanges();
-    expect(button(el, 'Defer payment')!.disabled).toBeTrue();
+    expect(button(el, 'Defer payment')!.disabled).toBe(true);
     c.deferReason = 'Emergency admission, family paying tomorrow';
     fixture.detectChanges();
     button(el, 'Defer payment')!.click();

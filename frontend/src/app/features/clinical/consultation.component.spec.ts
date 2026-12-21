@@ -57,7 +57,7 @@ function setUp(route: { id?: string; query?: Record<string, string> }, permissio
     remove: { imports: [LabOrdersPanelComponent, PrescriptionsPanelComponent] }, add: { imports: [LabPanelStub, PrescriptionsPanelStub] }
   });
   const router = TestBed.inject(Router);
-  const navigate = spyOn(router, 'navigate').and.resolveTo(true);
+  const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
   const fixture = TestBed.createComponent(ConsultationComponent);
   const backend = TestBed.inject(HttpTestingController);
   fixture.detectChanges();
@@ -112,14 +112,14 @@ describe('ConsultationComponent', () => {
       supersedesId: 'n1' };
     backend.expectOne('/api/v1/encounters/e1').flush({ success: true, data: encounter({ notes: [theirs] }) });
     fixture.detectChanges();
-    expect(c.state.HISTORY.draft).withContext('the writer keeps their text').toBe('Tight chest since 06:00. Smoker.');
+    expect(c.state.HISTORY.draft, 'the writer keeps their text').toBe('Tight chest since 06:00. Smoker.');
     expect(el.textContent).toContain('Meron Tadesse saved this section');
     expect(el.textContent).toContain('radiates to left arm');
 
     c.state.HISTORY.draft = 'Tight chest, radiates to left arm. Smoker.';
     button(el, 'Save history').click();
     const again = backend.expectOne('/api/v1/encounters/e1/notes');
-    expect(again.request.body.replaces).withContext('now knowingly replacing their version').toBe('n2');
+    expect(again.request.body.replaces, 'now knowingly replacing their version').toBe('n2');
     again.flush({ success: true, data: encounter({ notes: [{ ...theirs, id: 'n3', version: 3, content: 'Tight chest, radiates to left arm. Smoker.' }] }) });
     fixture.detectChanges();
     expect(el.textContent).toContain('Saved, version 3');
@@ -136,15 +136,15 @@ describe('ConsultationComponent', () => {
     fixture.detectChanges();
 
     const sign = () => button(el, 'Sign consultation');
-    expect(sign().disabled).withContext('not confirmed').toBeTrue();
+    expect(sign().disabled, 'not confirmed').toBe(true);
     c.confirmSign = true;
     c.state.PLAN.draft = 'Amlodipine, review in two weeks';
     fixture.detectChanges();
-    expect(sign().disabled).withContext('plan not saved').toBeTrue();
+    expect(sign().disabled, 'plan not saved').toBe(true);
     expect(el.textContent).toContain('Save or clear your changes to plan first.');
     c.state.PLAN.draft = '';
     fixture.detectChanges();
-    expect(sign().disabled).toBeFalse();
+    expect(sign().disabled).toBe(false);
     sign().click();
     const req = backend.expectOne('/api/v1/encounters/e1/sign');
     expect(req.request.body).toEqual({ confirmed: true });
@@ -154,7 +154,7 @@ describe('ConsultationComponent', () => {
 
     const text = el.textContent ?? '';
     expect(text).toContain('Signed Mon 4 Jan, 09:30 by Dr Dawit Haile');
-    expect(el.querySelector('textarea[aria-label="History"]')).withContext('no editing after signing').toBeNull();
+    expect(el.querySelector('textarea[aria-label="History"]'), 'no editing after signing').toBeNull();
     expect(button(el, 'Withdraw')).toBeUndefined();
     expect(button(el, 'Add addendum')).toBeDefined();
     backend.verify();

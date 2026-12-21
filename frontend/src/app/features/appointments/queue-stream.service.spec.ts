@@ -1,3 +1,4 @@
+import type { MockInstance } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
@@ -16,19 +17,19 @@ function streamOf(...chunks: string[]): Response {
 
 describe('QueueStreamService', () => {
   let token = 'a1';
-  const auth = { get token() { return token; }, refresh: jasmine.createSpy('refresh') };
-  let fetchSpy: jasmine.Spy;
+  const auth = { get token() { return token; }, refresh: vi.fn() };
+  let fetchSpy: MockInstance<typeof fetch>;
 
   beforeEach(() => {
     token = 'a1';
-    auth.refresh.calls.reset();
-    auth.refresh.and.callFake(() => { token = 'a2'; return of('a2'); });
+    auth.refresh.mockClear();
+    auth.refresh.mockImplementation(() => { token = 'a2'; return of('a2'); });
     TestBed.configureTestingModule({ providers: [{ provide: AuthService, useValue: auth }] });
-    fetchSpy = spyOn(window, 'fetch');
+    fetchSpy = vi.spyOn(window, 'fetch');
   });
 
   it('sends the bearer token and reports ready and changes, ignoring keep-alives', async () => {
-    fetchSpy.and.resolveTo(streamOf('event:ready\ndata:{}\n\n', ':keep-alive\n\n',
+    fetchSpy.mockResolvedValue(streamOf('event:ready\ndata:{}\n\n', ':keep-alive\n\n',
       'event:queue\ndata:{"departmentId":"d1"}\n', '\n'));
     const seen: string[] = [];
     const sub = TestBed.inject(QueueStreamService).watch('d1').subscribe((v) => seen.push(v));
@@ -36,27 +37,27 @@ describe('QueueStreamService', () => {
     sub.unsubscribe();
 
     expect(seen).toEqual(['ready', 'changed']);
-    const [url, init] = fetchSpy.calls.mostRecent().args as [string, RequestInit];
+    const [url, init] = fetchSpy.mock.lastCall! as [string, RequestInit];
     expect(url).toBe('/api/v1/clinics/d1/queue/stream');
     expect((init.headers as Record<string, string>)['Authorization']).toBe('Bearer a1');
   });
 
   it('renews the token once on a 401 and reconnects with the new one', async () => {
-    fetchSpy.and.returnValues(Promise.resolve(new Response(null, { status: 401 })),
-      Promise.resolve(streamOf('event: ready\r\ndata: {}\r\n\r\n')));
+    fetchSpy.mockResolvedValueOnce(new Response(null, { status: 401 }))
+      .mockResolvedValueOnce(streamOf('event: ready\r\ndata: {}\r\n\r\n'));
     const seen: string[] = [];
     const sub = TestBed.inject(QueueStreamService).watch('d1').subscribe((v) => seen.push(v));
     await new Promise((r) => setTimeout(r, 30));
     sub.unsubscribe();
 
     expect(auth.refresh).toHaveBeenCalledTimes(1);
-    const second = fetchSpy.calls.argsFor(1)[1] as RequestInit;
+    const second = fetchSpy.mock.calls[1][1] as RequestInit;
     expect((second.headers as Record<string, string>)['Authorization']).toBe('Bearer a2');
     expect(seen).toEqual(['ready']);
   });
 
   it('reports the stream down when it cannot connect', async () => {
-    fetchSpy.and.resolveTo(new Response(null, { status: 503 }));
+    fetchSpy.mockResolvedValue(new Response(null, { status: 503 }));
     const seen: string[] = [];
     const sub = TestBed.inject(QueueStreamService).watch('d1').subscribe((v) => seen.push(v));
     await new Promise((r) => setTimeout(r, 30));

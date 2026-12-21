@@ -76,7 +76,7 @@ describe('DispensingComponent', () => {
     backend.expectOne('/api/v1/pharmacy/prescriptions?open=true').flush({ success: true, data: QUEUE });
     fixture.detectChanges();
     expect(el.textContent).toContain('15 given');
-    expect(c.counselled).toBeFalse();
+    expect(c.counselled).toBe(false);
     backend.verify();
   });
 

@@ -50,7 +50,7 @@ describe('Bed board', () => {
   it('admits a waiting patient only to a free bed, then opens the stay', () => {
     const backend = setUp(['admission.manage']);
     const router = TestBed.inject(Router);
-    const navigate = spyOn(router, 'navigateByUrl').and.resolveTo(true);
+    const navigate = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
     const fixture = TestBed.createComponent(BedBoardComponent);
     fixture.detectChanges();
     backend.expectOne('/api/v1/wards').flush({ success: true, data: [ward] });
@@ -65,7 +65,7 @@ describe('Bed board', () => {
     (el.querySelector('[aria-label="Almaz Bekele"] button') as HTMLButtonElement).click();
     fixture.detectChanges();
     const admitButtons = Array.from(el.querySelectorAll('button')).filter((b) => b.textContent?.includes('Admit here'));
-    expect(admitButtons.length).withContext('only the free bed').toBe(1);
+    expect(admitButtons.length, 'only the free bed').toBe(1);
     expect(el.querySelector('[aria-label="Bed A1"]')?.textContent).toContain('Admit here');
     admitButtons[0].click();
     const req = backend.expectOne('/api/v1/admissions');
@@ -121,7 +121,7 @@ describe('Admission', () => {
     fixture.detectChanges();
     const el: HTMLElement = fixture.nativeElement;
     const discharge = Array.from(el.querySelectorAll('button')).find((b) => b.textContent?.includes('Discharge')) as HTMLButtonElement;
-    expect(discharge.disabled).toBeTrue();
+    expect(discharge.disabled).toBe(true);
     expect(el.textContent).toContain("Waiting for the doctor's signed summary.");
     expect(el.textContent).toContain('Waiting for billing to clear the bill.');
 
@@ -129,7 +129,7 @@ describe('Admission', () => {
       dischargeSummary: 'Improved on IV ceftriaxone.', summarySignedByName: 'Dr Abebe', clearedAt: '2027-01-06T10:00:00Z',
       clearanceBasis: 'PAID', clearanceReference: 'BOLE-INV-1', clearedByName: 'Tigist Alemu' } as never);
     fixture.detectChanges();
-    expect(discharge.disabled).toBeFalse();
+    expect(discharge.disabled).toBe(false);
     discharge.click();
     const req = backend.expectOne('/api/v1/admissions/a1/discharge');
     expect(req.request.body).toEqual({ destination: 'HOME' });

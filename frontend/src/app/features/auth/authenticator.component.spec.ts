@@ -46,7 +46,7 @@ describe('AuthenticatorComponent', () => {
   });
 
   it('shows the key, confirms the code and then has the full access', () => {
-    const navigate = spyOn(TestBed.inject(Router), 'navigateByUrl').and.resolveTo(true);
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
     const fixture = TestBed.createComponent(AuthenticatorComponent);
     fixture.detectChanges();
     const el: HTMLElement = fixture.nativeElement;
@@ -59,7 +59,7 @@ describe('AuthenticatorComponent', () => {
     expect(el.querySelector('[aria-label="Set-up key"]')!.textContent).toContain('JBSW Y3DP EHPK 3PXP JBSW');
 
     const confirm = Array.from(el.querySelectorAll('button')).find((b) => b.textContent!.includes('Confirm'))!;
-    expect(confirm.disabled).withContext('needs six digits').toBeTrue();
+    expect(confirm.disabled, 'needs six digits').toBe(true);
     fixture.componentInstance.code = '123456';
     fixture.detectChanges();
     confirm.click();
@@ -69,8 +69,8 @@ describe('AuthenticatorComponent', () => {
     backend.expectOne('/api/v1/auth/refresh').flush(tokens({
       ...restricted, roles: ['NURSE'], permissions: ['triage.record'], mfaEnrolled: true,
       mfaEnrolmentOnly: false, mfaEnrolBy: null }));
-    expect(auth.currentUser()!.mfaEnrolmentOnly).toBeFalse();
-    expect(auth.hasPermission('triage.record')).toBeTrue();
+    expect(auth.currentUser()!.mfaEnrolmentOnly).toBe(false);
+    expect(auth.hasPermission('triage.record')).toBe(true);
     expect(navigate).toHaveBeenCalledWith('/queue');
   });
 });

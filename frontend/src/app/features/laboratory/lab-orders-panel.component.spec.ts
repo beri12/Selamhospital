@@ -1,7 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
-import { TestBed, fakeAsync, tick } from '@angular/core/testing';
+import { TestBed } from '@angular/core/testing';
 import { AuthService } from '../../core/auth/auth.service';
 import { LabOrdersPanelComponent } from './lab-orders-panel.component';
 import { LabOrder } from './laboratory.models';
@@ -42,7 +42,8 @@ const button = (el: HTMLElement, text: string) =>
   Array.from(el.querySelectorAll('button')).find((b) => b.textContent?.trim() === text);
 
 describe('LabOrdersPanelComponent', () => {
-  it('orders a test from the laboratory list through the clinical service, and shows it as sent until it arrives', fakeAsync(() => {
+  it('orders a test from the laboratory list through the clinical service, and shows it as sent until it arrives', () => {
+    vi.useFakeTimers();
     const { fixture, backend, el } = setUp(['order.place', 'encounter.document']);
     backend.expectOne('/api/v1/lab/orders?encounterId=e1').flush({ success: true, data: [] });
     backend.expectOne('/api/v1/encounters/e1/orders').flush({ success: true, data: [] });
@@ -54,7 +55,7 @@ describe('LabOrdersPanelComponent', () => {
     fixture.componentInstance.place();
     const placed = backend.expectOne('/api/v1/encounters/e1/orders');
     expect(placed.request.method).toBe('POST');
-    expect(placed.request.body).toEqual(jasmine.objectContaining({ orderType: 'LABORATORY', itemCode: 'HB', itemName: 'Haemoglobin', priority: 'STAT' }));
+    expect(placed.request.body).toEqual(expect.objectContaining({ orderType: 'LABORATORY', itemCode: 'HB', itemName: 'Haemoglobin', priority: 'STAT' }));
     placed.flush({ success: true, data: { id: 'c1' } });
 
     backend.expectOne('/api/v1/lab/orders?encounterId=e1').flush({ success: true, data: [] });
@@ -63,7 +64,7 @@ describe('LabOrdersPanelComponent', () => {
     fixture.detectChanges();
     expect(el.textContent).toContain('sending to the laboratory');
 
-    tick(2000);
+    vi.advanceTimersByTime(2000);
     backend.expectOne('/api/v1/lab/orders?encounterId=e1').flush({ success: true, data: [
       released({ status: 'AWAITING_COLLECTION', releasedAt: null, results: [], awaitingReview: false })] });
     backend.expectOne('/api/v1/encounters/e1/orders').flush({ success: true, data: [
@@ -71,9 +72,9 @@ describe('LabOrdersPanelComponent', () => {
     fixture.detectChanges();
     expect(el.textContent).not.toContain('sending to the laboratory');
     expect(el.textContent).toContain('To collect');
-    tick(5000);
+    vi.advanceTimersByTime(5000);
     backend.verify();
-  }));
+  });
 
   it('shows released results with their flag in words, and records the doctor has seen them', () => {
     const { fixture, backend, el } = setUp(['order.place', 'encounter.document']);
