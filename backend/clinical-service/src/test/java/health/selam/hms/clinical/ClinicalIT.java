@@ -130,6 +130,9 @@ abstract class ClinicalIT {
 
     @BeforeEach
     void world() {
+        // One clock serves every test class in the shared context; a test that moves it must not move
+        // the next one's "now", whatever order the classes run in.
+        CLOCK.set(NOW);
         PATIENTS.down = false;
         org = UUID.randomUUID();
         bole = UUID.randomUUID();
