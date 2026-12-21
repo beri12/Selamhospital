@@ -43,6 +43,10 @@ selam-hms/
 
 ## Running it locally
 
+On Windows, or against a PostgreSQL server you already run (pgAdmin), follow
+`docs/local-setup.md`: one script creates and migrates the databases and
+starts every service.
+
 Requirements: Docker and Docker Compose, JDK 21, Maven 3.9, Node 20.
 
 ```bash
