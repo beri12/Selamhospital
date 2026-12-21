@@ -23,10 +23,9 @@ const PRIORITY_STYLE: Record<string, string> = {
  * pharmacist; the one who verified it sees why they cannot.
  */
 @Component({
-  selector: 'selam-dispensing',
-  standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink],
-  template: `
+    selector: 'selam-dispensing',
+    imports: [CommonModule, FormsModule, RouterLink],
+    template: `
     <div class="flex flex-col gap-5">
       <div class="flex flex-wrap gap-4 items-end justify-between">
         <div>

@@ -26,10 +26,9 @@ function blankTest(): TestRequest {
  * made, because orders refer to it; one no longer offered is set inactive.
  */
 @Component({
-  selector: 'selam-lab-tests',
-  standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink],
-  template: `
+    selector: 'selam-lab-tests',
+    imports: [CommonModule, FormsModule, RouterLink],
+    template: `
     <div class="flex flex-col gap-5 max-w-5xl">
       <div class="flex flex-wrap items-center gap-3">
         <h1 class="font-display text-2xl font-bold mr-auto">Laboratory tests and ranges</h1>

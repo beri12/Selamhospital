@@ -40,10 +40,9 @@ interface SectionState {
  * diagnoses and signs; after that the record only takes addenda.
  */
 @Component({
-  selector: 'selam-consultation',
-  standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, LabOrdersPanelComponent, PrescriptionsPanelComponent, BreakGlassComponent, AdmissionRequestComponent],
-  template: `
+    selector: 'selam-consultation',
+    imports: [CommonModule, FormsModule, RouterLink, LabOrdersPanelComponent, PrescriptionsPanelComponent, BreakGlassComponent, AdmissionRequestComponent],
+    template: `
     <div class="flex flex-col gap-5 max-w-5xl">
       <div class="flex flex-wrap items-center gap-3">
         <h1 class="font-display text-2xl font-bold mr-auto">Consultation</h1>

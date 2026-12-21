@@ -10,10 +10,9 @@ import { BreakGlassGrant, CareAccessService } from './care-access.service';
  * be reviewed within one working day. Nobody reviews their own.
  */
 @Component({
-  selector: 'selam-access-reviews',
-  standalone: true,
-  imports: [CommonModule, FormsModule],
-  template: `
+    selector: 'selam-access-reviews',
+    imports: [CommonModule, FormsModule],
+    template: `
     <div class="flex flex-col gap-5 max-w-4xl">
       <div class="flex flex-wrap items-center gap-3">
         <h1 class="font-display text-2xl font-bold mr-auto">Emergency access reviews</h1>

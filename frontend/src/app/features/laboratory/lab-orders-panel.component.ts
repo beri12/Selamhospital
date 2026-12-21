@@ -17,10 +17,9 @@ import { LaboratoryService } from './laboratory.service';
  * placed; until then it shows as being sent.
  */
 @Component({
-  selector: 'selam-lab-orders',
-  standalone: true,
-  imports: [CommonModule, FormsModule],
-  template: `
+    selector: 'selam-lab-orders',
+    imports: [CommonModule, FormsModule],
+    template: `
     <section class="bg-white border border-line rounded-card p-4 flex flex-col gap-3" aria-label="Laboratory">
       <h2 class="text-sm font-bold">Laboratory</h2>
       @if (error()) { <p role="alert" class="text-sm text-critical">{{ error() }}</p> }

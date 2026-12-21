@@ -11,10 +11,9 @@ import { AppointmentService, refusal } from './appointment.service';
  * clinics, and will not end a session that still has bookings after its last day.
  */
 @Component({
-  selector: 'selam-schedules',
-  standalone: true,
-  imports: [CommonModule, ReactiveFormsModule],
-  template: `
+    selector: 'selam-schedules',
+    imports: [CommonModule, ReactiveFormsModule],
+    template: `
     <div class="flex flex-col gap-5 max-w-6xl">
       <h1 class="font-display text-2xl font-bold">Clinic sessions</h1>
 

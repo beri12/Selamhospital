@@ -7,10 +7,9 @@ import { NursingService } from './nursing.service';
 
 /** Admitted patients at this facility, the highest early warning score first. */
 @Component({
-  selector: 'selam-nursing-station',
-  standalone: true,
-  imports: [CommonModule, RouterLink],
-  template: `
+    selector: 'selam-nursing-station',
+    imports: [CommonModule, RouterLink],
+    template: `
     <div class="flex flex-col gap-5 max-w-4xl">
       <h1 class="font-display text-2xl font-bold">Nursing station</h1>
       @if (error()) { <p role="alert" class="text-sm text-critical">{{ error() }}</p> }

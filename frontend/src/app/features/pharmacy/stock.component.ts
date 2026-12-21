@@ -16,10 +16,9 @@ import { PharmacyService } from './pharmacy.service';
  * controlled register.
  */
 @Component({
-  selector: 'selam-pharmacy-stock',
-  standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink],
-  template: `
+    selector: 'selam-pharmacy-stock',
+    imports: [CommonModule, FormsModule, RouterLink],
+    template: `
     <div class="flex flex-col gap-5">
       <div class="flex flex-wrap gap-4 items-end justify-between">
         <div>

@@ -24,10 +24,9 @@ const LEVEL_STYLE: Record<TriageLevel, string> = {
  * level to the queue, which reorders itself.
  */
 @Component({
-  selector: 'selam-triage',
-  standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink],
-  template: `
+    selector: 'selam-triage',
+    imports: [CommonModule, FormsModule, RouterLink],
+    template: `
     <div class="flex flex-col gap-5 max-w-5xl">
       <div class="flex flex-wrap items-center gap-3">
         <h1 class="font-display text-2xl font-bold mr-auto">Triage</h1>

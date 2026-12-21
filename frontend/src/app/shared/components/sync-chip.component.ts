@@ -8,10 +8,9 @@ import { SyncQueueService } from '../../core/sync-queue.service';
  * left the building.
  */
 @Component({
-  selector: 'selam-sync-chip',
-  standalone: true,
-  imports: [CommonModule],
-  template: `
+    selector: 'selam-sync-chip',
+    imports: [CommonModule],
+    template: `
     <span class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-bold border"
           [class]="styles()"
           [attr.aria-live]="'polite'">

@@ -16,10 +16,9 @@ import { OrganizationService } from '../../core/organization/organization.servic
  * to people who did not draft the tariff, and the server refuses it anyway.
  */
 @Component({
-  selector: 'selam-catalogue',
-  standalone: true,
-  imports: [CommonModule, ReactiveFormsModule],
-  template: `
+    selector: 'selam-catalogue',
+    imports: [CommonModule, ReactiveFormsModule],
+    template: `
     <div class="flex flex-col gap-6 max-w-6xl">
       <h1 class="font-display text-2xl font-bold">Services and prices</h1>
 

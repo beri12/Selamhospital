@@ -25,10 +25,9 @@ interface DoseForm {
  * the nurse's judgement and the facility's escalation policy decide.
  */
 @Component({
-  selector: 'selam-ward-chart',
-  standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink],
-  template: `
+    selector: 'selam-ward-chart',
+    imports: [CommonModule, FormsModule, RouterLink],
+    template: `
     <div class="flex flex-col gap-5 max-w-5xl">
       <a routerLink="/nursing" class="text-sm text-teal underline">Back to the nursing station</a>
       <h1 class="font-display text-2xl font-bold">{{ patientName() }}</h1>

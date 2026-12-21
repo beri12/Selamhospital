@@ -29,10 +29,9 @@ const TRIAGE_STYLE: Record<TriageLevel, string> = {
  * 30 seconds covers a dropped stream and a second server instance.
  */
 @Component({
-  selector: 'selam-queue-board',
-  standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink],
-  template: `
+    selector: 'selam-queue-board',
+    imports: [CommonModule, FormsModule, RouterLink],
+    template: `
     <div class="flex flex-col gap-5 max-w-6xl">
       <div class="flex flex-wrap items-end gap-3">
         <h1 class="font-display text-2xl font-bold mr-auto">Queue</h1>

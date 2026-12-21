@@ -15,10 +15,9 @@ import { AdmissionService } from './admission.service';
  * to cleaning. Each step shows who did it; nothing here is skipped.
  */
 @Component({
-  selector: 'selam-admission',
-  standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink],
-  template: `
+    selector: 'selam-admission',
+    imports: [CommonModule, FormsModule, RouterLink],
+    template: `
     <div class="flex flex-col gap-5 max-w-4xl">
       <a routerLink="/wards" class="text-sm text-teal underline">Back to the bed board</a>
       @if (error()) { <p role="alert" class="text-sm text-critical">{{ error() }}</p> }

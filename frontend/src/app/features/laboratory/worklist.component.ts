@@ -32,10 +32,9 @@ const PRIORITY_STYLE: Record<string, string> = {
  * because a scanner sends the code and Enter into whatever has it.
  */
 @Component({
-  selector: 'selam-lab-worklist',
-  standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink],
-  template: `
+    selector: 'selam-lab-worklist',
+    imports: [CommonModule, FormsModule, RouterLink],
+    template: `
     <div class="flex flex-col gap-5">
       <div class="flex flex-wrap gap-4 items-end justify-between">
         <div>

@@ -15,10 +15,9 @@ import { PatientService } from './patient.service';
  * is still being filled in, and the receptionist decides.
  */
 @Component({
-  selector: 'selam-registration',
-  standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, RouterLink],
-  templateUrl: './registration.component.html'
+    selector: 'selam-registration',
+    imports: [CommonModule, ReactiveFormsModule, RouterLink],
+    templateUrl: './registration.component.html'
 })
 export class RegistrationComponent {
   private readonly fb = inject(FormBuilder);

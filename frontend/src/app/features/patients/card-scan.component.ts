@@ -11,10 +11,9 @@ import { PatientCardService } from './patient-card.service';
  * check character, never opened as someone else.
  */
 @Component({
-  selector: 'selam-card-scan',
-  standalone: true,
-  imports: [FormsModule],
-  template: `
+    selector: 'selam-card-scan',
+    imports: [FormsModule],
+    template: `
     <form (ngSubmit)="open()" class="relative flex items-center gap-2" role="search">
       <label class="sr-only" for="card-scan">Scan or type a card number</label>
       <input #field id="card-scan" name="card" [(ngModel)]="value" autocomplete="off" spellcheck="false"

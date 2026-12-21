@@ -11,10 +11,9 @@ import { qrPath } from './qr';
  * tells a finder nothing that is not printed on it.
  */
 @Component({
-  selector: 'selam-patient-card',
-  standalone: true,
-  imports: [CommonModule],
-  template: `
+    selector: 'selam-patient-card',
+    imports: [CommonModule],
+    template: `
     <div class="patient-card" data-testid="patient-card">
       <div class="flex items-start gap-[2mm]">
         <div class="flex-1 min-w-0">
@@ -48,7 +47,7 @@ import { qrPath } from './qr';
       </div>
     </div>
   `,
-  styles: [`
+    styles: [`
     .patient-card {
       width: 85.6mm; height: 54mm; box-sizing: border-box; padding: 3mm 3.5mm;
       display: flex; flex-direction: column; background: #fff; color: #000;

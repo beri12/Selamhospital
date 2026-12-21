@@ -13,10 +13,9 @@ import { landingFor } from '../../core/auth/landing';
  * here and is not shown again.
  */
 @Component({
-  selector: 'selam-authenticator',
-  standalone: true,
-  imports: [CommonModule, FormsModule],
-  template: `
+    selector: 'selam-authenticator',
+    imports: [CommonModule, FormsModule],
+    template: `
     <section class="max-w-xl mx-auto bg-white border border-line rounded-card p-7 flex flex-col gap-4"
              aria-labelledby="authenticator-title">
       <h1 id="authenticator-title" class="text-lg font-bold">Authenticator app</h1>

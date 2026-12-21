@@ -24,10 +24,9 @@ type Tab = 'UNPAID' | 'OPEN' | 'PAID';
  * counts the drawer against what it should hold.
  */
 @Component({
-  selector: 'selam-cashier',
-  standalone: true,
-  imports: [CommonModule, FormsModule],
-  template: `
+    selector: 'selam-cashier',
+    imports: [CommonModule, FormsModule],
+    template: `
     <div class="flex flex-col gap-5">
       <div class="flex flex-wrap gap-4 items-end justify-between">
         <div>

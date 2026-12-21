@@ -20,10 +20,9 @@ function blank(): MedicineRequest {
  * list the new one and set the old one inactive.
  */
 @Component({
-  selector: 'selam-formulary',
-  standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink],
-  template: `
+    selector: 'selam-formulary',
+    imports: [CommonModule, FormsModule, RouterLink],
+    template: `
     <div class="flex flex-col gap-5">
       <div class="flex flex-wrap gap-4 items-end justify-between">
         <div>

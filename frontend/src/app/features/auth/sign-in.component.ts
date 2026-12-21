@@ -14,10 +14,9 @@ type Step = 'credentials' | 'code' | 'new-password';
  * new password when an administrator issued a temporary one.
  */
 @Component({
-  selector: 'selam-sign-in',
-  standalone: true,
-  imports: [CommonModule, ReactiveFormsModule],
-  template: `
+    selector: 'selam-sign-in',
+    imports: [CommonModule, ReactiveFormsModule],
+    template: `
     <div class="max-w-md mx-auto mt-10 bg-white border border-line rounded-[18px] p-9 flex flex-col gap-5">
       <h1 class="font-display text-2xl font-bold">
         {{ step() === 'new-password' ? 'Choose a new password' : 'Sign in' }}

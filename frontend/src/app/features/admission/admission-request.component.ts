@@ -11,10 +11,9 @@ import { AdmissionService } from './admission.service';
  * ward nurses see the request on the bed board and choose the bed.
  */
 @Component({
-  selector: 'selam-admission-request',
-  standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink],
-  template: `
+    selector: 'selam-admission-request',
+    imports: [CommonModule, FormsModule, RouterLink],
+    template: `
     <section class="bg-white border border-line rounded-card p-4 flex flex-col gap-3 text-sm" aria-label="Admission">
       <h2 class="font-bold">Admission</h2>
       @if (error()) { <p role="alert" class="text-critical">{{ error() }}</p> }

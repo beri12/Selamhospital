@@ -18,10 +18,9 @@ import { PharmacyService } from './pharmacy.service';
  * it is placed; until then it shows as being sent.
  */
 @Component({
-  selector: 'selam-prescriptions',
-  standalone: true,
-  imports: [CommonModule, FormsModule],
-  template: `
+    selector: 'selam-prescriptions',
+    imports: [CommonModule, FormsModule],
+    template: `
     <section class="bg-white border border-line rounded-card p-4 flex flex-col gap-3" aria-label="Prescriptions">
       <h2 class="text-sm font-bold">Prescriptions</h2>
       @if (error()) { <p role="alert" class="text-sm text-critical">{{ error() }}</p> }

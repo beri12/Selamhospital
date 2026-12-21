@@ -24,10 +24,9 @@ function localToday(): string {
  * service's; this screen shows its answer.
  */
 @Component({
-  selector: 'selam-appointments',
-  standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink],
-  template: `
+    selector: 'selam-appointments',
+    imports: [CommonModule, FormsModule, RouterLink],
+    template: `
     <div class="flex flex-col gap-5 max-w-6xl">
       <div class="flex flex-wrap items-end gap-3">
         <h1 class="font-display text-2xl font-bold mr-auto">Appointments</h1>

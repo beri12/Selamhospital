@@ -10,10 +10,9 @@ import { BreakGlassGrant, CareAccessService } from './care-access.service';
  * is recorded, and a medical director reviews it.
  */
 @Component({
-  selector: 'selam-break-glass',
-  standalone: true,
-  imports: [CommonModule, FormsModule],
-  template: `
+    selector: 'selam-break-glass',
+    imports: [CommonModule, FormsModule],
+    template: `
     @if (grant(); as g) {
       <p role="alert" class="text-sm font-semibold text-[#8A4A12] bg-[#FBEEE1] border border-[#EBD3B8] rounded-field px-4 py-3">
         Emergency access until {{ g.expiresAt | date: 'HH:mm' }}. Every view is recorded and will be reviewed.

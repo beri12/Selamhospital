@@ -24,10 +24,9 @@ const CARD_PRINTERS = ['RECEPTIONIST', 'MEDICAL_RECORDS', 'HOSPITAL_ADMIN'];
  * in a patient's hand is in the history below, with who printed it and why.
  */
 @Component({
-  selector: 'selam-patient-record',
-  standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, PatientCardComponent],
-  template: `
+    selector: 'selam-patient-record',
+    imports: [CommonModule, FormsModule, RouterLink, PatientCardComponent],
+    template: `
     @if (mergedFrom()) {
       <div role="status" class="mb-4 bg-[#FBEEE1] border border-[#EBD3B8] rounded-card px-4 py-3 text-sm text-[#8A4A12]">
         The card that was scanned belongs to a record merged into this one. Use this record.

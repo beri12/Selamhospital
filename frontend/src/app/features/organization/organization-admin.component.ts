@@ -18,10 +18,9 @@ const ORGANIZATION_WIDE = ['ORG_ADMIN', 'SUPER_ADMIN'];
  * are hidden for convenience, not for security.
  */
 @Component({
-  selector: 'selam-organization-admin',
-  standalone: true,
-  imports: [CommonModule, ReactiveFormsModule],
-  template: `
+    selector: 'selam-organization-admin',
+    imports: [CommonModule, ReactiveFormsModule],
+    template: `
     <div class="flex flex-col gap-6 max-w-6xl">
       <h1 class="font-display text-2xl font-bold">Organisation</h1>
 

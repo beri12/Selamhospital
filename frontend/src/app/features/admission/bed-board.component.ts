@@ -14,10 +14,9 @@ import { AdmissionService } from './admission.service';
  * of service cannot be chosen. Hospital administrators set up wards and beds.
  */
 @Component({
-  selector: 'selam-bed-board',
-  standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink],
-  template: `
+    selector: 'selam-bed-board',
+    imports: [CommonModule, FormsModule, RouterLink],
+    template: `
     <div class="flex flex-col gap-5">
       <div class="flex flex-wrap items-center gap-3">
         <h1 class="font-display text-2xl font-bold mr-auto">Wards and beds</h1>

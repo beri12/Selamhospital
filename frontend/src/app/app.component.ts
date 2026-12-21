@@ -39,10 +39,9 @@ const NAV: NavItem[] = [
  * branch.
  */
 @Component({
-  selector: 'selam-root',
-  standalone: true,
-  imports: [CommonModule, RouterOutlet, RouterLink, RouterLinkActive, SyncChipComponent, CardScanComponent],
-  template: `
+    selector: 'selam-root',
+    imports: [CommonModule, RouterOutlet, RouterLink, RouterLinkActive, SyncChipComponent, CardScanComponent],
+    template: `
     @if (auth.currentUser(); as user) {
       <div class="flex flex-wrap items-stretch min-h-screen">
         <nav aria-label="Modules"
