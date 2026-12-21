@@ -1,6 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
@@ -14,6 +14,7 @@ type Step = 'credentials' | 'code' | 'new-password';
  * new password when an administrator issued a temporary one.
  */
 @Component({
+    changeDetection: ChangeDetectionStrategy.Eager,
     selector: 'selam-sign-in',
     imports: [CommonModule, ReactiveFormsModule],
     template: `

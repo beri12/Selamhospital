@@ -1,6 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AuthService } from '../../core/auth/auth.service';
 import { FacilityDirectory } from '../../core/organization/facility-directory.service';
@@ -18,6 +18,7 @@ const ORGANIZATION_WIDE = ['ORG_ADMIN', 'SUPER_ADMIN'];
  * are hidden for convenience, not for security.
  */
 @Component({
+    changeDetection: ChangeDetectionStrategy.Eager,
     selector: 'selam-organization-admin',
     imports: [CommonModule, ReactiveFormsModule],
     template: `

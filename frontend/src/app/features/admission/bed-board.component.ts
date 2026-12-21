@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
@@ -14,6 +14,7 @@ import { AdmissionService } from './admission.service';
  * of service cannot be chosen. Hospital administrators set up wards and beds.
  */
 @Component({
+    changeDetection: ChangeDetectionStrategy.Eager,
     selector: 'selam-bed-board',
     imports: [CommonModule, FormsModule, RouterLink],
     template: `

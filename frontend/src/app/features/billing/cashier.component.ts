@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Observable } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
@@ -24,6 +24,7 @@ type Tab = 'UNPAID' | 'OPEN' | 'PAID';
  * counts the drawer against what it should hold.
  */
 @Component({
+    changeDetection: ChangeDetectionStrategy.Eager,
     selector: 'selam-cashier',
     imports: [CommonModule, FormsModule],
     template: `

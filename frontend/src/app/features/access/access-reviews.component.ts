@@ -1,6 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { AppointmentService } from '../appointments/appointment.service';
 import { BreakGlassGrant, CareAccessService } from './care-access.service';
@@ -10,6 +10,7 @@ import { BreakGlassGrant, CareAccessService } from './care-access.service';
  * be reviewed within one working day. Nobody reviews their own.
  */
 @Component({
+    changeDetection: ChangeDetectionStrategy.Eager,
     selector: 'selam-access-reviews',
     imports: [CommonModule, FormsModule],
     template: `

@@ -1,7 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { BreakGlassComponent } from '../access/break-glass.component';
 import { CARE_RELATIONSHIP_REQUIRED } from '../access/care-access.service';
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
@@ -40,6 +40,7 @@ interface SectionState {
  * diagnoses and signs; after that the record only takes addenda.
  */
 @Component({
+    changeDetection: ChangeDetectionStrategy.Eager,
     selector: 'selam-consultation',
     imports: [CommonModule, FormsModule, RouterLink, LabOrdersPanelComponent, PrescriptionsPanelComponent, BreakGlassComponent, AdmissionRequestComponent],
     template: `

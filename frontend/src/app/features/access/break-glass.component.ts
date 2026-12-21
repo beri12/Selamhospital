@@ -1,6 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, EventEmitter, Input, Output, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, EventEmitter, inject, Input, Output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { BreakGlassGrant, CareAccessService } from './care-access.service';
 
@@ -10,6 +10,7 @@ import { BreakGlassGrant, CareAccessService } from './care-access.service';
  * is recorded, and a medical director reviews it.
  */
 @Component({
+    changeDetection: ChangeDetectionStrategy.Eager,
     selector: 'selam-break-glass',
     imports: [CommonModule, FormsModule],
     template: `

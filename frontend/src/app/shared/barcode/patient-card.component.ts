@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, Input, computed, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, Input, signal } from '@angular/core';
 import { PatientCard } from '../../features/patients/card.models';
 import { code128Path } from './code128';
 import { qrPath } from './qr';
@@ -11,6 +11,7 @@ import { qrPath } from './qr';
  * tells a finder nothing that is not printed on it.
  */
 @Component({
+    changeDetection: ChangeDetectionStrategy.Eager,
     selector: 'selam-patient-card',
     imports: [CommonModule],
     template: `

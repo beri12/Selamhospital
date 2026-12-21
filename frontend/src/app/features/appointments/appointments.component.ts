@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Observable, forkJoin, of } from 'rxjs';
@@ -24,6 +24,7 @@ function localToday(): string {
  * service's; this screen shows its answer.
  */
 @Component({
+    changeDetection: ChangeDetectionStrategy.Eager,
     selector: 'selam-appointments',
     imports: [CommonModule, FormsModule, RouterLink],
     template: `

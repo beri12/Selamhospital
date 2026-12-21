@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, OnInit, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AppointmentService, refusal } from '../appointments/appointment.service';
 import { Inpatient, RISK_TEXT, Risk } from './nursing.models';
@@ -7,6 +7,7 @@ import { NursingService } from './nursing.service';
 
 /** Admitted patients at this facility, the highest early warning score first. */
 @Component({
+    changeDetection: ChangeDetectionStrategy.Eager,
     selector: 'selam-nursing-station',
     imports: [CommonModule, RouterLink],
     template: `

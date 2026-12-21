@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { SyncQueueService } from '../../core/sync-queue.service';
 
 /**
@@ -8,6 +8,7 @@ import { SyncQueueService } from '../../core/sync-queue.service';
  * left the building.
  */
 @Component({
+    changeDetection: ChangeDetectionStrategy.Eager,
     selector: 'selam-sync-chip',
     imports: [CommonModule],
     template: `

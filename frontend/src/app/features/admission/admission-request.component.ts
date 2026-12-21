@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, Input, OnChanges, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, Input, OnChanges, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { refusal } from '../appointments/appointment.service';
@@ -11,6 +11,7 @@ import { AdmissionService } from './admission.service';
  * ward nurses see the request on the bed board and choose the bed.
  */
 @Component({
+    changeDetection: ChangeDetectionStrategy.Eager,
     selector: 'selam-admission-request',
     imports: [CommonModule, FormsModule, RouterLink],
     template: `

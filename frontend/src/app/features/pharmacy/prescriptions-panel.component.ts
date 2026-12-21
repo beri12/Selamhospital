@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, Input, OnChanges, OnDestroy, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, Input, OnChanges, OnDestroy, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { AuthService } from '../../core/auth/auth.service';
 import { dayAndTime } from '../appointments/appointment.models';
@@ -18,6 +18,7 @@ import { PharmacyService } from './pharmacy.service';
  * it is placed; until then it shows as being sent.
  */
 @Component({
+    changeDetection: ChangeDetectionStrategy.Eager,
     selector: 'selam-prescriptions',
     imports: [CommonModule, FormsModule],
     template: `

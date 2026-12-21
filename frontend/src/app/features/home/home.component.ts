@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { AuthService } from '../../core/auth/auth.service';
 
 /**
@@ -6,6 +6,7 @@ import { AuthService } from '../../core/auth/auth.service';
  * so plainly instead of showing an empty dashboard.
  */
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'selam-home',
   standalone: true,
   template: `

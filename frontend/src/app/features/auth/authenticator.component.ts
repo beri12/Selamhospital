@@ -1,6 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { AuthService, TotpEnrolment } from '../../core/auth/auth.service';
@@ -13,6 +13,7 @@ import { landingFor } from '../../core/auth/landing';
  * here and is not shown again.
  */
 @Component({
+    changeDetection: ChangeDetectionStrategy.Eager,
     selector: 'selam-authenticator',
     imports: [CommonModule, FormsModule],
     template: `

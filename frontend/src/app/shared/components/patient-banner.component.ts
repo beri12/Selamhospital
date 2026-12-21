@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, Input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Input } from '@angular/core';
 import { Patient } from '../models/api.models';
 
 /**
@@ -8,6 +8,7 @@ import { Patient } from '../models/api.models';
  * the eye reaches.
  */
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'selam-patient-banner',
   standalone: true,
   imports: [CommonModule],

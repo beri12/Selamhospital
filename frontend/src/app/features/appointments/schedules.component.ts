@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, OnInit, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Clinic, CreateSchedule, Doctor, Schedule, WEEKDAYS, Weekday, words } from './appointment.models';
 import { AppointmentService, refusal } from './appointment.service';
@@ -11,6 +11,7 @@ import { AppointmentService, refusal } from './appointment.service';
  * clinics, and will not end a session that still has bookings after its last day.
  */
 @Component({
+    changeDetection: ChangeDetectionStrategy.Eager,
     selector: 'selam-schedules',
     imports: [CommonModule, ReactiveFormsModule],
     template: `

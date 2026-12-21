@@ -1,6 +1,6 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { Component, Input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Input, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
@@ -11,14 +11,14 @@ import { LabOrdersPanelComponent } from '../laboratory/lab-orders-panel.componen
 import { PrescriptionsPanelComponent } from '../pharmacy/prescriptions-panel.component';
 
 /** The laboratory and prescription panels have their own specs; here they only have to be placed with the encounter. */
-@Component({ selector: 'selam-lab-orders', standalone: true, template: '' })
+@Component({ changeDetection: ChangeDetectionStrategy.Eager, selector: 'selam-lab-orders', standalone: true, template: '' })
 class LabPanelStub {
   @Input() encounterId!: string;
   @Input() open = false;
   @Input() zone: string | undefined;
 }
 
-@Component({ selector: 'selam-prescriptions', standalone: true, template: '' })
+@Component({ changeDetection: ChangeDetectionStrategy.Eager, selector: 'selam-prescriptions', standalone: true, template: '' })
 class PrescriptionsPanelStub {
   @Input() encounterId!: string;
   @Input() open = false;

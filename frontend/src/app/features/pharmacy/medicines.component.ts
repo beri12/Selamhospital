@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { refusal } from '../appointments/appointment.service';
@@ -20,6 +20,7 @@ function blank(): MedicineRequest {
  * list the new one and set the old one inactive.
  */
 @Component({
+    changeDetection: ChangeDetectionStrategy.Eager,
     selector: 'selam-formulary',
     imports: [CommonModule, FormsModule, RouterLink],
     template: `

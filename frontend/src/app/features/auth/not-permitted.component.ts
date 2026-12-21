@@ -1,8 +1,9 @@
 import { CommonModule } from '@angular/common';
-import { Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component } from '@angular/core';
 
 /** The blocked state from the design canvas, with the route out rather than a dead end. */
 @Component({
+    changeDetection: ChangeDetectionStrategy.Eager,
     selector: 'selam-not-permitted',
     imports: [CommonModule],
     template: `
