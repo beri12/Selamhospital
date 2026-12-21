@@ -1,5 +1,5 @@
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
-import { APP_INITIALIZER, ApplicationConfig, provideZoneChangeDetection } from '@angular/core';
+import { ApplicationConfig, inject, provideAppInitializer, provideZoneChangeDetection } from '@angular/core';
 import { provideRouter, withComponentInputBinding } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { AuthService } from './core/auth/auth.service';
@@ -7,16 +7,12 @@ import { authInterceptor } from './core/auth/auth.interceptor';
 import { apiInterceptor } from './core/http/api.interceptor';
 import { routes } from './app.routes';
 
-/** A reload restores the session from the refresh token before the first route is resolved. */
-function restoreSession(auth: AuthService) {
-  return () => firstValueFrom(auth.restore());
-}
-
 export const appConfig: ApplicationConfig = {
   providers: [
     provideZoneChangeDetection({ eventCoalescing: true }),
     provideRouter(routes, withComponentInputBinding()),
     provideHttpClient(withInterceptors([apiInterceptor, authInterceptor])),
-    { provide: APP_INITIALIZER, multi: true, useFactory: restoreSession, deps: [AuthService] }
+    // A reload restores the session from the refresh token before the first route is resolved.
+    provideAppInitializer(() => firstValueFrom(inject(AuthService).restore()))
   ]
 };
