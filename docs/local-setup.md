@@ -27,6 +27,23 @@ Not checked on Windows itself, and the Android emulator has not been run.
 
 Maven is not needed: `backend\mvnw.cmd` downloads it.
 
+**Disk space:** about 6 GB in all. That's the Maven libraries (1.3 GB), the
+built backend (1.1 GB), the frontend with Playwright's browser (0.7 GB), Kafka
+and Redis in Docker (0.5 GB) and Flutter (2.5 GB). Keep at least 10 GB free. A
+full drive shows as "There is not enough space on the disk" in the build. To
+use another drive, clone the repository there and move the Maven and npm
+caches too. Open a new PowerShell window afterwards:
+
+```powershell
+[Environment]::SetEnvironmentVariable("MAVEN_USER_HOME", "D:\m2", "User")
+[Environment]::SetEnvironmentVariable("MAVEN_OPTS", "-Dmaven.repo.local=D:\m2\repository", "User")
+npm config set cache D:\npm-cache
+```
+
+The local script follows `-Dmaven.repo.local` in `MAVEN_OPTS`. Docker Desktop
+keeps its images on C: unless you change Settings, Resources, Disk image
+location.
+
 ## 1. The code
 
 ```powershell

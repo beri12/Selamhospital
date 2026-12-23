@@ -138,7 +138,10 @@ function Up {
     New-Item -ItemType Directory -Force -Path $Logs, $Pids, $Keys | Out-Null
 
     # 1. The databases, through the PostgreSQL JDBC driver the backend build downloaded.
-    $repo = Join-Path (Join-Path $HOME '.m2') 'repository/org/postgresql/postgresql'
+    # The Maven repository is ~/.m2/repository unless MAVEN_OPTS moves it with -Dmaven.repo.local=...
+    $m2 = Join-Path (Join-Path $HOME '.m2') 'repository'
+    if ($env:MAVEN_OPTS -match '-Dmaven\.repo\.local=("?)([^"\s]+)\1') { $m2 = $Matches[2] }
+    $repo = Join-Path $m2 'org/postgresql/postgresql'
     $driver = Get-ChildItem $repo -Recurse -Filter 'postgresql-*.jar' -ErrorAction SilentlyContinue |
               Where-Object { $_.Name -notmatch 'sources|javadoc' } | Sort-Object FullName | Select-Object -Last 1
     if (-not $driver) { throw "no PostgreSQL driver under $repo. Build the backend first: cd backend; .\mvnw.cmd -B install -DskipTests" }
