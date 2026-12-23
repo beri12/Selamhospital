@@ -59,7 +59,7 @@ Once this branch is merged, use `main` instead.
 
 ```powershell
 cd backend
-.\mvnw.cmd -B install -DskipTests
+.\mvnw.cmd -B package -DskipTests
 cd ..
 ```
 

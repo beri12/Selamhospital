@@ -10,7 +10,7 @@
   status  shows which services are running.
 
   Needs: JDK 21, Docker Desktop running, PostgreSQL 14 or newer, and the jars built first:
-      cd backend; .\mvnw.cmd -B install -DskipTests
+      cd backend; .\mvnw.cmd -B package -DskipTests
 
   The PostgreSQL password is read from SELAM_PG_PASSWORD, or asked for. It is never written to disk.
   Logs, process ids and the local signing keys go in .local\ at the repository root, which git ignores.
@@ -123,7 +123,7 @@ function Up {
         Write-Warning "The folder path '$Root' has a character (such as a bracket) that Windows batch files misread, so backend\mvnw.cmd may fail. A path such as C:\dev\Selamhospital avoids it."
     }
     foreach ($s in $Services) {
-        if (-not (Test-Path (Jar $s))) { throw "missing $(Jar $s). Build the backend first: cd backend; .\mvnw.cmd -B install -DskipTests" }
+        if (-not (Test-Path (Jar $s))) { throw "missing $(Jar $s). Build the backend first: cd backend; .\mvnw.cmd -B package -DskipTests" }
     }
     Get-Command java -ErrorAction Stop | Out-Null
     Get-Command docker -ErrorAction Stop | Out-Null
@@ -144,7 +144,7 @@ function Up {
     $repo = Join-Path $m2 'org/postgresql/postgresql'
     $driver = Get-ChildItem $repo -Recurse -Filter 'postgresql-*.jar' -ErrorAction SilentlyContinue |
               Where-Object { $_.Name -notmatch 'sources|javadoc' } | Sort-Object FullName | Select-Object -Last 1
-    if (-not $driver) { throw "no PostgreSQL driver under $repo. Build the backend first: cd backend; .\mvnw.cmd -B install -DskipTests" }
+    if (-not $driver) { throw "no PostgreSQL driver under $repo. Build the backend first: cd backend; .\mvnw.cmd -B package -DskipTests" }
     $jdbc = "jdbc:postgresql://${PgHost}:$PgPort"
     $env:SELAM_PG_PASSWORD = $password
     try {
