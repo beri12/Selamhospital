@@ -82,7 +82,9 @@ function Start-Service-Jar($name, [hashtable]$vars) {
     foreach ($k in $vars.Keys) { Set-Item "env:$k" $vars[$k] }
     try {
         $out = Join-Path $Logs "$name.log"
-        $javaArgs = @($JavaOptions.Split(' ', [StringSplitOptions]::RemoveEmptyEntries)) + @('-jar', (Jar $name))
+        # Start-Process joins its arguments with spaces and quotes none of them, so a folder path with a
+        # space in it would split the jar path in two; it is quoted here.
+        $javaArgs = @($JavaOptions.Split(' ', [StringSplitOptions]::RemoveEmptyEntries)) + @('-jar', ('"' + (Jar $name) + '"'))
         $start = @{ FilePath = 'java'; ArgumentList = $javaArgs; PassThru = $true
                     RedirectStandardOutput = $out; RedirectStandardError = (Join-Path $Logs "$name.err.log") }
         if ($OnWindows) { $start.WindowStyle = 'Hidden' }
@@ -117,6 +119,9 @@ function Wait-Started {
 }
 
 function Up {
+    if ($Root -match '[()&^%!]') {
+        Write-Warning "The folder path '$Root' has a character (such as a bracket) that Windows batch files misread, so backend\mvnw.cmd may fail. A path such as C:\dev\Selamhospital avoids it."
+    }
     foreach ($s in $Services) {
         if (-not (Test-Path (Jar $s))) { throw "missing $(Jar $s). Build the backend first: cd backend; .\mvnw.cmd -B install -DskipTests" }
     }
