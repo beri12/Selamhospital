@@ -37,10 +37,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with: { node-version: '20', cache: npm, cache-dependency-path: frontend/package-lock.json }
+        # Angular 22 needs Node 22.22.3 or newer.
+        with: { node-version: '22', cache: npm, cache-dependency-path: frontend/package-lock.json }
       - run: cd frontend && npm ci
       - run: cd frontend && npm run lint
-      - run: cd frontend && npm run test -- --watch=false --browsers=ChromeHeadless
+      - run: cd frontend && npm run test -- --watch=false
       - run: cd frontend && npm run build
 
   mobile:
@@ -48,13 +49,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
-        with: { flutter-version: '3.24.x', channel: stable, cache: true }
-      - run: dart pub global activate melos
+        with: { flutter-version: '3.50.x', channel: stable, cache: true }
+      # melos 7 and later read a pub workspace, not melos.yaml.
+      - run: dart pub global activate melos 6.3.3
       - run: cd mobile && melos bootstrap
       - run: cd mobile && melos run analyze
       - run: cd mobile && melos run test
-      - name: Build the patient APK
-        run: cd mobile/apps/selam_patient && flutter build apk --debug
+      # The patient application has no Android project yet. The nurse
+      # applications' web builds compile each whole app, renderer included.
+      - name: Build the nurse application for the web
+        run: cd mobile/apps/selam_nurse && flutter build web --release --no-web-resources-cdn --dart-define=SELAM_GATEWAY=
+      - name: Build the doctor application for the web
+        run: cd mobile/apps/selam_doctor && flutter build web --release --no-web-resources-cdn --dart-define=SELAM_GATEWAY=
       - name: Check no clinical rule was reimplemented in a screen
         run: |
           # Scoring and result presentation live in selam_core. A copy in an
@@ -78,6 +84,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        # The secret scan reads every commit of a pull request, so it needs the history.
+        with: { fetch-depth: 0 }
       - name: Secret scan
         uses: gitleaks/gitleaks-action@v2
         env: { GITHUB_TOKEN: '${{ secrets.GITHUB_TOKEN }}' }

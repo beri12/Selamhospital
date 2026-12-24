@@ -27,12 +27,20 @@ spring:
       retries: 10
       properties:
         enable.idempotence: true
+        max.block.ms: ${KAFKA_MAX_BLOCK_MS:2000}
         max.in.flight.requests.per.connection: 1
+    consumer:
+      group-id: patient-service
+      auto-offset-reset: earliest
+      enable-auto-commit: false
   security:
     oauth2:
       resourceserver:
         jwt:
-          issuer-uri: ${JWT_ISSUER_URI:http://localhost:8090/realms/selam}
+          # Tokens are issued by the identity service. Keys come from its key set;
+          # the issuer claim must match exactly.
+          jwk-set-uri: ${JWT_JWK_SET_URI:http://localhost:8081/.well-known/jwks.json}
+          issuer-uri: ${JWT_ISSUER:http://localhost:8081}
 
 server:
   port: ${SERVER_PORT:8082}
@@ -44,6 +52,10 @@ selam:
   events:
     topic-prefix: selam
     publish-interval-ms: 2000
+  facilities:
+    # Keep a copy of the organisation's facilities from selam.facility
+    # (health.selam.hms.common.facility). Needs the facility_reference table.
+    reference: true
   facility-mode: ${FACILITY_MODE:cloud}
 
 management:

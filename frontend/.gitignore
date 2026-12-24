@@ -1,0 +1,7 @@
+node_modules/
+dist/
+out-tsc/
+.angular/
+e2e/.stack/
+test-results/
+playwright-report/

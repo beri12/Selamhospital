@@ -1,0 +1,28 @@
+name: selam_nurse
+description: Selam HMS for ward nurses, with observations and the medication administration record.
+version: 1.0.0+1
+publish_to: none
+
+environment:
+  sdk: ">=3.4.0 <4.0.0"
+  flutter: ">=3.47.0"
+
+dependencies:
+  dio: ^5.7.0
+  flutter:
+    sdk: flutter
+  flutter_secure_storage: ^9.2.2
+  material_ui: ^1.14.0
+  selam_core:
+    path: ../../packages/selam_core
+  selam_ui:
+    path: ../../packages/selam_ui
+  uuid: ^4.5.1
+
+dev_dependencies:
+  flutter_lints: ^4.0.0
+  flutter_test:
+    sdk: flutter
+
+flutter:
+  uses-material-design: true

@@ -84,12 +84,8 @@ public class DuplicateDetectionService {
     }
 
     /** Ethiopian numbers are written with and without the country code, so compare the last nine digits. */
-    static String normalisePhone(String raw) {
-        if (raw == null || raw.isBlank()) {
-            return null;
-        }
-        String digits = raw.replaceAll("[^0-9]", "");
-        return digits.length() <= 9 ? digits : digits.substring(digits.length() - 9);
+    public static String normalisePhone(String raw) {
+        return Patient.normalisePhone(raw);
     }
 
     private static String blankToNull(String value) {

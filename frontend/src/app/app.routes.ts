@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
-import { roleGuard } from './core/auth/role.guard';
+import { anonymousOnly, permissionGuard, roleGuard, signedIn } from './core/auth/role.guard';
+import { landingRedirect } from './core/auth/landing.guard';
 
 /**
  * Each role lands where its work is, which is what the role map on the design
@@ -7,33 +8,134 @@ import { roleGuard } from './core/auth/role.guard';
  * technician on the sample worklist.
  */
 export const routes: Routes = [
-  { path: '', pathMatch: 'full', redirectTo: 'reception' },
+  { path: '', pathMatch: 'full', canActivate: [landingRedirect], children: [] },
 
   {
+    path: 'home',
+    canActivate: [roleGuard()],
+    loadComponent: () => import('./features/home/home.component').then((m) => m.HomeComponent)
+  },
+  {
     path: 'reception',
-    canActivate: [roleGuard('RECEPTIONIST', 'HOSPITAL_ADMIN')],
+    canActivate: [roleGuard('RECEPTIONIST', 'HOSPITAL_ADMIN', 'BRANCH_ADMIN', 'ORG_ADMIN', 'SUPER_ADMIN')],
     loadComponent: () =>
       import('./features/reception/registration.component').then((m) => m.RegistrationComponent)
   },
   {
+    path: 'patients/:id',
+    canActivate: [permissionGuard('patient.read')],
+    loadComponent: () =>
+      import('./features/patients/patient-record.component').then((m) => m.PatientRecordComponent)
+  },
+  {
     path: 'queue',
-    canActivate: [roleGuard('RECEPTIONIST', 'NURSE', 'DOCTOR')],
+    canActivate: [permissionGuard('queue.manage', 'queue.call', 'triage.record')],
     loadComponent: () =>
       import('./features/reception/queue-board.component').then((m) => m.QueueBoardComponent)
   },
   {
-    path: 'consultation/:encounterId',
-    canActivate: [roleGuard('DOCTOR')],
+    path: 'appointments',
+    canActivate: [permissionGuard('appointment.manage', 'queue.manage')],
     loadComponent: () =>
-      import('./features/clinical/consultation.component').then((m) => m.ConsultationComponent)
+      import('./features/appointments/appointments.component').then((m) => m.AppointmentsComponent)
+  },
+  {
+    path: 'clinic-sessions',
+    canActivate: [permissionGuard('schedule.manage')],
+    loadComponent: () => import('./features/appointments/schedules.component').then((m) => m.SchedulesComponent)
+  },
+  {
+    path: 'triage',
+    canActivate: [permissionGuard('triage.record')],
+    loadComponent: () => import('./features/triage/triage.component').then((m) => m.TriageComponent)
+  },
+  {
+    path: 'consultation',
+    canActivate: [permissionGuard('encounter.document')],
+    loadComponent: () => import('./features/clinical/consultation.component').then((m) => m.ConsultationComponent)
+  },
+  {
+    path: 'consultation/:encounterId',
+    canActivate: [permissionGuard('encounter.document')],
+    loadComponent: () => import('./features/clinical/consultation.component').then((m) => m.ConsultationComponent)
   },
   {
     path: 'laboratory',
-    canActivate: [roleGuard('LAB_TECHNICIAN', 'PATHOLOGIST')],
+    canActivate: [permissionGuard('lab.collect', 'lab.process', 'lab.verify')],
     loadComponent: () =>
       import('./features/laboratory/worklist.component').then((m) => m.WorklistComponent)
   },
-  { path: 'sign-in', loadComponent: () => import('./features/auth/sign-in.component').then((m) => m.SignInComponent) },
+  {
+    path: 'laboratory/tests',
+    canActivate: [permissionGuard('lab.catalogue.manage')],
+    loadComponent: () => import('./features/laboratory/lab-tests.component').then((m) => m.LabTestsComponent)
+  },
+  {
+    path: 'pharmacy',
+    canActivate: [permissionGuard('pharmacy.dispense')],
+    loadComponent: () => import('./features/pharmacy/dispensing.component').then((m) => m.DispensingComponent)
+  },
+  {
+    path: 'pharmacy/stock',
+    canActivate: [permissionGuard('stock.manage', 'pharmacy.dispense')],
+    loadComponent: () => import('./features/pharmacy/stock.component').then((m) => m.StockComponent)
+  },
+  {
+    path: 'pharmacy/medicines',
+    canActivate: [permissionGuard('formulary.manage')],
+    loadComponent: () => import('./features/pharmacy/medicines.component').then((m) => m.MedicinesComponent)
+  },
+  {
+    path: 'billing',
+    canActivate: [permissionGuard('billing.collect', 'billing.invoice')],
+    loadComponent: () => import('./features/billing/cashier.component').then((m) => m.CashierComponent)
+  },
+  {
+    path: 'wards',
+    canActivate: [permissionGuard('admission.manage', 'admission.request', 'ward.manage', 'billing.collect', 'billing.approve')],
+    loadComponent: () => import('./features/admission/bed-board.component').then((m) => m.BedBoardComponent)
+  },
+  {
+    path: 'admissions/:id',
+    canActivate: [permissionGuard('admission.manage', 'admission.request', 'encounter.document', 'ward.manage', 'billing.collect', 'billing.approve')],
+    loadComponent: () => import('./features/admission/admission.component').then((m) => m.AdmissionComponent)
+  },
+  {
+    path: 'nursing',
+    canActivate: [permissionGuard('observation.record', 'medication.administer')],
+    loadComponent: () => import('./features/nursing/nursing-station.component').then((m) => m.NursingStationComponent)
+  },
+  {
+    path: 'nursing/patients/:patientId',
+    canActivate: [permissionGuard('observation.record', 'medication.administer', 'encounter.document')],
+    loadComponent: () => import('./features/nursing/ward-chart.component').then((m) => m.WardChartComponent)
+  },
+  {
+    path: 'organisation',
+    canActivate: [permissionGuard('facility.manage')],
+    loadComponent: () =>
+      import('./features/organization/organization-admin.component').then((m) => m.OrganizationAdminComponent)
+  },
+  {
+    path: 'catalogue',
+    canActivate: [permissionGuard('tariff.manage', 'billing.approve')],
+    loadComponent: () => import('./features/organization/catalogue.component').then((m) => m.CatalogueComponent)
+  },
+  {
+    path: 'sign-in',
+    canActivate: [anonymousOnly],
+    loadComponent: () => import('./features/auth/sign-in.component').then((m) => m.SignInComponent)
+  },
+  {
+    path: 'access-reviews',
+    canActivate: [permissionGuard('access.review')],
+    loadComponent: () => import('./features/access/access-reviews.component').then((m) => m.AccessReviewsComponent)
+  },
+  {
+    path: 'account/authenticator',
+    canActivate: [signedIn],
+    loadComponent: () => import('./features/auth/authenticator.component').then((m) => m.AuthenticatorComponent)
+  },
   { path: 'not-permitted', loadComponent: () => import('./features/auth/not-permitted.component').then((m) => m.NotPermittedComponent) },
-  { path: '**', redirectTo: 'reception' }
+  { path: '**', redirectTo: '' }
 ];

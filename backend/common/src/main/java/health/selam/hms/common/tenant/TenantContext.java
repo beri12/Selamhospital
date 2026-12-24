@@ -38,7 +38,9 @@ public final class TenantContext {
 
     public static boolean canAccessFacility(UUID facilityId) {
         Principal p = require();
-        return p.breakGlass() || p.allowedFacilities().contains(facilityId);
+        // Break-glass opens one patient's record at the facility being worked at (clinical
+        // service, CareAccess); it never opens another facility.
+        return p.allowedFacilities().contains(facilityId);
     }
 
     public static void clear() {

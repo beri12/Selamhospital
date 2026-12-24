@@ -7,6 +7,10 @@ import health.selam.hms.common.error.NotFoundException;
 import health.selam.hms.common.outbox.OutboxRecorder;
 import health.selam.hms.common.tenant.TenantContext;
 import health.selam.hms.patient.domain.IdentifierType;
+import health.selam.hms.common.facility.FacilityReference;
+import health.selam.hms.common.facility.FacilityReferences;
+import health.selam.hms.patient.domain.MasterIdentifier;
+import health.selam.hms.patient.repository.PatientIdentifierRepository;
 import health.selam.hms.patient.domain.Patient;
 import health.selam.hms.patient.domain.PatientIdentifier;
 import health.selam.hms.patient.domain.PatientStatus;
@@ -17,7 +21,10 @@ import health.selam.hms.patient.dto.RegisterPatientRequest;
 import health.selam.hms.patient.dto.UpdatePatientRequest;
 import health.selam.hms.patient.event.PatientEvents;
 import health.selam.hms.patient.repository.PatientRepository;
+import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
+import health.selam.hms.patient.dto.PatientSummary;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -35,11 +42,17 @@ public class PatientService {
     private final DuplicateDetectionService duplicates;
     private final MedicalRecordNumberGenerator mrnGenerator;
     private final OutboxRecorder outbox;
+    private final PatientIdentifierRepository identifiers;
+    private final FacilityReferences facilities;
 
     public PatientService(PatientRepository repository,
                           DuplicateDetectionService duplicates,
                           MedicalRecordNumberGenerator mrnGenerator,
-                          OutboxRecorder outbox) {
+                          OutboxRecorder outbox,
+                          PatientIdentifierRepository identifiers,
+                          FacilityReferences facilities) {
+        this.identifiers = identifiers;
+        this.facilities = facilities;
         this.repository = repository;
         this.duplicates = duplicates;
         this.mrnGenerator = mrnGenerator;
@@ -57,7 +70,12 @@ public class PatientService {
     public PatientResponse register(RegisterPatientRequest request, boolean acceptPossibleDuplicate) {
         TenantContext.Principal principal = TenantContext.require();
         UUID facilityId = request.primaryFacilityId() != null ? request.primaryFacilityId() : principal.facilityId();
+        if (facilityId == null) {
+            throw new ConflictException("NO_FACILITY_SELECTED", "Choose the facility you are working at first.");
+        }
         requireFacilityAccess(facilityId);
+        FacilityReference facility = facilities.requireOpen(principal.organizationId(), facilityId,
+                "Patients cannot be registered there.");
 
         List<DuplicateCandidate> candidates = duplicates.findCandidates(principal.organizationId(), request);
         boolean strongMatch = candidates.stream().anyMatch(c -> c.scorePercent() >= 85);
@@ -73,8 +91,8 @@ public class PatientService {
                 request.dateOfBirth(), request.dateOfBirthEstimated(), request.sex(),
                 request.phone(), request.email(), request.nationalIdentifier(), request.preferredLanguage());
 
-        String mrn = mrnGenerator.next(facilityId, "MRN");
-        String master = "SLM-" + patientId.toString().substring(0, 8).toUpperCase();
+        String mrn = mrnGenerator.next(facilityId, facility.code());
+        String master = unusedMasterIdentifier();
         patient.addIdentifier(new PatientIdentifier(UUID.randomUUID(), facilityId, IdentifierType.MRN, mrn));
         patient.addIdentifier(new PatientIdentifier(UUID.randomUUID(), null, IdentifierType.MASTER, master));
         if (request.nationalIdentifier() != null && !request.nationalIdentifier().isBlank()) {
@@ -100,6 +118,20 @@ public class PatientService {
                     "This record belongs to another branch. Ask for cross branch access or use break glass.");
         }
         return PatientResponse.from(patient);
+    }
+
+    /**
+     * Patients by identifier, for lists such as a day's appointments. The
+     * branch rule applies to each: a record the user cannot read comes back
+     * restricted. Identifiers of another organisation, or none, are left out.
+     */
+    @Transactional(readOnly = true)
+    public List<PatientSummary> summaries(Collection<UUID> ids) {
+        LocalDate today = LocalDate.now();
+        return repository.findByOrganizationIdAndIdIn(TenantContext.organizationId(), ids).stream()
+                .map(p -> p.getPrimaryFacilityId() != null && !TenantContext.canAccessFacility(p.getPrimaryFacilityId())
+                        ? PatientSummary.restricted(p.getId()) : PatientSummary.of(p, today))
+                .toList();
     }
 
     @Transactional(readOnly = true)
@@ -152,6 +184,22 @@ public class PatientService {
 
         log.info("Merged patient {} into {} by {}", duplicate.getId(), surviving.getId(), principal.userId());
         return PatientResponse.from(surviving);
+    }
+
+    /**
+     * A fresh master identifier. Collisions are vanishingly rare (one in a
+     * trillion per draw at first), but the value is printed on a card for life,
+     * so it is checked rather than assumed. The unique index is the final guard.
+     */
+    private String unusedMasterIdentifier() {
+        for (int attempt = 0; attempt < 5; attempt++) {
+            String candidate = MasterIdentifier.generate();
+            if (!identifiers.existsByIdentifierTypeAndIdentifierValueAndFacilityIdIsNull(
+                    IdentifierType.MASTER, candidate)) {
+                return candidate;
+            }
+        }
+        throw new IllegalStateException("No unused master identifier after five draws");
     }
 
     private Patient load(UUID patientId) {

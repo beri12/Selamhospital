@@ -54,6 +54,10 @@ public class Patient {
     @Column(name = "phone", length = 30)
     private String phone;
 
+    /** Last nine digits of the phone, kept for duplicate matching. */
+    @Column(name = "phone_normalized", length = 30)
+    private String phoneNormalized;
+
     @Column(name = "email", length = 255)
     private String email;
 
@@ -105,7 +109,7 @@ public class Patient {
         p.dateOfBirth = dateOfBirth;
         p.dateOfBirthEstimated = estimated;
         p.sex = sex;
-        p.phone = phone;
+        p.setPhone(phone);
         p.email = email;
         p.nationalIdentifier = nationalIdentifier;
         p.preferredLanguage = language;
@@ -130,7 +134,7 @@ public class Patient {
         this.firstName = firstName;
         this.middleName = middleName;
         this.lastName = lastName;
-        this.phone = phone;
+        setPhone(phone);
         this.email = email;
         this.preferredLanguage = language;
         this.updatedAt = Instant.now();
@@ -143,6 +147,23 @@ public class Patient {
         this.mergedIntoId = survivingPatientId;
         this.updatedAt = Instant.now();
         this.updatedBy = actor;
+    }
+
+    private void setPhone(String phone) {
+        this.phone = phone;
+        this.phoneNormalized = normalisePhone(phone);
+    }
+
+    /** Ethiopian numbers are written with and without the country code, so compare the last nine digits. */
+    public static String normalisePhone(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+        String digits = raw.replaceAll("[^0-9]", "");
+        if (digits.isEmpty()) {
+            return null;
+        }
+        return digits.length() <= 9 ? digits : digits.substring(digits.length() - 9);
     }
 
     public String fullName() {
@@ -161,6 +182,7 @@ public class Patient {
     public boolean isDateOfBirthEstimated() { return dateOfBirthEstimated; }
     public Sex getSex() { return sex; }
     public String getPhone() { return phone; }
+    public String getPhoneNormalized() { return phoneNormalized; }
     public String getEmail() { return email; }
     public String getNationalIdentifier() { return nationalIdentifier; }
     public String getPreferredLanguage() { return preferredLanguage; }

@@ -1,0 +1,4 @@
+# Shell scripts keep Unix line endings on Windows checkouts; Windows scripts keep CRLF.
+*.sh text eol=lf
+backend/mvnw text eol=lf
+*.cmd text eol=crlf

@@ -96,7 +96,7 @@
       <div class="flex gap-3 justify-end">
         <button type="button" (click)="submit(false)" [disabled]="saving()"
                 class="min-h-[44px] px-[18px] rounded-control bg-teal text-white text-sm font-bold disabled:opacity-60">
-          {{ saving() ? 'Saving' : 'Register and issue ticket' }}
+          {{ saving() ? 'Saving' : 'Register patient' }}
         </button>
       </div>
     </form>
@@ -134,10 +134,11 @@
         <h2 class="text-sm font-bold">Registered</h2>
         <div class="text-[15px] font-bold">{{ patient.fullName }}</div>
         <div class="text-[13px] text-mute tabular-nums">{{ mrnOf(patient) }}</div>
-        <button type="button"
-                class="min-h-[44px] rounded-control border border-teal text-teal text-sm font-semibold">
-          Print card and queue ticket
-        </button>
+        <a [routerLink]="['/patients', patient.id]"
+           class="min-h-[40px] px-3.5 rounded-field bg-teal text-white text-[13px] font-bold flex items-center justify-center no-underline">
+          Open record and print card
+        </a>
+        <!-- Queue tickets arrive with the appointment and reception work. -->
       </div>
     }
   </aside>

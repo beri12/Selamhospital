@@ -71,9 +71,9 @@ void main() {
     );
 
     await outbox.enqueue(
-        method: 'POST', path: '/patients', body: <String, dynamic>{}, idempotencyKey: 'k1');
+        method: 'POST', path: '/patients', body: <String, dynamic>{}, idempotencyKey: 'k1',);
     await outbox.enqueue(
-        method: 'POST', path: '/encounters', body: <String, dynamic>{}, idempotencyKey: 'k2');
+        method: 'POST', path: '/encounters', body: <String, dynamic>{}, idempotencyKey: 'k2',);
     await outbox.drain();
 
     expect(sent, isEmpty, reason: 'the encounter must not reach a server that has no patient yet');
@@ -118,11 +118,74 @@ void main() {
     );
 
     await outbox.enqueue(
-        method: 'POST', path: '/payments', body: <String, dynamic>{}, idempotencyKey: 'k');
+        method: 'POST', path: '/payments', body: <String, dynamic>{}, idempotencyKey: 'k',);
     await outbox.drain();
 
     expect(store.entries.single.state, OutboxState.failed);
     expect(store.entries.single.lastError, isNotNull);
+    await outbox.dispose();
+  });
+
+  test('a refused write is not sent again, and keeps the server\'s reason', () async {
+    int sends = 0;
+    final Outbox outbox = Outbox(
+      store: store,
+      sender: (OutboxEntry e) async {
+        sends++;
+        return const OutboxResult.refused('This order is not active for the current stay.');
+      },
+    );
+
+    await outbox.enqueue(method: 'POST', path: '/doses', body: <String, dynamic>{}, idempotencyKey: 'k');
+    await outbox.drain();
+    await outbox.drain();
+
+    expect(sends, 1);
+    expect(store.entries.single.refused, isTrue);
+    expect(store.entries.single.lastError, 'This order is not active for the current stay.');
+    await outbox.dispose();
+  });
+
+  test('one refused dose does not hold back other writes, but does hold back what depends on it', () async {
+    final List<String> sent = <String>[];
+    final Outbox outbox = Outbox(
+      store: store,
+      sender: (OutboxEntry e) async {
+        if (e.path == '/refused') {
+          return OutboxResult.rejected;
+        }
+        sent.add(e.path);
+        return OutboxResult.accepted;
+      },
+    );
+
+    final OutboxEntry first =
+        await outbox.enqueue(method: 'POST', path: '/refused', body: <String, dynamic>{}, idempotencyKey: 'k1');
+    await outbox.enqueue(
+        method: 'POST', path: '/depends', body: <String, dynamic>{}, idempotencyKey: 'k2', dependsOn: first.id,);
+    await outbox.enqueue(method: 'POST', path: '/other-patient', body: <String, dynamic>{}, idempotencyKey: 'k3');
+    await outbox.drain();
+
+    expect(sent, <String>['/other-patient']);
+    expect(store.entries.map((OutboxEntry e) => e.path), unorderedEquals(<String>['/refused', '/depends']));
+    await outbox.dispose();
+  });
+
+  test('only a refused entry can be cleared by a person; a waiting one stays', () async {
+    final Outbox outbox = Outbox(
+      store: store,
+      sender: (OutboxEntry e) async => e.path == '/refused' ? OutboxResult.rejected : OutboxResult.offline,
+    );
+    final OutboxEntry refusedEntry =
+        await outbox.enqueue(method: 'POST', path: '/refused', body: <String, dynamic>{}, idempotencyKey: 'k1');
+    final OutboxEntry waiting =
+        await outbox.enqueue(method: 'POST', path: '/waiting', body: <String, dynamic>{}, idempotencyKey: 'k2');
+    await outbox.drain();
+
+    await outbox.acknowledge(waiting.id);
+    await outbox.acknowledge(refusedEntry.id);
+
+    expect(store.entries.single.id, waiting.id);
     await outbox.dispose();
   });
 

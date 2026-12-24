@@ -21,6 +21,7 @@ spring:
       acks: all
       properties:
         enable.idempotence: true
+        max.block.ms: ${KAFKA_MAX_BLOCK_MS:2000}
     consumer:
       group-id: admission-service
       auto-offset-reset: earliest
@@ -29,7 +30,10 @@ spring:
     oauth2:
       resourceserver:
         jwt:
-          issuer-uri: ${JWT_ISSUER_URI:http://localhost:8090/realms/selam}
+          # Tokens are issued by the identity service. Keys come from its key set;
+          # the issuer claim must match exactly.
+          jwk-set-uri: ${JWT_JWK_SET_URI:http://localhost:8081/.well-known/jwks.json}
+          issuer-uri: ${JWT_ISSUER:http://localhost:8081}
 
 server:
   port: ${SERVER_PORT:8088}
@@ -40,6 +44,13 @@ server:
 selam:
   events:
     topic-prefix: selam
+  facilities:
+    # Keep a copy of the organisation's facilities from selam.facility, so
+    # wards are set up and patients admitted only at open facilities.
+    reference: true
+  patients:
+    # Patients are checked here, as the signed-in user, before admission.
+    service-url: ${PATIENT_SERVICE_URL:http://localhost:8082}
   facility-mode: ${FACILITY_MODE:cloud}
 
 management:

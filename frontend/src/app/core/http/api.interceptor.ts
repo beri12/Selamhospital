@@ -1,8 +1,22 @@
-import { HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
+import { HttpContextToken, HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { catchError, throwError } from 'rxjs';
 import { NotificationService } from '../../shared/components/notification.service';
 import { SyncQueueService } from '../sync-queue.service';
+import { isAnonymous } from '../auth/auth.interceptor';
+
+/**
+ * Set on requests whose screen shows refusals and conflicts next to the form.
+ * Server faults and the offline path are still reported here.
+ */
+export const SHOWS_OWN_ERRORS = new HttpContextToken<boolean>(() => false);
+
+/**
+ * Set on writes that only make sense now, such as calling the next patient or
+ * taking a slot. They are not queued offline: replayed an hour later they would
+ * call a patient who has left, or book a slot someone else was promised.
+ */
+export const LIVE_ONLY = new HttpContextToken<boolean>(() => false);
 
 /**
  * One interceptor for correlation identifiers, error shaping and the offline
@@ -23,9 +37,21 @@ export const apiInterceptor: HttpInterceptorFn = (req, next) => {
 
   return next(request).pipe(
     catchError((error: HttpErrorResponse) => {
+      // Sign in screens show their own messages, and a sign in is never queued.
+      if (isAnonymous(req)) {
+        return throwError(() => error);
+      }
+      if (error.status === 0 && req.method !== 'GET' && req.context.get(LIVE_ONLY)) {
+        notifications.error('The link is down, so this was not done. Try again when it returns.');
+        return throwError(() => error);
+      }
       if (error.status === 0 && req.method !== 'GET') {
         queue.enqueue(request);
         notifications.info('Saved on this workstation. It will sync when the link returns.');
+        return throwError(() => error);
+      }
+
+      if (req.context.get(SHOWS_OWN_ERRORS) && error.status > 0 && error.status < 500) {
         return throwError(() => error);
       }
 

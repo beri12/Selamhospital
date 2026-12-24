@@ -3,7 +3,13 @@ package health.selam.hms.common.audit;
 import java.time.Instant;
 import java.util.UUID;
 
-/** What the audit service stores for every sensitive read or change. */
+/**
+ * What the audit service stores for every sensitive read or change.
+ *
+ * {@code outcome} says whether the action went through: {@link #SUCCEEDED},
+ * {@link #DENIED} when authorisation refused it, or {@link #FAILED} for any other
+ * error. A refused attempt is recorded as well, because it is itself worth knowing.
+ */
 public record AuditEvent(
         UUID id,
         UUID userId,
@@ -18,4 +24,10 @@ public record AuditEvent(
         String correlationId,
         String beforeValue,
         String afterValue,
-        Instant occurredAt) {}
+        Instant occurredAt,
+        String outcome) {
+
+    public static final String SUCCEEDED = "SUCCEEDED";
+    public static final String DENIED = "DENIED";
+    public static final String FAILED = "FAILED";
+}

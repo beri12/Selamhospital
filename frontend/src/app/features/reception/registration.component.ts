@@ -1,8 +1,9 @@
 import { CommonModule } from '@angular/common';
-import { Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { debounceTime, filter, switchMap } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { RouterLink } from '@angular/router';
 import { DuplicateCandidate, Patient } from '../../shared/models/api.models';
 import { PatientService } from './patient.service';
 
@@ -14,10 +15,10 @@ import { PatientService } from './patient.service';
  * is still being filled in, and the receptionist decides.
  */
 @Component({
-  selector: 'selam-registration',
-  standalone: true,
-  imports: [CommonModule, ReactiveFormsModule],
-  templateUrl: './registration.component.html'
+    changeDetection: ChangeDetectionStrategy.Eager,
+    selector: 'selam-registration',
+    imports: [CommonModule, ReactiveFormsModule, RouterLink],
+    templateUrl: './registration.component.html'
 })
 export class RegistrationComponent {
   private readonly fb = inject(FormBuilder);

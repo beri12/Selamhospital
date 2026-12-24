@@ -1,10 +1,10 @@
 SHELL := /bin/bash
 
 .PHONY: infra-up infra-down backend-build backend-up backend-down frontend-dev \
-        mobile-bootstrap mobile-patient mobile-clinician mobile-test test lint
+        mobile-bootstrap mobile-patient mobile-nurse mobile-doctor mobile-test test lint
 
 infra-up:
-	docker compose -f infra/docker-compose.yml up -d postgres kafka redis minio keycloak mailhog
+	docker compose -f infra/docker-compose.yml up -d postgres kafka redis minio mailhog
 
 infra-down:
 	docker compose -f infra/docker-compose.yml down
@@ -16,22 +16,28 @@ backend-test:
 	cd backend && mvn -q verify
 
 backend-up:
-	docker compose -f infra/docker-compose.yml up -d gateway identity-service patient-service clinical-service laboratory-service pharmacy-service billing-service
+	docker compose -f infra/docker-compose.yml up -d gateway identity-service organization-service audit-service patient-service appointment-service clinical-service laboratory-service pharmacy-service billing-service admission-service
 
 backend-down:
-	docker compose -f infra/docker-compose.yml stop gateway identity-service patient-service clinical-service laboratory-service pharmacy-service billing-service
+	docker compose -f infra/docker-compose.yml stop gateway identity-service organization-service audit-service patient-service appointment-service clinical-service laboratory-service pharmacy-service billing-service admission-service
 
 frontend-dev:
 	cd frontend && npm install && npm run start
 
+# The gateway the ward applications call when run from here.
+SELAM_GATEWAY ?= http://localhost:8080
+
 mobile-bootstrap:
-	cd mobile && dart pub global activate melos && melos bootstrap
+	cd mobile && dart pub global activate melos 6.3.3 && melos bootstrap
 
 mobile-patient:
 	cd mobile/apps/selam_patient && flutter run
 
-mobile-clinician:
-	cd mobile/apps/selam_clinician && flutter run
+mobile-nurse:
+	cd mobile/apps/selam_nurse && flutter run --dart-define=SELAM_GATEWAY=$(SELAM_GATEWAY)
+
+mobile-doctor:
+	cd mobile/apps/selam_doctor && flutter run --dart-define=SELAM_GATEWAY=$(SELAM_GATEWAY)
 
 mobile-test:
 	cd mobile && melos run test

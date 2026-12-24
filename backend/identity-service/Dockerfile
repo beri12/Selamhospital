@@ -1,8 +1,8 @@
 FROM maven:3.9-eclipse-temurin-21 AS build
 WORKDIR /src
-COPY pom.xml /src/pom.xml
-COPY common /src/common
-COPY identity-service /src/identity-service
+# The whole backend: the root pom names every module, and Maven refuses to
+# build when a module it names is missing. .dockerignore leaves out build output.
+COPY . /src
 RUN mvn -q -pl common,identity-service -am clean package -DskipTests
 
 FROM eclipse-temurin:21-jre-alpine

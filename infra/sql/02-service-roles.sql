@@ -18,5 +18,9 @@ BEGIN
 END
 $$;
 
--- The audit service is insert and select only, even for itself.
--- REVOKE UPDATE, DELETE, TRUNCATE ON ALL TABLES IN SCHEMA public FROM audit_service;
+-- The audit trail is insert and select only, even for the audit service. Run in
+-- audit_db after its migrations. Not on every table: the outbox publisher marks
+-- outbox_event rows as sent, so that table needs UPDATE.
+-- REVOKE UPDATE, DELETE, TRUNCATE ON audit_events, audit_events_2026, audit_events_2027,
+--     audit_events_default FROM audit_service;
+-- GRANT INSERT, SELECT ON audit_events TO audit_service;

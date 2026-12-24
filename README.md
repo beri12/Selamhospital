@@ -30,10 +30,10 @@ selam-hms/
     integration-service/ HL7, FHIR, DICOM, payment and analyser adapters
     analytics-service/ Read models and reporting endpoints
     audit-service/    Append only audit trail
-    mobile-bff-service/ Screen shaped endpoints for the Flutter applications
+    mobile-bff-service/ Screen shaped endpoints for the patient app (never run yet)
   ai-service/         Python FastAPI, drafting and forecasting only
   frontend/           Angular workspace, one app per role area
-  mobile/             Flutter workspace: patient, clinician and manage apps
+  mobile/             Flutter workspace: nurse, doctor, patient and manage apps
                       plus the shared selam_core and selam_ui packages
   desktop/            Electron shell that loads the Angular workstation build
   infra/              Docker compose, Kubernetes manifests, SQL bootstrap
@@ -43,17 +43,22 @@ selam-hms/
 
 ## Running it locally
 
-Requirements: Docker and Docker Compose, JDK 21, Maven 3.9, Node 20.
+On Windows, or against a PostgreSQL server you already run (pgAdmin), follow
+`docs/local-setup.md`: one script creates and migrates the databases and
+starts every service.
+
+Requirements: Docker and Docker Compose, JDK 21, Maven 3.9, Node 22.22.3 or newer.
 
 ```bash
 cp .env.example .env
-make infra-up          # PostgreSQL, Kafka, Redis, MinIO, Keycloak, MailHog
+make infra-up          # PostgreSQL, Kafka, Redis, MinIO, MailHog
 make backend-build     # mvn -T 1C clean package
 make backend-up        # start the services that are implemented
 make frontend-dev      # Angular dev server on http://localhost:4200
 make mobile-bootstrap  # melos bootstrap across the Flutter workspace
 make mobile-patient    # flutter run, patient application
-make mobile-clinician  # flutter run, doctor and nurse application
+make mobile-nurse      # flutter run, nurse application
+make mobile-doctor     # flutter run, doctor application
 ```
 
 Default local ports
@@ -62,6 +67,8 @@ Default local ports
 |---|---|
 | Gateway | 8080 |
 | Identity | 8081 |
+| Organisation | 8094 |
+| Audit | 8092 |
 | Patient | 8082 |
 | Appointment | 8083 |
 | Clinical | 8084 |
@@ -75,7 +82,7 @@ Default local ports
 | Kafka | 9092 |
 | Redis | 6379 |
 | MinIO | 9000 and 9001 |
-| Keycloak | 8090 |
+| Keycloak (optional `federation` profile) | 8090 |
 
 ## Service boundaries
 
@@ -86,19 +93,41 @@ events and explicit state machines, never with distributed transactions.
 
 ## Mobile
 
-Three Flutter applications ship from `mobile/`, sharing two packages. The apps
-talk to the mobile backend for frontends and never to a domain service
-directly, so a ward screen is one request rather than five. Every write goes
-through a local outbox, which is what makes a medication round survive an
-outage. See `docs/mobile.md`.
+Flutter applications ship from `mobile/`, sharing two packages. The nurse and
+doctor applications work against the real services through the gateway: the
+nursing station and scores, observations, the medication record with offline
+doses through an encrypted outbox, and the controlled-drug witness. The patient
+and management applications are screens without a working backend yet. See
+`docs/mobile.md`.
 
 ## Status
 
-The repository is a working skeleton with the patient, clinical, laboratory,
-pharmacy and billing paths implemented end to end, the mobile core and its
-clinical rules implemented and tested in Dart, and the remaining services
-scaffolded with their module layout, configuration and migration folder in
-place. See `docs/roadmap.md` for the release sequence.
+Measured on 20 December 2026; see `docs/assessment/2026-12-architecture-assessment.md`.
+
+- Working and tested over HTTP: identity (sign-in, tokens, MFA, sessions, user
+  administration, facility switching), organisation structure and approved
+  prices (`docs/organization-service.md`), the audit trail from every service's
+  outbox through Kafka, with search (`docs/audit-service.md`), patient
+  registration with duplicate detection and facility isolation, patient cards
+  with scan-to-open (`docs/patient-card.md`), appointments and the clinic queue
+  (`docs/appointments.md`), triage and consultation (`docs/triage.md`,
+  `docs/consultation.md`), laboratory (`docs/laboratory.md`), pharmacy
+  (`docs/pharmacy.md`), billing and the cashier (`docs/billing.md`), admission,
+  wards and beds to discharge (`docs/admission.md`), ward observations and
+  the medication administration record (`docs/nursing.md`), gateway
+  routing and edge security.
+- Tested in a browser against the whole stack: the brief's workflows 1, 2, 3,
+  4, 5, 6, 7 and 13 (`docs/e2e-tests.md`), workflow 3 with payment before
+  dispensing and a supervisor's deferral.
+- Schema only: insurance, notification.
+- Every data-owning service starts against PostgreSQL and applies its migrations
+  (`mvn verify` runs this check).
+- Mobile: every package analyzes clean and its tests pass on Flutter 3.50. The
+  nurse and doctor applications passed contract tests against the running
+  stack, and the nurse application's web build was driven in Chromium against
+  it. No Android or iOS build has been run (no SDK in the build environment).
+
+The assessment's section 10 gives the build order.
 
 ## Licence
 

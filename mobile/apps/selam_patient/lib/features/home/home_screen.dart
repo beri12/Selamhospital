@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:selam_ui/selam_ui.dart';
 
 /// The three things people open this application for: the next appointment,
@@ -65,7 +65,7 @@ class _NextAppointmentCard extends StatelessWidget {
               children: <Widget>[
                 const Expanded(
                   child: Text('Thu 11 Dec, 09:30',
-                      style: TextStyle(fontWeight: FontWeight.w700, color: SelamColors.teal)),
+                      style: TextStyle(fontWeight: FontWeight.w700, color: SelamColors.teal),),
                 ),
                 OutlinedButton(onPressed: () {}, child: const Text('Directions')),
               ],
@@ -93,7 +93,7 @@ class _BalanceCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
                   Text('Outstanding balance',
-                      style: TextStyle(fontWeight: FontWeight.w700, color: SelamColors.tealDeep)),
+                      style: TextStyle(fontWeight: FontWeight.w700, color: SelamColors.tealDeep),),
                   SizedBox(height: SelamSpacing.xs),
                   Text('ETB 322.00', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
                 ],

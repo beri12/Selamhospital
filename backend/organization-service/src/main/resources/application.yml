@@ -1,0 +1,73 @@
+spring:
+  application:
+    name: organization-service
+  datasource:
+    url: ${ORGANIZATION_DB_URL:jdbc:postgresql://localhost:5432/organization_db}
+    username: ${ORGANIZATION_DB_USER:organization_service}
+    password: ${ORGANIZATION_DB_PASSWORD:change_me_locally}
+    hikari:
+      maximum-pool-size: 10
+      pool-name: organization-pool
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+    properties:
+      hibernate:
+        jdbc.time_zone: UTC
+        format_sql: false
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: true
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP:localhost:9092}
+    producer:
+      acks: all
+      retries: 10
+      properties:
+        enable.idempotence: true
+        max.block.ms: ${KAFKA_MAX_BLOCK_MS:2000}
+        max.in.flight.requests.per.connection: 1
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          # Tokens are issued by the identity service. Keys come from its key set;
+          # the issuer claim must match exactly.
+          jwk-set-uri: ${JWT_JWK_SET_URI:http://localhost:8081/.well-known/jwks.json}
+          issuer-uri: ${JWT_ISSUER:http://localhost:8081}
+
+server:
+  port: ${SERVER_PORT:8094}
+  shutdown: graceful
+  error:
+    include-stacktrace: never
+
+selam:
+  events:
+    topic-prefix: selam
+    publish-interval-ms: 2000
+  facility-mode: ${FACILITY_MODE:cloud}
+  # Tariff effective dates are calendar days in the organisation's own time zone.
+  organization:
+    default-time-zone: ${ORGANIZATION_DEFAULT_TIME_ZONE:Africa/Addis_Ababa}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  tracing:
+    sampling:
+      probability: 0.1
+
+logging:
+  pattern:
+    level: "%5p [${spring.application.name:},%X{correlationId:-}]"
+  level:
+    health.selam: INFO

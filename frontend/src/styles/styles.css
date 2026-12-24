@@ -19,7 +19,7 @@
 }
 
 /* Amharic and Tigrinya need more line height than Latin script. */
-:lang(am), :lang(ti) {
+[lang|="am"], [lang|="ti"] {
   font-family: 'Noto Sans Ethiopic', Inter, sans-serif;
   line-height: 1.75;
 }
@@ -27,4 +27,25 @@
 @media print {
   nav, header, .no-print { display: none !important; }
   body { background: #FFFFFF; }
+}
+
+/*
+ * Printing a patient card (shared/barcode/print-card.ts): only the copy of the
+ * card in #print-root is printed, at ID-1 size, on one page.
+ */
+#print-root { display: none; }
+@media print {
+  body.printing-card > :not(#print-root) { display: none !important; }
+  body.printing-card #print-root { display: block; }
+  body.printing-card #print-root .patient-card { border: none; border-radius: 0; }
+  body.printing-card { margin: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+
+/*
+ * Printing a receipt (features/billing): only the receipt on screen is printed.
+ */
+@media print {
+  body.printing-receipt * { visibility: hidden; }
+  body.printing-receipt .receipt, body.printing-receipt .receipt * { visibility: visible; }
+  body.printing-receipt .receipt { position: absolute; left: 0; top: 0; width: 80mm; border: none; padding: 0; }
 }

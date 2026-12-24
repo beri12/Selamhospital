@@ -1,4 +1,5 @@
 import { DestroyRef, Injectable, inject, signal } from '@angular/core';
+import { Router } from '@angular/router';
 import { AuthService } from './auth/auth.service';
 import { environment } from '../../environments/environment';
 
@@ -10,6 +11,7 @@ import { environment } from '../../environments/environment';
 @Injectable({ providedIn: 'root' })
 export class IdleLockService {
   private readonly auth = inject(AuthService);
+  private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
 
   readonly secondsRemaining = signal(environment.idleLockSeconds);
@@ -39,12 +41,17 @@ export class IdleLockService {
 
   private tick(): void {
     this.timer = window.setInterval(() => {
+      if (!this.auth.isAuthenticated()) {
+        this.reset();
+        return;
+      }
       const left = this.secondsRemaining() - 1;
       this.secondsRemaining.set(left);
       this.warning.set(left <= 45 && left > 0);
       if (left <= 0) {
-        this.auth.clear();
-        this.stop();
+        // Ends the session on the server too, so the refresh token cannot be reused.
+        this.auth.logout().subscribe(() => this.router.navigate(['/sign-in']));
+        this.reset();
       }
     }, 1000);
   }

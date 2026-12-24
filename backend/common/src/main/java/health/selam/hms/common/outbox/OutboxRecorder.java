@@ -24,11 +24,22 @@ public class OutboxRecorder {
 
     @Transactional(propagation = Propagation.MANDATORY)
     public void record(String aggregateType, UUID aggregateId, String eventType, int version, Object payload) {
+        TenantContext.Principal principal = TenantContext.require();
+        record(aggregateType, aggregateId, eventType, version, payload, principal.organizationId(),
+                principal.facilityId());
+    }
+
+    /**
+     * For a change made in answer to another service's event, where no one is
+     * signed in: the organisation and facility come from that event.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void record(String aggregateType, UUID aggregateId, String eventType, int version, Object payload,
+                       UUID organizationId, UUID facilityId) {
         try {
-            TenantContext.Principal principal = TenantContext.require();
             OutboxEvent event = new OutboxEvent(
                     UUID.randomUUID(), aggregateType, aggregateId, eventType, version,
-                    principal.organizationId(), principal.facilityId(),
+                    organizationId, facilityId,
                     objectMapper.writeValueAsString(payload),
                     MDC.get("correlationId"), Instant.now());
             repository.save(event);

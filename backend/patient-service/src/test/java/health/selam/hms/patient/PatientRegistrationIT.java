@@ -1,6 +1,9 @@
 package health.selam.hms.patient;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import health.selam.hms.common.error.ConflictException;
 
 import health.selam.hms.common.tenant.TenantContext;
 import health.selam.hms.patient.domain.Sex;
@@ -10,6 +13,7 @@ import health.selam.hms.patient.service.PatientService;
 import java.time.LocalDate;
 import java.util.Set;
 import java.util.UUID;
+import health.selam.hms.common.facility.FacilityReferences;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -40,16 +44,21 @@ class PatientRegistrationIT {
         registry.add("spring.datasource.username", postgres::getUsername);
         registry.add("spring.datasource.password", postgres::getPassword);
         registry.add("spring.kafka.bootstrap-servers", () -> "localhost:9092");
+        registry.add("spring.kafka.listener.auto-startup", () -> "false");
     }
 
     @Autowired
     private PatientService service;
+
+    @Autowired
+    private FacilityReferences facilities;
 
     private final UUID organizationId = UUID.randomUUID();
     private final UUID facilityId = UUID.randomUUID();
 
     @BeforeEach
     void setTenant() {
+        TestFacilities.open(facilities, organizationId, facilityId, "REG-1");
         TenantContext.set(new TenantContext.Principal(
                 UUID.randomUUID(), organizationId, facilityId, Set.of(facilityId),
                 Set.of("RECEPTIONIST"), false));
@@ -72,7 +81,8 @@ class PatientRegistrationIT {
 
         assertThat(response.id()).isNotNull();
         assertThat(response.fullName()).isEqualTo("Hanna Bekele Tadesse");
-        assertThat(response.identifiers()).anyMatch(i -> i.type().equals("MRN"));
+        // The MRN names its facility by code, so it means the same at every desk.
+        assertThat(response.identifiers()).anyMatch(i -> i.type().equals("MRN") && i.value().matches("REG-1-\\d{6}"));
         assertThat(response.identifiers()).anyMatch(i -> i.type().equals("MASTER"));
     }
 
@@ -86,6 +96,39 @@ class PatientRegistrationIT {
         String b = mrnOf(service.register(second, true));
 
         assertThat(a).isNotEqualTo(b);
+    }
+
+    @Test
+    @DisplayName("A phone written as +251 matches the same phone written with a leading zero")
+    void duplicateFoundAcrossPhoneFormats() {
+        String suffix = String.valueOf(System.nanoTime() % 10_000_000);
+        String local = "09" + "1".repeat(8 - suffix.length()) + suffix;
+        service.register(new RegisterPatientRequest("Meron", null, "Alemu" + suffix,
+                LocalDate.of(1995, 2, 3), false, Sex.FEMALE, local, null, null, "am",
+                facilityId, true, false), false);
+
+        var candidates = service.checkForDuplicates(new RegisterPatientRequest("Meron", null, "Alemu" + suffix,
+                null, false, Sex.FEMALE, "+251 " + local.substring(1), null, null, "am", facilityId, true, false));
+
+        assertThat(candidates).isNotEmpty();
+        assertThat(candidates.get(0).fullName()).isEqualTo("Meron Alemu" + suffix);
+    }
+
+    @Test
+    @DisplayName("A strong match is refused unless the receptionist confirms it is a new person")
+    void strongDuplicateIsRefused() {
+        // Same names, date of birth and phone score 85, the blocking threshold.
+        String phone = "0911" + String.format("%06d", System.nanoTime() % 1_000_000);
+        RegisterPatientRequest request = new RegisterPatientRequest("Abebe", null, "Kebede",
+                LocalDate.of(1980, 6, 1), false, Sex.MALE, phone, null, null, "am", facilityId, true, false);
+        service.register(request, false);
+
+        RegisterPatientRequest again = new RegisterPatientRequest("Abebe", null, "Kebede",
+                LocalDate.of(1980, 6, 1), false, Sex.MALE, "+251" + phone.substring(1), null, null, "am",
+                facilityId, true, false);
+        assertThatThrownBy(() -> service.register(again, false))
+                .isInstanceOf(ConflictException.class)
+                .hasMessageContaining("very similar patient");
     }
 
     private RegisterPatientRequest sample(String firstName, String suffix) {

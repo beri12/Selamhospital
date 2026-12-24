@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:selam_core/selam_core.dart';
 import 'package:selam_ui/selam_ui.dart';
 
@@ -63,7 +63,7 @@ class ResultsScreen extends StatelessWidget {
                     ),
                     if (result.referenceRange != null)
                       Text('Reference ${result.referenceRange}',
-                          style: Theme.of(context).textTheme.bodySmall),
+                          style: Theme.of(context).textTheme.bodySmall,),
                   ],
                 ],
               ),
