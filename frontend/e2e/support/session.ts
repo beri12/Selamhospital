@@ -11,7 +11,12 @@ export async function signIn(browser: Browser, username: string, init?: () => vo
   const page = await context.newPage();
   page.on('pageerror', (e) => console.log(`[${username}] page error: ${e.message}`));
   await page.goto('/sign-in');
-  await page.getByLabel('Organisation code', { exact: true }).fill(ORG);
+  // A new context has no cache, so it fetches and parses the whole development build before the form
+  // appears. On a workstation that is also running the eleven services, that can pass the 20 s
+  // action timeout; the first paint gets longer, and every step after it keeps the usual limits.
+  const organisation = page.getByLabel('Organisation code', { exact: true });
+  await expect(organisation).toBeVisible({ timeout: 90_000 });
+  await organisation.fill(ORG);
   await page.getByLabel('Username', { exact: true }).fill(username);
   await page.getByLabel('Password', { exact: true }).fill(PASS);
   await page.getByRole('button', { name: 'Sign in' }).click();
