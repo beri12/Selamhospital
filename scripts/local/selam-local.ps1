@@ -118,12 +118,23 @@ function Wait-Started {
     }
 }
 
+function FreeGb {
+    # Free space on the drive that holds the repository: the logs and the keys are written there. A full
+    # drive shows up later as 500 errors from every service that writes, so it is checked up front.
+    $drive = [IO.DriveInfo]::new([IO.Path]::GetPathRoot((Resolve-Path $Root).Path))
+    [math]::Round($drive.AvailableFreeSpace / 1GB, 2)
+}
+
 function Up {
     if ($Root -match '[()&^%!]') {
         Write-Warning "The folder path '$Root' has a character (such as a bracket) that Windows batch files misread, so backend\mvnw.cmd may fail. A path such as C:\dev\Selamhospital avoids it."
     }
     foreach ($s in $Services) {
         if (-not (Test-Path (Jar $s))) { throw "missing $(Jar $s). Build the backend first: cd backend; .\mvnw.cmd -B package -DskipTests" }
+    }
+    $free = FreeGb
+    if ($free -lt 2) {
+        throw "only $free GB free on the drive with $Root. PostgreSQL, Kafka and the service logs need room to write; with less than 2 GB the services answer 500. Free some space, then run up again."
     }
     Get-Command java -ErrorAction Stop | Out-Null
     Get-Command docker -ErrorAction Stop | Out-Null
@@ -209,7 +220,11 @@ switch ($Action) {
         foreach ($s in $Services) {
             $f = Join-Path $Pids "$s.pid"
             $alive = (Test-Path $f) -and (Get-Process -Id ([int](Get-Content $f)) -ErrorAction SilentlyContinue)
-            '{0,-22} {1}' -f $s, $(if ($alive) { 'running' } else { 'not running' })
+            $log = Join-Path $Logs "$s.log"
+            $mb = if (Test-Path $log) { '{0,8:N1} MB log' -f ((Get-Item $log).Length / 1MB) } else { '' }
+            '{0,-22} {1,-12} {2}' -f $s, $(if ($alive) { 'running' } else { 'not running' }), $mb
         }
+        $free = FreeGb
+        "free on this drive:    $free GB" + $(if ($free -lt 2) { '  (too little: the services will start failing)' } else { '' })
     }
 }
