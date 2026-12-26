@@ -6,7 +6,9 @@ spring:
     username: ${PATIENT_DB_USER:patient_service}
     password: ${PATIENT_DB_PASSWORD:change_me_locally}
     hikari:
-      maximum-pool-size: 20
+      maximum-pool-size: ${DB_POOL_MAX:20}
+      # Idle connections kept open; eleven services share one PostgreSQL, whose default limit is 100.
+      minimum-idle: ${DB_POOL_MIN_IDLE:2}
       pool-name: patient-pool
   jpa:
     hibernate:
