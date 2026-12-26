@@ -60,6 +60,10 @@ spring:
           uri: ${LABORATORY_URI:http://localhost:8085}
           predicates:
             - Path=/api/v1/lab/**
+        - id: radiology
+          uri: ${RADIOLOGY_URI:http://localhost:8095}
+          predicates:
+            - Path=/api/v1/radiology/**
         - id: pharmacy
           uri: ${PHARMACY_URI:http://localhost:8086}
           predicates:

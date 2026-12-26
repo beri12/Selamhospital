@@ -46,10 +46,10 @@ $OnWindows = ($PSVersionTable.PSEdition -eq 'Desktop') -or $IsWindows
 $Kafka = 'localhost:59092'
 $Redis = 56379
 $Databases = 'identity_db', 'organization_db', 'patient_db', 'appointment_db', 'clinical_db',
-             'laboratory_db', 'pharmacy_db', 'billing_db', 'admission_db', 'audit_db'
+             'laboratory_db', 'radiology_db', 'pharmacy_db', 'billing_db', 'admission_db', 'audit_db'
 # Start order: identity first (it signs the tokens), the gateway last.
 $Services = 'identity-service', 'organization-service', 'patient-service', 'appointment-service',
-            'clinical-service', 'laboratory-service', 'pharmacy-service', 'billing-service',
+            'clinical-service', 'laboratory-service', 'radiology-service', 'pharmacy-service', 'billing-service',
             'admission-service', 'audit-service', 'gateway'
 
 function Jar($name) { Join-Path (Join-Path (Join-Path $Root 'backend') $name) "target/$name-1.0.0-SNAPSHOT.jar" }
@@ -197,7 +197,7 @@ function Up {
         ORGANIZATION_DB_URL = "$jdbc/organization_db"; ORGANIZATION_DB_USER = $PgUser; ORGANIZATION_DB_PASSWORD = $password })
     Start-Service-Jar 'patient-service' (With $common @{
         PATIENT_DB_URL = "$jdbc/patient_db"; PATIENT_DB_USER = $PgUser; PATIENT_DB_PASSWORD = $password })
-    foreach ($s in 'appointment', 'clinical', 'laboratory', 'pharmacy', 'billing', 'admission', 'audit') {
+    foreach ($s in 'appointment', 'clinical', 'laboratory', 'radiology', 'pharmacy', 'billing', 'admission', 'audit') {
         Start-Service-Jar "$s-service" (With (& $db "${s}_db") $common)
     }
     Start-Service-Jar 'gateway' (With $common @{ REDIS_HOST = 'localhost'; REDIS_PORT = "$Redis" })

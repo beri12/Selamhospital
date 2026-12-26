@@ -79,6 +79,7 @@ services:
       APPOINTMENT_URI: http://appointment-service:8083
       CLINICAL_URI: http://clinical-service:8084
       LABORATORY_URI: http://laboratory-service:8085
+      RADIOLOGY_URI: http://radiology-service:8095
       PHARMACY_URI: http://pharmacy-service:8086
       BILLING_URI: http://billing-service:8087
       ADMISSION_URI: http://admission-service:8088
@@ -190,6 +191,22 @@ services:
       # Patients are checked here, as the signed-in user; their sex and age choose the reference range.
       PATIENT_SERVICE_URL: http://patient-service:8082
     ports: ["8085:8085"]
+    depends_on:
+      postgres: { condition: service_healthy }
+      kafka: { condition: service_started }
+
+  radiology-service:
+    build: { context: ../backend, dockerfile: radiology-service/Dockerfile }
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/radiology_db
+      DB_USER: ${POSTGRES_USER:-selam}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-change_me_locally}
+      KAFKA_BOOTSTRAP: kafka:9092
+      JWT_JWK_SET_URI: http://identity-service:8081/.well-known/jwks.json
+      JWT_ISSUER: ${JWT_ISSUER:-http://localhost:8080}
+      # Patients are checked here, as the signed-in user, before an exam is booked, performed or read.
+      PATIENT_SERVICE_URL: http://patient-service:8082
+    ports: ["8095:8095"]
     depends_on:
       postgres: { condition: service_healthy }
       kafka: { condition: service_started }

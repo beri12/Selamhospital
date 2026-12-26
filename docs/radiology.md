@@ -87,8 +87,8 @@ there. A hospital with its own worklist broker uses that instead.
 | Step | What | State |
 |---|---|---|
 | 1 | This plan | done |
-| 2 | Identity: radiographer role, imaging permissions | in progress |
-| 3 | Radiology service: catalogue, orders, scheduling, accession numbers, contrast, acquisition status, reports, addenda | in progress |
+| 2 | Identity: radiographer role, imaging permissions | done |
+| 3 | Radiology service: catalogue, orders, scheduling, accession numbers, contrast, acquisition status, reports, addenda; gateway route, compose, local scripts | done (images from the PACS come in step 5) |
 | 4 | Clinical: imaging orders checked against the catalogue; reports in the EMR | to do |
 | 5 | PACS gateway, Orthanc, worklist, simulated modality, OHIF | to do |
 | 6 | Angular: radiology worklist, exam and reporting screen, consultation imaging panel; browser test | to do |

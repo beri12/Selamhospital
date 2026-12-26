@@ -12,6 +12,9 @@ standing in for a Windows machine. That run:
 - passed all ten browser workflows and both mobile contract tests;
 - after a stop and start, still had the same data and sign-ins.
 
+The radiology service (the twelfth, added on 26 December 2026) has not been
+through that run yet. It adds one more Java process of up to 512 MB.
+
 Not checked on Windows itself, and the Android emulator has not been run.
 
 ## What you need
@@ -74,7 +77,7 @@ cd backend; .\mvnw.cmd -B verify; cd ..
 
 The design gives every service a database of its own. The services never
 share one, so a single database such as `Selamhospital` is not used: leave it
-as it is. The script creates the ten service databases next to it:
+as it is. The script creates the eleven service databases next to it:
 
 | Service | Database |
 | --- | --- |
@@ -84,6 +87,7 @@ as it is. The script creates the ten service databases next to it:
 | appointment | `appointment_db` |
 | clinical | `clinical_db` |
 | laboratory | `laboratory_db` |
+| radiology | `radiology_db` |
 | pharmacy | `pharmacy_db` |
 | billing | `billing_db` |
 | admission | `admission_db` |
@@ -105,7 +109,7 @@ What it does:
 2. Makes identity's signing key and data key, once, in `.local\keys`. Keep
    them: they let sign-ins and stored MFA secrets survive a restart.
 3. Starts Kafka (port 59092) and Redis (port 56379) in Docker.
-4. Starts the eleven services. **Each service runs its own Flyway migrations
+4. Starts the twelve services. **Each service runs its own Flyway migrations
    as it starts.** That is the migration step: there is nothing to run by
    hand, and later migrations apply the same way on the next `up`.
 5. Waits until every service reports it has started. The gateway is on
