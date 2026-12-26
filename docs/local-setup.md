@@ -52,11 +52,13 @@ location.
 ```powershell
 git clone https://github.com/beri12/Selamhospital.git
 cd Selamhospital
-git checkout claude/sweet-noether-li5m60
-git pull
+git checkout main
+git pull origin main
 ```
 
-Once this branch is merged, use `main` instead.
+If you already have a copy, the last two lines bring it up to date. Then build
+again (step 2) and run the script (step 3): each service applies its new
+database migrations itself when it starts.
 
 ## 2. Build the backend
 
