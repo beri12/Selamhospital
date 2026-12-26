@@ -100,7 +100,7 @@ const CARD_PRINTERS = ['RECEPTIONIST', 'MEDICAL_RECORDS', 'HOSPITAL_ADMIN'];
             }
 
             <button type="button" (click)="print()" [disabled]="printing() || p.status === 'MERGED' || p.status === 'DECEASED'"
-                    class="min-h-[44px] px-[18px] rounded-control bg-teal text-white text-sm font-bold disabled:opacity-60">
+                    class="min-h-[44px] px-[18px] rounded-control bg-brand text-white text-sm font-bold disabled:opacity-60">
               {{ printing() ? 'Recording' : history().length === 0 ? 'Print first card' : 'Print replacement card' }}
             </button>
 

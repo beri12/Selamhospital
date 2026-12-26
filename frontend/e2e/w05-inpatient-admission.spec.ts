@@ -41,7 +41,7 @@ test('admit to a free bed, move, sign the summary, clear the bill and discharge'
 
   // The ward nurse admits to a free bed from the bed board.
   const nurse = await signIn(browser, STAFF.nurse.username);
-  await nurse.getByRole('link', { name: 'Wards and beds' }).click();
+  await nurse.getByRole('navigation', { name: 'Modules' }).getByRole('link', { name: 'Wards and beds' }).click();
   const waiting = nurse.getByRole('region', { name: 'Waiting for a bed' }).getByRole('listitem', { name: patient.fullName });
   await expect(waiting).toContainText('Emergency');
   await waiting.getByRole('button', { name: 'Find a bed' }).click();

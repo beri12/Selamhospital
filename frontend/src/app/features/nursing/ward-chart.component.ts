@@ -30,7 +30,7 @@ interface DoseForm {
     imports: [CommonModule, FormsModule, RouterLink],
     template: `
     <div class="flex flex-col gap-5 max-w-5xl">
-      <a routerLink="/nursing" class="text-sm text-teal underline">Back to the nursing station</a>
+      <a routerLink="/nursing" class="text-sm text-brand underline">Back to the nursing station</a>
       <h1 class="font-display text-2xl font-bold">{{ patientName() }}</h1>
       @if (error()) { <p role="alert" class="text-sm text-critical">{{ error() }}</p> }
       @if (notice()) { <p role="status" class="text-sm font-semibold" [class.text-critical]="alarm()">{{ notice() }}</p> }
@@ -74,7 +74,7 @@ interface DoseForm {
             <input name="pain" type="number" [(ngModel)]="obs.painScore" class="w-16 px-2 py-1 border border-line rounded-field" />
           </label>
           <button type="submit" [disabled]="busy()"
-                  class="min-h-[40px] px-4 rounded-field bg-teal text-white font-bold disabled:opacity-50">Record observations</button>
+                  class="min-h-[40px] px-4 rounded-field bg-brand text-white font-bold disabled:opacity-50">Record observations</button>
         </form>
       }
 
@@ -130,7 +130,7 @@ interface DoseForm {
                   @if (a.status === 'AWAITING_WITNESS' && !a.errorReason) {
                     <span class="font-bold text-[#8A4B00]"> · awaiting a second nurse</span>
                     @if (canAdminister) {
-                      <button type="button" class="ml-2 underline text-teal" (click)="witness(a.id)">Witness</button>
+                      <button type="button" class="ml-2 underline text-brand" (click)="witness(a.id)">Witness</button>
                     }
                   }
                   @if (a.allergyOverride) { <span class="block text-critical">Allergy override: {{ a.allergyOverride }}</span> }
@@ -171,7 +171,7 @@ interface DoseForm {
                     </label>
                   }
                   <button type="button" (click)="submit(m)" [disabled]="busy() || (f.mode === 'NOT_GIVEN' && !f.notGivenReason)"
-                          class="min-h-[40px] px-4 rounded-field bg-teal text-white font-bold disabled:opacity-50">
+                          class="min-h-[40px] px-4 rounded-field bg-brand text-white font-bold disabled:opacity-50">
                     {{ f.mode === 'GIVEN' ? 'Record as given' : 'Record as not given' }}
                   </button>
                   <button type="button" class="text-slate underline" (click)="close(m.orderId)">Cancel</button>
@@ -179,7 +179,7 @@ interface DoseForm {
               } @else {
                 <div class="flex gap-2">
                   <button type="button" (click)="open(m, 'GIVEN')"
-                          class="min-h-[40px] px-3 rounded-field border border-teal text-teal font-bold">Give</button>
+                          class="min-h-[40px] px-3 rounded-field border border-brand text-brand font-bold">Give</button>
                   <button type="button" (click)="open(m, 'NOT_GIVEN')"
                           class="min-h-[40px] px-3 rounded-field border border-line font-bold">Not given</button>
                 </div>

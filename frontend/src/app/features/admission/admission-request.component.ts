@@ -20,7 +20,7 @@ import { AdmissionService } from './admission.service';
       @if (error()) { <p role="alert" class="text-critical">{{ error() }}</p> }
       @if (live(); as a) {
         <p>Admitted{{ a.current ? ' to ' + a.current.wardName + ', bed ' + a.current.bedLabel : '' }}.
-          <a [routerLink]="['/admissions', a.id]" class="text-teal underline">Open the stay</a></p>
+          <a [routerLink]="['/admissions', a.id]" class="text-brand underline">Open the stay</a></p>
       } @else if (sent()) {
         <p role="status">Admission asked for: {{ wardLabel(sent()!.wardType) }}, {{ sent()!.urgency.toLowerCase() }}. The ward will choose the bed.</p>
       } @else if (open) {
@@ -41,7 +41,7 @@ import { AdmissionService } from './admission.service';
             <input name="admitReason" [(ngModel)]="reason" maxlength="2000" class="px-3 py-2 border border-line rounded-field" />
           </label>
           <button type="button" (click)="ask()" [disabled]="busy() || reason.trim().length < 5"
-                  class="min-h-[40px] px-4 rounded-field border border-teal text-teal font-bold disabled:opacity-50">Ask for admission</button>
+                  class="min-h-[40px] px-4 rounded-field border border-brand text-brand font-bold disabled:opacity-50">Ask for admission</button>
         </div>
       } @else { <p class="text-slate">Not admitted.</p> }
     </section>

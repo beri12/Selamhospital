@@ -63,7 +63,7 @@ test('register, print the card, scan it, and open a visit', async ({ browser }) 
   await expect(desk).toHaveURL(new RegExp(recordPath + '$'));
 
   // Create the visit: the patient joins the clinic queue and gets a ticket.
-  await desk.getByRole('link', { name: 'Queue' }).click();
+  await desk.getByRole('navigation', { name: 'Modules' }).getByRole('link', { name: 'Queue' }).click();
   await desk.getByLabel('Add a walk-in: name, phone or MRN').fill(mrn!);
   await desk.getByRole('button', { name: 'Find' }).click();
   await desk.getByRole('button', { name: 'Add to queue' }).click();

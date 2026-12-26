@@ -86,7 +86,7 @@ function blank(): MedicineRequest {
               <button type="button" (click)="reset()" class="min-h-[36px] px-4 rounded-control border border-line text-sm font-bold">Cancel</button>
             }
             <button type="submit" [disabled]="busy() || !form.code.trim() || !form.genericName.trim() || !form.strength.trim()"
-                    class="min-h-[36px] px-4 rounded-control bg-teal text-white text-sm font-bold disabled:opacity-50">{{ editingId ? 'Save' : 'List' }}</button>
+                    class="min-h-[36px] px-4 rounded-control bg-brand text-white text-sm font-bold disabled:opacity-50">{{ editingId ? 'Save' : 'List' }}</button>
           </div>
         </div>
       </form>

@@ -6,13 +6,13 @@
       @for (s of ['identity', 'contact', 'payer', 'visit']; track s; let i = $index) {
         <button type="button"
                 (click)="step.set($any(s))"
-                [class.bg-teal-soft]="step() === s"
+                [class.bg-brand-soft]="step() === s"
                 class="flex-[1_1_150px] min-h-[60px] px-[18px] flex items-center gap-3 text-left border-b-[3px]"
-                [class.border-teal]="step() === s"
+                [class.border-brand]="step() === s"
                 [class.border-transparent]="step() !== s">
           <span class="w-[26px] h-[26px] rounded-full text-xs font-bold flex items-center justify-center"
-                [class]="step() === s ? 'bg-teal text-white' : 'bg-canvas text-mute'">{{ i + 1 }}</span>
-          <span class="text-sm font-semibold" [class]="step() === s ? 'text-teal-deep' : 'text-slate'">{{ s | titlecase }}</span>
+                [class]="step() === s ? 'bg-brand text-white' : 'bg-canvas text-mute'">{{ i + 1 }}</span>
+          <span class="text-sm font-semibold" [class]="step() === s ? 'text-brand-deep' : 'text-slate'">{{ s | titlecase }}</span>
         </button>
       }
     </div>
@@ -95,7 +95,7 @@
 
       <div class="flex gap-3 justify-end">
         <button type="button" (click)="submit(false)" [disabled]="saving()"
-                class="min-h-[44px] px-[18px] rounded-control bg-teal text-white text-sm font-bold disabled:opacity-60">
+                class="min-h-[44px] px-[18px] rounded-control bg-brand text-white text-sm font-bold disabled:opacity-60">
           {{ saving() ? 'Saving' : 'Register patient' }}
         </button>
       </div>
@@ -135,7 +135,7 @@
         <div class="text-[15px] font-bold">{{ patient.fullName }}</div>
         <div class="text-[13px] text-mute tabular-nums">{{ mrnOf(patient) }}</div>
         <a [routerLink]="['/patients', patient.id]"
-           class="min-h-[40px] px-3.5 rounded-field bg-teal text-white text-[13px] font-bold flex items-center justify-center no-underline">
+           class="min-h-[40px] px-3.5 rounded-field bg-brand text-white text-[13px] font-bold flex items-center justify-center no-underline">
           Open record and print card
         </a>
         <!-- Queue tickets arrive with the appointment and reception work. -->

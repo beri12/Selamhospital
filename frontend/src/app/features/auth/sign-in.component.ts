@@ -76,7 +76,7 @@ type Step = 'credentials' | 'code' | 'new-password';
         }
 
         <button type="submit" [disabled]="busy()"
-                class="min-h-[48px] rounded-control bg-teal text-white font-bold disabled:opacity-60">
+                class="min-h-[48px] rounded-control bg-brand text-white font-bold disabled:opacity-60">
           {{ busy() ? 'Please wait' : step() === 'new-password' ? 'Save and sign in' : 'Sign in' }}
         </button>
       </form>

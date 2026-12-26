@@ -47,7 +47,7 @@ const PRIORITY_STYLE: Record<string, string> = {
         @for (t of tabs; track t.open) {
           <button type="button" role="tab" [attr.aria-selected]="waiting() === t.open" (click)="setTab(t.open)"
                   class="min-h-[40px] px-3.5 rounded-field text-[12.5px] font-semibold border"
-                  [class]="waiting() === t.open ? 'bg-teal-soft text-teal-deep border-teal' : 'bg-white text-slate border-line'">{{ t.label }}</button>
+                  [class]="waiting() === t.open ? 'bg-brand-soft text-brand-deep border-brand' : 'bg-white text-slate border-line'">{{ t.label }}</button>
         }
       </div>
 
@@ -64,7 +64,7 @@ const PRIORITY_STYLE: Record<string, string> = {
             </thead>
             <tbody>
               @for (row of rows(); track row.id) {
-                <tr class="cursor-pointer" [class.bg-teal-soft]="selected()?.id === row.id" (click)="open(row.id)">
+                <tr class="cursor-pointer" [class.bg-brand-soft]="selected()?.id === row.id" (click)="open(row.id)">
                   <td class="px-4 py-3 border-b border-[#EEF3F5]">
                     <span class="inline-block px-2 py-0.5 rounded-full text-xs font-bold" [class]="priorityStyle(row.priority)">{{ row.priority }}</span>
                     @if (row.controlled) { <span class="ml-1 text-xs font-bold">Controlled</span> }
@@ -132,7 +132,7 @@ const PRIORITY_STYLE: Record<string, string> = {
                   @if (i.status === 'PENDING') {
                     <div class="flex flex-wrap items-center gap-2">
                       <button type="button" (click)="verify(rx, i)" [disabled]="busy()"
-                              class="min-h-[34px] px-3 rounded-control bg-teal text-white text-xs font-bold disabled:opacity-50">Verify</button>
+                              class="min-h-[34px] px-3 rounded-control bg-brand text-white text-xs font-bold disabled:opacity-50">Verify</button>
                       <input [(ngModel)]="reasons[i.id]" [name]="'reason-' + i.id" [attr.name]="'reason-' + i.id" maxlength="500"
                              placeholder="Reason, if not dispensing" class="min-h-[34px] grow px-3 border border-line rounded-field text-sm" />
                       <button type="button" (click)="reject(rx, i)" [disabled]="busy() || !reasons[i.id]?.trim()"
@@ -177,7 +177,7 @@ const PRIORITY_STYLE: Record<string, string> = {
                   <span>The patient was told how to take these</span>
                 </label>
                 <button type="button" (click)="dispense(rx)" [disabled]="busy() || lines(rx).length === 0"
-                        class="ml-auto min-h-[38px] px-4 rounded-control bg-teal text-white text-sm font-bold disabled:opacity-50">Dispense</button>
+                        class="ml-auto min-h-[38px] px-4 rounded-control bg-brand text-white text-sm font-bold disabled:opacity-50">Dispense</button>
               </div>
             }
 

@@ -18,7 +18,7 @@ import { qrPath } from './qr';
     <div class="patient-card" data-testid="patient-card">
       <div class="flex items-start gap-[2mm]">
         <div class="flex-1 min-w-0">
-          <div class="text-[2.6mm] font-bold uppercase tracking-wide text-teal-deep">{{ facilityName }}</div>
+          <div class="text-[2.6mm] font-bold uppercase tracking-wide text-brand-deep">{{ facilityName }}</div>
           <div class="text-[4mm] font-bold leading-tight mt-[1mm] break-words">{{ c().fullName }}</div>
           <div class="text-[2.8mm] mt-[1mm] tabular-nums">
             {{ sexLabel() }}@if (c().dateOfBirth) {, born {{ c().dateOfBirth | date: 'd MMM y' }}@if (c().dateOfBirthEstimated) { (estimated)}}

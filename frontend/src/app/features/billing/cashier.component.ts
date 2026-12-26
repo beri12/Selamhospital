@@ -83,7 +83,7 @@ type Tab = 'UNPAID' | 'OPEN' | 'PAID';
                        class="min-h-[36px] w-36 px-2 border border-line rounded-field text-sm font-normal" />
               </label>
               <button type="submit" [disabled]="busy() || !counterName.trim() || openingFloat === null"
-                      class="min-h-[36px] px-4 rounded-control bg-teal text-white text-sm font-bold disabled:opacity-50">Open shift</button>
+                      class="min-h-[36px] px-4 rounded-control bg-brand text-white text-sm font-bold disabled:opacity-50">Open shift</button>
               <span class="text-xs text-mute">Payments are taken during an open shift.</span>
             </form>
           }
@@ -115,7 +115,7 @@ type Tab = 'UNPAID' | 'OPEN' | 'PAID';
           </table>
           <div class="text-xs">Received by {{ r.takenByName }}</div>
           <div class="flex gap-2 no-print">
-            <button type="button" (click)="print()" class="min-h-[36px] px-4 rounded-control bg-teal text-white text-sm font-bold">Print receipt</button>
+            <button type="button" (click)="print()" class="min-h-[36px] px-4 rounded-control bg-brand text-white text-sm font-bold">Print receipt</button>
             <button type="button" (click)="receipt.set(null)" class="min-h-[36px] px-3 rounded-control border border-line text-sm font-bold">Close</button>
           </div>
         </section>
@@ -125,7 +125,7 @@ type Tab = 'UNPAID' | 'OPEN' | 'PAID';
           @for (t of tabs; track t.key) {
             <button type="button" role="tab" [attr.aria-selected]="tab() === t.key" (click)="setTab(t.key)"
                     class="min-h-[40px] px-3.5 rounded-field text-[12.5px] font-semibold border"
-                    [class]="tab() === t.key ? 'bg-teal-soft text-teal-deep border-teal' : 'bg-white text-slate border-line'">{{ t.label }}</button>
+                    [class]="tab() === t.key ? 'bg-brand-soft text-brand-deep border-brand' : 'bg-white text-slate border-line'">{{ t.label }}</button>
           }
         </div>
         <form class="ml-auto flex gap-2" (ngSubmit)="search()" aria-label="Walk-in invoice">
@@ -143,7 +143,7 @@ type Tab = 'UNPAID' | 'OPEN' | 'PAID';
               <span class="font-semibold">{{ p.fullName }}</span>
               <span class="text-xs text-mute tabular-nums">{{ mrn(p) }}</span>
               <button type="button" (click)="startInvoice(p)" [disabled]="busy()"
-                      class="ml-auto min-h-[32px] px-3 rounded-control bg-teal text-white text-xs font-bold disabled:opacity-50">Bill this patient</button>
+                      class="ml-auto min-h-[32px] px-3 rounded-control bg-brand text-white text-xs font-bold disabled:opacity-50">Bill this patient</button>
             </li>
           }
         </ul>
@@ -162,7 +162,7 @@ type Tab = 'UNPAID' | 'OPEN' | 'PAID';
             </thead>
             <tbody>
               @for (row of rows(); track row.id) {
-                <tr class="cursor-pointer" [class.bg-teal-soft]="selected()?.id === row.id" (click)="open(row.id)">
+                <tr class="cursor-pointer" [class.bg-brand-soft]="selected()?.id === row.id" (click)="open(row.id)">
                   <td class="px-4 py-3 border-b border-[#EEF3F5]">
                     <button type="button" class="text-left font-semibold underline-offset-2 hover:underline" (click)="open(row.id); $event.stopPropagation()">
                       {{ patientName(row.patientId) }}
@@ -257,7 +257,7 @@ type Tab = 'UNPAID' | 'OPEN' | 'PAID';
               </form>
               <div class="flex justify-end">
                 <button type="button" (click)="issue(inv)" [disabled]="busy() || inv.lines.length === 0"
-                        class="min-h-[38px] px-4 rounded-control bg-teal text-white text-sm font-bold disabled:opacity-50">Issue invoice</button>
+                        class="min-h-[38px] px-4 rounded-control bg-brand text-white text-sm font-bold disabled:opacity-50">Issue invoice</button>
               </div>
             }
 
@@ -292,7 +292,7 @@ type Tab = 'UNPAID' | 'OPEN' | 'PAID';
                     <legend class="sr-only">Payment method</legend>
                     @for (m of methods; track m) {
                       <label class="flex items-center gap-1.5 min-h-[36px] px-3 border rounded-field text-sm cursor-pointer"
-                             [class]="method === m ? 'border-teal bg-teal-soft' : 'border-line'">
+                             [class]="method === m ? 'border-brand bg-brand-soft' : 'border-line'">
                         <input type="radio" name="method" [value]="m" [(ngModel)]="method" (ngModelChange)="newAttempt()" />
                         {{ methodText[m] }}
                       </label>
@@ -319,7 +319,7 @@ type Tab = 'UNPAID' | 'OPEN' | 'PAID';
                       </label>
                     }
                     <button type="submit" [disabled]="busy() || !canPay()"
-                            class="ml-auto min-h-[38px] px-4 rounded-control bg-teal text-white text-sm font-bold disabled:opacity-50">Take payment</button>
+                            class="ml-auto min-h-[38px] px-4 rounded-control bg-brand text-white text-sm font-bold disabled:opacity-50">Take payment</button>
                   </div>
                   @if (method === 'TELEBIRR') {
                     <p class="text-xs text-slate">Telebirr is not connected yet; the service will say so and nothing is charged.</p>

@@ -46,7 +46,7 @@ test('observations scored on the ward, and a medicine given against the record',
     administeredAt: new Date().toISOString() })).status).toBe(403);
 
   const nurse = await signIn(browser, STAFF.nurse.username);
-  await nurse.getByRole('link', { name: 'Nursing station' }).click();
+  await nurse.getByRole('navigation', { name: 'Modules' }).getByRole('link', { name: 'Nursing station' }).click();
   const row = nurse.getByRole('listitem', { name: patient.fullName });
   await expect(row).toContainText('No observations this stay');
   await row.getByRole('link', { name: patient.fullName }).click();

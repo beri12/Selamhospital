@@ -39,7 +39,7 @@ import { RadiologyService } from './radiology.service';
             @if (e.refusedReason) { <p class="text-critical">{{ e.refusedReason }}</p> }
             @if (e.cancelledReason) { <p class="text-slate">Cancelled: {{ e.cancelledReason }}</p> }
             @if (report(e); as r) {
-              <div class="flex flex-col gap-1 border-l-2 border-teal pl-3">
+              <div class="flex flex-col gap-1 border-l-2 border-brand pl-3">
                 @if (r.findings) { <p class="whitespace-pre-line"><span class="font-semibold">Findings.</span> {{ r.findings }}</p> }
                 <p class="whitespace-pre-line"><span class="font-semibold">Impression.</span> {{ r.impression }}</p>
                 <p class="text-xs text-slate">Signed by {{ r.authorName }} {{ when(r.signedAt) }}</p>
@@ -54,7 +54,7 @@ import { RadiologyService } from './radiology.service';
                 @if (e.awaitingReview) {
                   @if (canOrder) {
                     <button type="button" (click)="review(e)" [disabled]="busy()"
-                            class="min-h-[30px] px-3 rounded-field border border-teal text-teal-deep font-bold disabled:opacity-50">I have read this report</button>
+                            class="min-h-[30px] px-3 rounded-field border border-brand text-brand-deep font-bold disabled:opacity-50">I have read this report</button>
                   } @else {
                     <span>Not yet read by a doctor</span>
                   }

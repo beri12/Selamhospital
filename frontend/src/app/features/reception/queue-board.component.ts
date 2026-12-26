@@ -52,7 +52,7 @@ const TRIAGE_STYLE: Record<TriageLevel, string> = {
           </label>
         }
         <span role="status" class="text-xs font-semibold px-2.5 py-1 rounded-full"
-              [class]="live() ? 'bg-teal-soft text-teal' : 'bg-[#FDF2E1] text-[#8A5A00]'">
+              [class]="live() ? 'bg-brand-soft text-brand' : 'bg-[#FDF2E1] text-[#8A5A00]'">
           {{ live() ? 'Live' : 'Reconnecting, refreshing every 30 s' }}
         </span>
       </div>
@@ -71,7 +71,7 @@ const TRIAGE_STYLE: Record<TriageLevel, string> = {
           <div class="flex-1"></div>
           @if (canCall) {
             <button type="button" (click)="callNext()" [disabled]="busy() || waiting() === 0"
-                    class="min-h-[40px] px-4 rounded-control bg-teal text-white text-sm font-bold disabled:opacity-60">
+                    class="min-h-[40px] px-4 rounded-control bg-brand text-white text-sm font-bold disabled:opacity-60">
               Call next patient
             </button>
           }
@@ -96,7 +96,7 @@ const TRIAGE_STYLE: Record<TriageLevel, string> = {
                 <span class="text-slate">{{ mrnOf(p) }} · {{ words(p.sex) }}{{ p.ageYears != null ? ' · ' + p.ageYears + ' y' : '' }}</span>
                 <div class="flex-1"></div>
                 <button type="button" (click)="addWalkIn(p)" [disabled]="busy()"
-                        class="min-h-[34px] px-3 rounded-field bg-teal text-white text-xs font-bold disabled:opacity-60">Add to queue</button>
+                        class="min-h-[34px] px-3 rounded-field bg-brand text-white text-xs font-bold disabled:opacity-60">Add to queue</button>
               </div>
             }
           </form>
@@ -133,7 +133,7 @@ const TRIAGE_STYLE: Record<TriageLevel, string> = {
                       } @else { <span class="text-xs text-mute">Not triaged</span> }
                       @if (canTriage && (t.status === 'WAITING' || t.status === 'CALLED')) {
                         <a routerLink="/triage" [queryParams]="triageParams(t)" [attr.aria-label]="'Triage ticket ' + t.number"
-                           class="block mt-1 text-xs font-semibold text-teal underline">{{ t.triageLevel ? 'Reassess' : 'Triage' }}</a>
+                           class="block mt-1 text-xs font-semibold text-brand underline">{{ t.triageLevel ? 'Reassess' : 'Triage' }}</a>
                       }
                     </td>
                     <td class="py-2 px-3">{{ words(t.status) }}{{ t.room ? ' · ' + t.room : '' }}</td>
@@ -152,7 +152,7 @@ const TRIAGE_STYLE: Record<TriageLevel, string> = {
                         }
                         @if (canConsult && (t.status === 'CALLED' || t.status === 'IN_ROOM')) {
                           <a routerLink="/consultation" [queryParams]="triageParams(t)" [attr.aria-label]="'Consult ticket ' + t.number"
-                             class="min-h-[34px] px-3 inline-flex items-center rounded-field bg-teal text-white text-xs font-bold">Consult</a>
+                             class="min-h-[34px] px-3 inline-flex items-center rounded-field bg-brand text-white text-xs font-bold">Consult</a>
                         }
                         @if (canCall && t.status === 'IN_ROOM') {
                           <button type="button" (click)="act(t, 'complete')" [disabled]="busy()" class="min-h-[34px] px-3 rounded-field border border-line text-xs font-semibold disabled:opacity-60">Finished</button>

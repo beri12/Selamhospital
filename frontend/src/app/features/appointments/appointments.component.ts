@@ -56,7 +56,7 @@ function localToday(): string {
       }
 
       @if (moving(); as m) {
-        <p class="text-sm bg-teal-soft border border-line rounded-field px-3 py-2 flex items-center gap-3">
+        <p class="text-sm bg-brand-soft border border-line rounded-field px-3 py-2 flex items-center gap-3">
           Moving {{ nameOf(m.patientId) }}'s appointment: choose a free slot.
           <button type="button" (click)="moving.set(null)" class="ml-auto text-xs font-semibold underline">Stop moving</button>
         </p>
@@ -105,7 +105,7 @@ function localToday(): string {
                 @if (searched() && matches().length === 0) { <p class="text-sm text-slate">No registered patient matches.</p> }
                 @for (p of matches(); track p.id) {
                   <button type="button" (click)="patient.set(p)"
-                          class="text-left text-sm border border-line rounded-field px-3 py-2 hover:bg-teal-soft">
+                          class="text-left text-sm border border-line rounded-field px-3 py-2 hover:bg-brand-soft">
                     <span class="font-semibold">{{ p.fullName }}</span>
                     <span class="text-slate"> · {{ mrnOf(p) }}{{ p.ageYears != null ? ' · ' + p.ageYears + ' y' : '' }}</span>
                   </button>
@@ -123,7 +123,7 @@ function localToday(): string {
                   <input [(ngModel)]="reason" name="reason" maxlength="500" class="min-h-[40px] px-3 border border-line rounded-field text-sm" />
                 </label>
                 <button type="submit" [disabled]="busy() || !patient()"
-                        class="min-h-[40px] px-4 rounded-control bg-teal text-white text-sm font-bold disabled:opacity-60">Book</button>
+                        class="min-h-[40px] px-4 rounded-control bg-brand text-white text-sm font-bold disabled:opacity-60">Book</button>
                 <button type="button" (click)="chosen.set(null)" class="min-h-[40px] px-3 text-sm text-slate">Cancel</button>
               </div>
             </form>
@@ -150,7 +150,7 @@ function localToday(): string {
                     @if (summary(a.patientId); as p) {
                       @if (p.restricted) { <span class="italic text-slate">Restricted record</span> }
                       @else {
-                        <a [routerLink]="['/patients', a.patientId]" class="font-semibold text-teal">{{ p.fullName }}</a>
+                        <a [routerLink]="['/patients', a.patientId]" class="font-semibold text-brand">{{ p.fullName }}</a>
                         <span class="block text-xs text-slate">{{ p.medicalRecordNumber }}</span>
                       }
                     } @else { <span class="text-mute">…</span> }
@@ -164,7 +164,7 @@ function localToday(): string {
                   <td class="py-2 px-3">
                     @if (a.status === 'BOOKED') {
                       <div class="flex flex-wrap gap-2 justify-end">
-                        @if (canCheckIn) { <button type="button" (click)="checkIn(a)" [disabled]="busy()" class="min-h-[34px] px-3 rounded-field bg-teal text-white text-xs font-bold disabled:opacity-60">Check in</button> }
+                        @if (canCheckIn) { <button type="button" (click)="checkIn(a)" [disabled]="busy()" class="min-h-[34px] px-3 rounded-field bg-brand text-white text-xs font-bold disabled:opacity-60">Check in</button> }
                         @if (canBook) {
                           <button type="button" (click)="startMove(a)" [disabled]="busy()" class="min-h-[34px] px-3 rounded-field border border-line text-xs font-semibold disabled:opacity-60">Move</button>
                           <button type="button" (click)="cancelling.set(a.id)" [disabled]="busy()" class="min-h-[34px] px-3 rounded-field border border-line text-xs font-semibold disabled:opacity-60">Cancel</button>
@@ -253,8 +253,8 @@ export class AppointmentsComponent implements OnInit {
   mrnOf(p: Patient): string { return p.identifiers.find((i) => i.type === 'MRN')?.value ?? ''; }
 
   slotClass(s: Slot): string {
-    if (this.chosen()?.start === s.start) return 'bg-teal text-white border-teal';
-    if (s.state === 'FREE') return 'bg-white border-line hover:bg-teal-soft';
+    if (this.chosen()?.start === s.start) return 'bg-brand text-white border-brand';
+    if (s.state === 'FREE') return 'bg-white border-line hover:bg-brand-soft';
     return s.state === 'BOOKED' ? 'bg-[#EEF2F4] border-line text-slate' : 'bg-white border-line text-mute';
   }
 

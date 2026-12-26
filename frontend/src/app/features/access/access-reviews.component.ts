@@ -47,7 +47,7 @@ import { BreakGlassGrant, CareAccessService } from './care-access.service';
                         class="px-3 py-2 border border-line rounded-field text-sm"></textarea>
               <div class="flex gap-2">
                 <button type="button" (click)="review(g, 'APPROPRIATE')" [disabled]="busy()"
-                        class="min-h-[40px] px-3 rounded-field bg-teal text-white text-sm font-bold disabled:opacity-50">
+                        class="min-h-[40px] px-3 rounded-field bg-brand text-white text-sm font-bold disabled:opacity-50">
                   Appropriate
                 </button>
                 <button type="button" (click)="review(g, 'INAPPROPRIATE')" [disabled]="busy() || !(notes[g.id] || '').trim()"

@@ -57,7 +57,7 @@ const PRIORITY_STYLE: Record<string, string> = {
         @for (s of stages; track s.key) {
           <button type="button" role="tab" [attr.aria-selected]="stage() === s.key" (click)="setStage(s.key)"
                   class="min-h-[40px] px-3.5 rounded-field text-[12.5px] font-semibold border"
-                  [class]="stage() === s.key ? 'bg-teal-soft text-teal-deep border-teal' : 'bg-white text-slate border-line'">
+                  [class]="stage() === s.key ? 'bg-brand-soft text-brand-deep border-brand' : 'bg-white text-slate border-line'">
             {{ s.label }}
           </button>
         }
@@ -76,10 +76,10 @@ const PRIORITY_STYLE: Record<string, string> = {
             </thead>
             <tbody>
               @for (row of rows(); track row.id) {
-                <tr class="cursor-pointer" [class.bg-teal-soft]="selected()?.id === row.id" (click)="open(row.id)">
+                <tr class="cursor-pointer" [class.bg-brand-soft]="selected()?.id === row.id" (click)="open(row.id)">
                   <td class="px-4 py-3 border-b border-[#EEF3F5]">
                     <span class="inline-block px-2 py-0.5 rounded-full text-xs font-bold" [class]="priorityStyle(row.priority)">{{ row.priority }}</span>
-                    @if (row.status === 'ARRIVED') { <span class="ml-1 text-xs font-bold text-teal-deep">Arrived</span> }
+                    @if (row.status === 'ARRIVED') { <span class="ml-1 text-xs font-bold text-brand-deep">Arrived</span> }
                     @if (row.draftStarted) { <span class="ml-1 text-xs text-slate">Draft started</span> }
                   </td>
                   <td class="px-4 py-3 border-b border-[#EEF3F5]">
@@ -135,7 +135,7 @@ const PRIORITY_STYLE: Record<string, string> = {
 
             <!-- The scanner's worklist -->
             @if (e.worklistStatus === 'SENT' && (e.status === 'SCHEDULED' || e.status === 'ARRIVED')) {
-              <p class="text-sm text-teal-deep">On the scanners' worklist under record number {{ e.pacsPatientId }}.</p>
+              <p class="text-sm text-brand-deep">On the scanners' worklist under record number {{ e.pacsPatientId }}.</p>
             }
             @if (e.worklistStatus === 'FAILED') {
               <div class="flex flex-wrap items-center gap-2 text-sm border border-[#F0D2A8] bg-[#FDF2E3] rounded-field p-3">
@@ -173,7 +173,7 @@ const PRIORITY_STYLE: Record<string, string> = {
                   </label>
                 </div>
                 <button type="submit" [disabled]="busy() || !bookDate || !bookTime || !room.trim()"
-                        class="self-start min-h-[40px] px-4 rounded-control bg-teal text-white text-sm font-bold disabled:opacity-50">
+                        class="self-start min-h-[40px] px-4 rounded-control bg-brand text-white text-sm font-bold disabled:opacity-50">
                   {{ e.status === 'SCHEDULED' ? 'Save the new booking' : 'Book' }}
                 </button>
               </form>
@@ -192,13 +192,13 @@ const PRIORITY_STYLE: Record<string, string> = {
                   I have checked the patient's identity against the record
                 </label>
                 <button type="submit" [disabled]="busy() || !identityChecked"
-                        class="self-start min-h-[40px] px-4 rounded-control bg-teal text-white text-sm font-bold disabled:opacity-50">Mark as arrived</button>
+                        class="self-start min-h-[40px] px-4 rounded-control bg-brand text-white text-sm font-bold disabled:opacity-50">Mark as arrived</button>
               </form>
             }
 
             @if (canPerform && e.status === 'ARRIVED') {
               <button type="button" (click)="start(e)" [disabled]="busy()"
-                      class="self-start min-h-[40px] px-4 rounded-control bg-teal text-white text-sm font-bold disabled:opacity-50">Start the scan</button>
+                      class="self-start min-h-[40px] px-4 rounded-control bg-brand text-white text-sm font-bold disabled:opacity-50">Start the scan</button>
             }
 
             <!-- Contrast -->
@@ -251,13 +251,13 @@ const PRIORITY_STYLE: Record<string, string> = {
                   </label>
                 }
                 <button type="submit" [disabled]="busy() || !contrastComplete()"
-                        class="self-start min-h-[36px] px-4 rounded-control border border-teal text-teal-deep text-xs font-bold disabled:opacity-50">Record contrast</button>
+                        class="self-start min-h-[36px] px-4 rounded-control border border-brand text-brand-deep text-xs font-bold disabled:opacity-50">Record contrast</button>
               </form>
             }
 
             @if (canPerform && e.status === 'IN_PROGRESS') {
               <button type="button" (click)="complete(e)" [disabled]="busy()"
-                      class="self-start min-h-[40px] px-4 rounded-control bg-teal text-white text-sm font-bold disabled:opacity-50">Scan completed</button>
+                      class="self-start min-h-[40px] px-4 rounded-control bg-brand text-white text-sm font-bold disabled:opacity-50">Scan completed</button>
             }
 
             <!-- Images, in the PACS -->
@@ -280,7 +280,7 @@ const PRIORITY_STYLE: Record<string, string> = {
                             class="min-h-[36px] px-4 rounded-control border border-line text-xs font-bold disabled:opacity-50">Look for images</button>
                     @if (e.viewerUrl) {
                       <a [href]="e.viewerUrl" target="_blank" rel="noopener noreferrer"
-                         class="min-h-[36px] inline-flex items-center px-4 rounded-control bg-teal text-white text-xs font-bold">Open the images in the viewer</a>
+                         class="min-h-[36px] inline-flex items-center px-4 rounded-control bg-brand text-white text-xs font-bold">Open the images in the viewer</a>
                     }
                   </div>
                 }
@@ -294,7 +294,7 @@ const PRIORITY_STYLE: Record<string, string> = {
                 @if (r.findings) { <p class="text-sm whitespace-pre-line"><span class="font-semibold">Findings.</span> {{ r.findings }}</p> }
                 <p class="text-sm whitespace-pre-line"><span class="font-semibold">Impression.</span> {{ r.impression }}</p>
                 @for (a of extra(e); track a.id) {
-                  <p class="text-sm whitespace-pre-line border-l-2 border-teal pl-3"><span class="font-semibold">Addendum, {{ a.authorName }} {{ when(a.signedAt) }}.</span> {{ a.impression }}</p>
+                  <p class="text-sm whitespace-pre-line border-l-2 border-brand pl-3"><span class="font-semibold">Addendum, {{ a.authorName }} {{ when(a.signedAt) }}.</span> {{ a.impression }}</p>
                 }
               </article>
             }
@@ -311,9 +311,9 @@ const PRIORITY_STYLE: Record<string, string> = {
                 </label>
                 <div class="flex flex-wrap items-center gap-2">
                   <button type="submit" [disabled]="busy() || !impression.trim() || !changed(e)"
-                          class="min-h-[40px] px-4 rounded-control border border-teal text-teal-deep text-sm font-bold disabled:opacity-50">Save draft</button>
+                          class="min-h-[40px] px-4 rounded-control border border-brand text-brand-deep text-sm font-bold disabled:opacity-50">Save draft</button>
                   <button type="button" (click)="sign(e)" [disabled]="busy() || !draftOf(e) || changed(e) || (e.pacsConnected && !e.studyInstanceUid)"
-                          class="min-h-[40px] px-4 rounded-control bg-teal text-white text-sm font-bold disabled:opacity-50">Sign the report</button>
+                          class="min-h-[40px] px-4 rounded-control bg-brand text-white text-sm font-bold disabled:opacity-50">Sign the report</button>
                   @if (draftOf(e); as d) { <span class="text-xs text-slate">Draft saved {{ when(d.updatedAt) }}{{ changed(e) ? '; unsaved changes' : '' }}</span> }
                 </div>
                 @if (e.pacsConnected && !e.studyInstanceUid) { <p class="text-xs text-slate">A report is signed once the images are attached.</p> }

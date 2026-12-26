@@ -116,11 +116,11 @@ interface SectionState {
                   <div class="flex flex-wrap items-center gap-3">
                     <button type="button" (click)="saveSection(s.key)"
                             [disabled]="state[s.key].saving || !dirty(e, s.key) || !state[s.key].draft.trim()"
-                            class="min-h-[36px] px-4 rounded-control bg-teal text-white text-xs font-bold disabled:opacity-50">
+                            class="min-h-[36px] px-4 rounded-control bg-brand text-white text-xs font-bold disabled:opacity-50">
                       Save {{ s.label.toLowerCase() }}
                     </button>
                     @if (dirty(e, s.key)) { <span class="text-xs text-caution">Not saved</span> }
-                    @if (state[s.key].message) { <span role="status" class="text-xs text-teal">{{ state[s.key].message }}</span> }
+                    @if (state[s.key].message) { <span role="status" class="text-xs text-brand">{{ state[s.key].message }}</span> }
                     @if (state[s.key].error) { <span role="alert" class="text-xs text-critical">{{ state[s.key].error }}</span> }
                   </div>
                 } @else {
@@ -221,7 +221,7 @@ interface SectionState {
               </label>
               <div class="flex flex-wrap gap-3">
                 <button type="button" (click)="sign()" [disabled]="busy() || !confirmSign || unsaved(e).length > 0"
-                        class="min-h-[40px] px-5 rounded-control bg-teal text-white text-sm font-bold disabled:opacity-50">Sign consultation</button>
+                        class="min-h-[40px] px-5 rounded-control bg-brand text-white text-sm font-bold disabled:opacity-50">Sign consultation</button>
               </div>
               <details class="text-sm">
                 <summary class="cursor-pointer text-slate">Cancel this consultation</summary>
@@ -257,7 +257,7 @@ interface SectionState {
                           class="px-3 py-2 border border-line rounded-field text-sm"></textarea>
               </label>
               <div><button type="button" (click)="addAddendum()" [disabled]="busy() || !addendumText.trim()"
-                      class="min-h-[36px] px-4 rounded-control bg-teal text-white text-xs font-bold disabled:opacity-50">Add addendum</button></div>
+                      class="min-h-[36px] px-4 rounded-control bg-brand text-white text-xs font-bold disabled:opacity-50">Add addendum</button></div>
             }
           </section>
         }

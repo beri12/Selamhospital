@@ -30,7 +30,7 @@ const CONTRAST_TEXT: Record<string, string> = { NONE: 'No contrast', OPTIONAL: '
       @if (error()) {
         <p role="alert" class="text-sm text-critical bg-[#FBEAE9] border border-[#F0C9C6] rounded-field px-3 py-2">{{ error() }}</p>
       }
-      @if (saved()) { <p role="status" class="text-sm text-teal-deep">{{ saved() }}</p> }
+      @if (saved()) { <p role="status" class="text-sm text-brand-deep">{{ saved() }}</p> }
 
       <section class="bg-white border border-line rounded-card overflow-x-auto" aria-label="Examinations">
         <table class="w-full min-w-[600px] text-sm border-collapse">
@@ -104,7 +104,7 @@ const CONTRAST_TEXT: Record<string, string> = { NONE: 'No contrast', OPTIONAL: '
         </label>
         <div class="flex gap-2">
           <button type="submit" [disabled]="busy() || !draft.code.trim() || !draft.name.trim()"
-                  class="min-h-[40px] px-4 rounded-control bg-teal text-white text-sm font-bold disabled:opacity-50">
+                  class="min-h-[40px] px-4 rounded-control bg-brand text-white text-sm font-bold disabled:opacity-50">
             {{ editingId ? 'Save changes' : 'Add examination' }}
           </button>
           @if (editingId) {
