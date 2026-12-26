@@ -127,6 +127,7 @@ class PacsIT extends RadiologyIT {
         assertThat(linked.get("studyInstanceUid").asText()).isEqualTo(study);
         assertThat(linked.get("imageCount").asInt()).isEqualTo(2);
         assertThat(linked.get("imageIssue").isNull()).isTrue();
+        assertThat(linked.get("pacsConnected").asBoolean()).isTrue();
         assertThat(linked.get("viewerUrl").asText())
                 .isEqualTo("http://viewer.test/ohif/viewer?StudyInstanceUIDs=" + linked.get("studyInstanceUid").asText());
 

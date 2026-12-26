@@ -3,6 +3,7 @@ const LANDING: Array<[string[], string]> = [
   [['RECEPTIONIST', 'HOSPITAL_ADMIN', 'BRANCH_ADMIN', 'ORG_ADMIN', 'SUPER_ADMIN'], '/reception'],
   [['DOCTOR', 'NURSE'], '/queue'],
   [['LAB_TECHNICIAN', 'PATHOLOGIST'], '/laboratory'],
+  [['RADIOGRAPHER', 'RADIOLOGIST'], '/radiology'],
   [['PHARMACIST'], '/pharmacy'],
   [['INVENTORY_OFFICER'], '/pharmacy/stock'],
   [['CASHIER'], '/billing'],

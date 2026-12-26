@@ -32,7 +32,8 @@ public class ExamStore {
                           String completedByName, String studyInstanceUid, Integer seriesCount, Integer imageCount,
                           Instant cancelledAt, String cancelledReason, Instant reviewedAt, String reviewedByName,
                           String pacsPatientId, String stationAet, String worklistId, String worklistStatus,
-                          String worklistError, String imageIssue, Instant imagesCheckedAt) {}
+                          String worklistError, String imageIssue, Instant imagesCheckedAt,
+                          String clinicalQuestion) {}
 
     public record ReportRow(UUID id, String kind, String status, long version, UUID authorId) {}
 
@@ -51,9 +52,9 @@ public class ExamStore {
         return jdbc.update("""
                 INSERT INTO imaging_exams (id, organization_id, facility_id, patient_id, encounter_id,
                     clinical_order_id, procedure_id, procedure_code, procedure_name, modality, contrast, priority,
-                    status, refused_reason, ordered_at, ordered_by, ordered_by_name)
+                    status, refused_reason, ordered_at, ordered_by, ordered_by_name, clinical_question)
                 VALUES (:id, :org, :facility, :patient, :encounter, :clinical, :procedure, :code, :name, :modality,
-                    :contrast, :priority, :status, :refused, :at, :by, :byName)
+                    :contrast, :priority, :status, :refused, :at, :by, :byName, :question)
                 ON CONFLICT (clinical_order_id) DO NOTHING""",
                 new MapSqlParameterSource("id", id).addValue("org", in.organizationId())
                         .addValue("facility", in.facilityId()).addValue("patient", in.patientId())
@@ -62,7 +63,8 @@ public class ExamStore {
                         .addValue("name", name).addValue("modality", modality).addValue("contrast", contrast)
                         .addValue("priority", in.priority()).addValue("status", status)
                         .addValue("refused", refusedReason).addValue("at", Timestamp.from(in.orderedAt()))
-                        .addValue("by", in.orderedBy()).addValue("byName", in.orderedByName())) == 1;
+                        .addValue("by", in.orderedBy()).addValue("byName", in.orderedByName())
+                        .addValue("question", in.clinicalQuestion())) == 1;
     }
 
     public Optional<ExamRow> find(UUID org, UUID facility, UUID id) {
@@ -302,7 +304,7 @@ public class ExamStore {
                 instant(rs, "cancelled_at"), rs.getString("cancelled_reason"), instant(rs, "reviewed_at"),
                 rs.getString("reviewed_by_name"), rs.getString("pacs_patient_id"), rs.getString("station_aet"),
                 rs.getString("worklist_id"), rs.getString("worklist_status"), rs.getString("worklist_error"),
-                rs.getString("image_issue"), instant(rs, "images_checked_at"));
+                rs.getString("image_issue"), instant(rs, "images_checked_at"), rs.getString("clinical_question"));
     }
 
     private static Instant instant(ResultSet rs, String column) throws SQLException {

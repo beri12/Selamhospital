@@ -171,6 +171,10 @@ public class OrderService {
             event.put("instructions", blankToNull(order.getInstructions()));
             event.put("safetyOverrideReason", order.getOverrideReason());
         }
+        if (order.getOrderType() == OrderType.IMAGING) {
+            // The clinical question the radiologist reports against.
+            event.put("instructions", blankToNull(order.getInstructions()));
+        }
         event.put("priority", order.getPriority().name());
         event.put("orderedBy", p.userId().toString());
         event.put("orderedByName", order.getOrderedByName());

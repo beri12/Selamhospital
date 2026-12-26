@@ -155,7 +155,7 @@ log is in `.local\logs\<service>.log`. Two common causes:
 The script creates the first administrator once: organisation `SELAM`, user
 `e2eadmin`. The browser tests build a demo hospital on top of that:
 - the Bole and Piassa facilities;
-- a clinic, prices, a laboratory catalogue, a formulary and a ward with beds;
+- a clinic, prices, a laboratory catalogue, a CT examination, a formulary and a ward with beds;
 - the staff below.
 
 Run it once:
@@ -167,11 +167,12 @@ npx playwright install chromium
 npx playwright test
 ```
 
-This runs the ten end-to-end workflows in a real browser:
+This runs the eleven end-to-end workflows in a real browser:
 - registration and the patient card;
 - appointment, triage and consultation;
 - prescription, payment and dispensing;
 - laboratory;
+- radiology, through the PACS (skipped, with the reason, unless you started with `-Pacs`; see below);
 - admission and discharge;
 - ward observations and medicines;
 - split payment;
@@ -179,7 +180,20 @@ This runs the ten end-to-end workflows in a real browser:
 - break-glass.
 
 They should all pass. They also leave their test patients in your
-databases. These are made-up test records, not real people.
+databases.
+
+To run the radiology workflow with images, start with `-Pacs`, set up the
+simulated scanner once (section 3 and [radiology.md](radiology.md)), and tell
+the test where things are:
+
+```powershell
+$env:E2E_PACS_DICOM_PORT = '4242'
+$env:ORTHANC_PASSWORD = 'change_me_locally'
+$env:E2E_SIMULATOR_PYTHON = "$PWD\..\tools\modality-simulator\.venv\Scripts\python.exe"
+npx playwright test radiology-pacs
+```
+
+Run this from the `frontend` folder. These are made-up test records, not real people.
 
 Every demo user signs in to organisation `SELAM` with the password
 `workstation pass phrase 2027`. This is test data only; never use these
@@ -194,6 +208,8 @@ accounts in production.
 | `selam.nurse` | Nurse |
 | `kebede.lab` | Laboratory technician |
 | `lemlem.path` | Pathologist |
+| `bereket.rad` | Radiographer |
+| `meron.radiol` | Radiologist |
 | `hirut.pharm` | Pharmacist |
 | `kebede.store` | Inventory officer |
 | `tigist.cash`, `ruth.cash`, `samuel.cash` | Cashier |

@@ -49,7 +49,9 @@ Doctor orders  ->  Scheduled  ->  Arrived  ->  In progress  ->  Images in PACS  
 ```
 
 1. **Ordered.** The doctor picks an examination from the radiology catalogue
-   in the consultation. The clinical service publishes `OrderPlaced` with
+   in the consultation and writes the clinical question the report must
+   answer; the screen asks for it, and the radiographer and radiologist see
+   it on the exam. The clinical service publishes `OrderPlaced` with
    order type `IMAGING`; the radiology service makes one exam from it, once
    even if the event arrives twice. An examination not offered is kept as
    refused, with the reason, for the doctor to see.
@@ -163,6 +165,51 @@ python -m venv .venv
 `--patient-id OTHER` sends the images under another patient ID, to see the
 mismatch caught.
 
+## The screens
+
+- **Radiology** (`/radiology`), for radiographers and radiologists. Tabs
+  follow the exam: to book, booked, being scanned, to report, reported. A
+  radiographer starts at "To book", a radiologist at "To report", and each
+  sees only the steps their permissions allow. The exam panel shows:
+  - the patient, the order and the clinical question;
+  - the booking form (date and time are the branch's clock, wherever the
+    screen is), with the scanner's AE title;
+  - the worklist state, and "Send to the worklist again" if it failed;
+  - arrival, which needs a tick that identity was checked against the
+    record;
+  - contrast and any reaction; start and completion;
+  - the images: counts, any problem in words, "Look for images", and "Open
+    the images in the viewer", which opens OHIF in a new tab;
+  - the report: findings and impression, saved as a draft, then signed.
+    "Sign" stays off until the draft is saved unchanged and, with a PACS,
+    until images are attached, so what is signed is what was read. After
+    signing, only addenda.
+- **Imaging examinations** (`/radiology/procedures`), for radiologists and
+  hospital administrators: the list doctors order from.
+- **Imaging** in the consultation: order with priority and clinical question,
+  follow each exam, read the signed report and addenda, open the images, and
+  record "I have read this report". Drafts are never shown to the doctor; the
+  service does not send them.
+
+![The radiologist's exam panel after signing, from the browser test](screenshots/radiology-report.png)
+
+![The simulated study in OHIF, from the browser test](screenshots/ohif-viewer-simulated.png)
+
+### Tested
+
+The browser test `frontend/e2e/radiology-pacs.spec.ts` runs the whole path
+against the real services, Orthanc and the simulated scanner:
+1. the doctor orders a CT head with a question;
+2. the radiographer books it on scanner `SIMCT`;
+3. the simulator finds it in the worklist, the patient arrives, the scan
+   starts, and the simulator sends six images;
+4. completing the scan attaches them;
+5. the radiologist opens the study in OHIF, saves a draft (which the doctor
+   cannot see) and signs;
+6. the doctor reads the report and records it.
+
+Without a PACS, the test is reported as skipped, with the reason.
+
 ## Steps
 
 | Step | What | State |
@@ -172,7 +219,7 @@ mismatch caught.
 | 3 | Radiology service: catalogue, orders, scheduling, accession numbers, contrast, acquisition status, reports, addenda; gateway route, compose, local scripts | done (images from the PACS come in step 5) |
 | 4 | Clinical: imaging orders checked against the catalogue (reports are read from radiology by the consultation screen, step 6) | done |
 | 5 | PACS gateway, Orthanc, worklist, simulated modality, OHIF | done |
-| 6 | Angular: radiology worklist, exam and reporting screen, consultation imaging panel; browser test | to do |
+| 6 | Angular: radiology worklist, exam and reporting screen, consultation imaging panel, catalogue; browser test | done |
 
 Still open after step 6, before real patients:
 - authorisation in front of Orthanc tied to Selam's roles;

@@ -1,12 +1,15 @@
 #!/usr/bin/env bash
 # Starts or stops the stack the browser tests run against:
-# PostgreSQL, Kafka and Redis in Docker, the eight data services and the gateway from their built jars.
+# PostgreSQL, Kafka, Redis and Orthanc (the PACS) in Docker, the data services and the gateway from their built jars.
 #
 #   e2e/stack.sh up     fresh databases, every service started, waits until all report started
 #   e2e/stack.sh down   stops what "up" started
 #
 # Build the jars first: (cd backend && mvn -B -q install -DskipTests).
-# Ports: gateway 8080, identity 8081, patient 8082, PostgreSQL 55432, Kafka 59092, Redis 56379.
+# Ports: gateway 8080, identity 8081, patient 8082, PostgreSQL 55432, Kafka 59092, Redis 56379,
+# Orthanc 58042 (web, user selam) and 54242 (DICOM, AE title SELAMPACS).
+# The radiology test drives tools/modality-simulator: pip install -r tools/modality-simulator/requirements.txt,
+# and set E2E_SIMULATOR_PYTHON if that Python is not python3.
 # Logs and the world the tests set up go in frontend/e2e/.stack/, which git ignores.
 set -euo pipefail
 
@@ -18,13 +21,15 @@ SERVICES="identity-service organization-service patient-service appointment-serv
 
 # The bootstrap administrator's first password. The tests replace it on their first run.
 export E2E_BOOTSTRAP_PASSWORD="${E2E_BOOTSTRAP_PASSWORD:-temporary pass phrase 4821}"
+# The test Orthanc's password for user selam; the radiology test reads the same variable.
+export ORTHANC_PASSWORD="${ORTHANC_PASSWORD:-e2e orthanc 2027}"
 
 stop() {
   if [ -d "$STATE/pids" ]; then
     for f in "$STATE"/pids/*; do [ -e "$f" ] && kill "$(cat "$f")" 2>/dev/null || true; done
     rm -rf "$STATE/pids"
   fi
-  docker rm -f e2e-pg e2e-kafka e2e-redis >/dev/null 2>&1 || true
+  docker rm -f e2e-pg e2e-kafka e2e-redis e2e-orthanc >/dev/null 2>&1 || true
 }
 
 start() {
@@ -52,6 +57,14 @@ up() {
     -e KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR=1 -e KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR=1 \
     -e KAFKA_TRANSACTION_STATE_LOG_MIN_ISR=1 apache/kafka-native:3.8.0 >/dev/null
   docker run -d --name e2e-redis -p 56379:6379 redis:7-alpine >/dev/null
+  # The Orthanc the radiology service was tested with, pinned by digest, without a volume: each run starts empty.
+  docker run -d --name e2e-orthanc -p 58042:8042 -p 54242:4242 \
+    -e DICOM_WEB_PLUGIN_ENABLED=true -e WORKLISTS_PLUGIN_ENABLED=true -e OHIF_PLUGIN_ENABLED=true \
+    -e ORTHANC__DICOM_AET=SELAMPACS -e ORTHANC__AUTHENTICATION_ENABLED=true \
+    -e "ORTHANC__REGISTERED_USERS={\"selam\": \"$ORTHANC_PASSWORD\"}" \
+    -e ORTHANC__WORKLISTS__SAVE_IN_ORTHANC_DATABASE=true -e ORTHANC__WORKLISTS__DELETE_WORKLISTS_ON_STABLE_STUDY=true \
+    -e 'ORTHANC__DICOM_MODALITIES={"simct": {"AET": "SIMCT", "Host": "127.0.0.1", "Port": 4243}}' \
+    orthancteam/orthanc@sha256:50c85939a9b4f5755d09f298e54cba420ec208cd21a5d95e1cb8adc76f181d86 >/dev/null
 
   for _ in $(seq 1 60); do docker exec e2e-pg pg_isready -U selam >/dev/null 2>&1 && break; sleep 1; done
   sleep 2
@@ -78,7 +91,10 @@ up() {
   # shellcheck disable=SC2086
   start laboratory-service DB_URL=$pg/laboratory_db $db $kafka $jwt $patients
   # shellcheck disable=SC2086
-  start radiology-service DB_URL=$pg/radiology_db $db $kafka $jwt $patients
+  start radiology-service DB_URL=$pg/radiology_db $db $kafka $jwt $patients \
+    PACS_DICOMWEB_URL=http://localhost:58042/dicom-web PACS_WORKLIST=orthanc PACS_ORTHANC_URL=http://localhost:58042 \
+    PACS_USERNAME=selam "PACS_PASSWORD=$ORTHANC_PASSWORD" \
+    "PACS_VIEWER_URL=http://localhost:58042/ohif/viewer?StudyInstanceUIDs={studyInstanceUid}"
   # shellcheck disable=SC2086
   start pharmacy-service DB_URL=$pg/pharmacy_db $db $kafka $jwt $patients
   # shellcheck disable=SC2086

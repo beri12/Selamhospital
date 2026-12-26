@@ -606,12 +606,13 @@ public class ExamService {
         Map<UUID, List<ReportView>> reports = store.reports(ids, has("imaging.report"));
         return rows.stream().map(e -> new ExamView(e.id(), e.clinicalOrderId(), e.encounterId(), e.patientId(),
                 e.procedureCode(), e.procedureName(), e.modality(), e.contrast(), e.priority(), e.status(),
-                e.refusedReason(), e.orderedAt(), e.orderedByName(), e.accessionNumber(), e.scheduledAt(), e.room(),
+                e.refusedReason(), e.orderedAt(), e.orderedByName(), e.clinicalQuestion(), e.accessionNumber(), e.scheduledAt(), e.room(),
                 e.scheduledByName(), e.arrivedAt(), e.arrivedByName(), e.startedAt(), e.startedByName(),
                 e.completedAt(), e.completedByName(), e.studyInstanceUid(), e.seriesCount(), e.imageCount(),
                 e.cancelledAt(), e.cancelledReason(), e.status().equals("REPORTED") && awaitingReview(e),
                 e.reviewedByName(), e.reviewedAt(), e.pacsPatientId(), e.stationAet(), e.worklistStatus(),
                 e.worklistError(), e.imageIssue(), e.imagesCheckedAt(), pacs.viewerUrl(e.studyInstanceUid()),
+                pacs.configured(),
                 contrast.getOrDefault(e.id(), List.of()),
                 reports.getOrDefault(e.id(), List.of()))).toList();
     }

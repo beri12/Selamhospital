@@ -21,6 +21,8 @@ const NAV: NavItem[] = [
   { path: '/appointments', label: 'Appointments', permissions: ['appointment.manage', 'queue.manage'] },
   { path: '/queue', label: 'Queue', permissions: ['queue.manage', 'queue.call', 'triage.record'] },
   { path: '/laboratory', label: 'Laboratory', permissions: ['lab.collect', 'lab.process', 'lab.verify'] },
+  { path: '/radiology', label: 'Radiology', permissions: ['imaging.perform', 'imaging.report'] },
+  { path: '/radiology/procedures', label: 'Imaging examinations', permissions: ['imaging.catalogue.manage'] },
   { path: '/pharmacy', label: 'Pharmacy', permissions: ['pharmacy.dispense'] },
   { path: '/pharmacy/stock', label: 'Pharmacy stock', permissions: ['stock.manage'] },
   { path: '/wards', label: 'Wards and beds', permissions: ['admission.manage', 'admission.request', 'ward.manage'] },

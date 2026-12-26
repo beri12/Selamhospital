@@ -27,6 +27,8 @@ export const STAFF = {
   nurse: { username: 'selam.nurse', name: 'Selamawit Kebede', role: 'NURSE' },
   labTech: { username: 'kebede.lab', name: 'Kebede Alemu', role: 'LAB_TECHNICIAN' },
   pathologist: { username: 'lemlem.path', name: 'Dr Lemlem Haile', role: 'PATHOLOGIST' },
+  radiographer: { username: 'bereket.rad', name: 'Bereket Tadesse', role: 'RADIOGRAPHER' },
+  radiologist: { username: 'meron.radiol', name: 'Dr Meron Assefa', role: 'RADIOLOGIST' },
   pharmacist: { username: 'hirut.pharm', name: 'Hirut Tesfaye', role: 'PHARMACIST' },
   store: { username: 'kebede.store', name: 'Kebede Tadesse', role: 'INVENTORY_OFFICER' },
   cashier: { username: 'tigist.cash', name: 'Tigist Alemu', role: 'CASHIER' },

@@ -9,6 +9,7 @@ import { FacilityDirectory } from '../../core/organization/facility-directory.se
 import { PatientSummary, TriageLevel, dayAndTime, words } from '../appointments/appointment.models';
 import { AppointmentService, refusal } from '../appointments/appointment.service';
 import { LabOrdersPanelComponent } from '../laboratory/lab-orders-panel.component';
+import { ImagingPanelComponent } from '../radiology/imaging-panel.component';
 import { PrescriptionsPanelComponent } from '../pharmacy/prescriptions-panel.component';
 import { AdmissionRequestComponent } from '../admission/admission-request.component';
 import { FLAG_TEXT, VITAL_FIELDS, Vital, Vitals } from '../triage/triage.models';
@@ -42,7 +43,7 @@ interface SectionState {
 @Component({
     changeDetection: ChangeDetectionStrategy.Eager,
     selector: 'selam-consultation',
-    imports: [CommonModule, FormsModule, RouterLink, LabOrdersPanelComponent, PrescriptionsPanelComponent, BreakGlassComponent, AdmissionRequestComponent],
+    imports: [CommonModule, FormsModule, RouterLink, LabOrdersPanelComponent, ImagingPanelComponent, PrescriptionsPanelComponent, BreakGlassComponent, AdmissionRequestComponent],
     template: `
     <div class="flex flex-col gap-5 max-w-5xl">
       <div class="flex flex-wrap items-center gap-3">
@@ -201,6 +202,7 @@ interface SectionState {
         </section>
 
         <selam-lab-orders [encounterId]="e.id" [open]="open(e)" [zone]="zone()" />
+        <selam-imaging-orders [encounterId]="e.id" [open]="open(e)" [zone]="zone()" />
         <selam-prescriptions [encounterId]="e.id" [open]="open(e)" [zone]="zone()" />
         @if (canAskAdmission) { <selam-admission-request [patientId]="e.patientId" [encounterId]="e.id" [open]="open(e)" /> }
 

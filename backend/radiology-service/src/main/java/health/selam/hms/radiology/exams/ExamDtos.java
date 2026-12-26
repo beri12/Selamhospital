@@ -20,7 +20,7 @@ public final class ExamDtos {
     /** What the clinical service's OrderPlaced brings for an imaging order. */
     public record IncomingOrder(UUID clinicalOrderId, UUID encounterId, UUID organizationId, UUID facilityId,
                                 UUID patientId, String procedureCode, String priority, UUID orderedBy,
-                                String orderedByName, Instant orderedAt) {}
+                                String orderedByName, Instant orderedAt, String clinicalQuestion) {}
 
     /** stationAet: the AE title of the scanner that will do it, so it finds the exam in its worklist. Optional. */
     public record ScheduleRequest(@NotNull Instant scheduledAt, @NotBlank @Size(max = 60) String room,
@@ -61,13 +61,13 @@ public final class ExamDtos {
     public record ExamView(UUID id, UUID clinicalOrderId, UUID encounterId, UUID patientId, String procedureCode,
                            String procedureName, String modality, String contrastPolicy, String priority,
                            String status, String refusedReason, Instant orderedAt, String orderedByName,
-                           String accessionNumber, Instant scheduledAt, String room, String scheduledByName,
+                           String clinicalQuestion, String accessionNumber, Instant scheduledAt, String room, String scheduledByName,
                            Instant arrivedAt, String arrivedByName, Instant startedAt, String startedByName,
                            Instant completedAt, String completedByName, String studyInstanceUid,
                            Integer seriesCount, Integer imageCount, Instant cancelledAt, String cancelledReason,
                            boolean awaitingReview, String reviewedByName, Instant reviewedAt,
                            String pacsPatientId, String stationAet, String worklistStatus, String worklistError,
-                           String imageIssue, Instant imagesCheckedAt, String viewerUrl,
+                           String imageIssue, Instant imagesCheckedAt, String viewerUrl, boolean pacsConnected,
                            List<ContrastView> contrast, List<ReportView> reports) {}
 
     public record WorklistRow(UUID id, UUID patientId, String procedureCode, String procedureName, String modality,

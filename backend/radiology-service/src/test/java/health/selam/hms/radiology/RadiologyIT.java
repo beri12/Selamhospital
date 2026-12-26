@@ -167,7 +167,7 @@ abstract class RadiologyIT {
     UUID order(UUID patient, String code, String priority) {
         UUID clinical = UUID.randomUUID();
         exams.receive(new IncomingOrder(clinical, UUID.randomUUID(), org, bole, patient, code, priority, doctorId,
-                "Abebe Kebede", CLOCK.instant()));
+                "Abebe Kebede", CLOCK.instant(), "Fall from height; exclude fracture"));
         return jdbc.queryForObject("SELECT id FROM imaging_exams WHERE clinical_order_id = ?", UUID.class, clinical);
     }
 

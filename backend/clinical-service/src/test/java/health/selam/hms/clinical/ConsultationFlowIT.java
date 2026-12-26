@@ -307,7 +307,7 @@ class ConsultationFlowIT extends ClinicalIT {
         assertThat(code(post(orders, dawit, Map.of("orderType", "IMAGING", "itemCode", "MR-OLD", "itemName", "MRI",
                 "priority", "ROUTINE")))).isEqualTo("IMAGING_PROCEDURE_INACTIVE");
         JsonNode placed = data(post(orders, dawit, Map.of("orderType", "IMAGING", "itemCode", "CT-HEAD-C",
-                "itemName", "CT brain", "priority", "URGENT")));
+                "itemName", "CT brain", "priority", "URGENT", "instructions", "Sudden headache; exclude bleed")));
         assertThat(placed.get("itemName").asText()).isEqualTo("CT head with contrast");
         JsonNode event = json.readTree(jdbc.queryForObject("""
                 SELECT payload::text FROM outbox_event WHERE event_type = 'OrderPlaced' AND aggregate_id = ?
@@ -315,6 +315,7 @@ class ConsultationFlowIT extends ClinicalIT {
         assertThat(event.get("orderType").asText()).isEqualTo("IMAGING");
         assertThat(event.get("itemCode").asText()).isEqualTo("CT-HEAD-C");
         assertThat(event.get("priority").asText()).isEqualTo("URGENT");
+        assertThat(event.get("instructions").asText()).isEqualTo("Sudden headache; exclude bleed");
     }
 
     @Test

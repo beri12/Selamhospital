@@ -72,6 +72,8 @@ class RadiologyFlowIT extends RadiologyIT {
         JsonNode booked = schedule(id, radiographer);
         assertThat(booked.get("status").asText()).isEqualTo("SCHEDULED");
         assertThat(booked.get("accessionNumber").asText()).isEqualTo("BOLE27000001");
+        assertThat(booked.get("clinicalQuestion").asText()).isEqualTo("Fall from height; exclude fracture");
+        assertThat(booked.get("pacsConnected").asBoolean()).isFalse();
         assertThat(booked.get("scheduledByName").asText()).isEqualTo("Hana Tesfaye");
         assertThat(code(post(EXAMS + id + "/schedule", radiographer,
                 Map.of("scheduledAt", NOW.plus(Duration.ofDays(200)).toString(), "room", "CT 1"))))
@@ -187,7 +189,7 @@ class RadiologyFlowIT extends RadiologyIT {
         UUID clinical = jdbc.queryForObject("SELECT clinical_order_id FROM imaging_exams WHERE id = ?", UUID.class,
                 inactive);
         exams.receive(new health.selam.hms.radiology.exams.ExamDtos.IncomingOrder(clinical, UUID.randomUUID(), org,
-                bole, patient, "US-ABD", "ROUTINE", doctorId, "Abebe Kebede", NOW));
+                bole, patient, "US-ABD", "ROUTINE", doctorId, "Abebe Kebede", NOW, null));
         assertThat(jdbc.queryForObject("SELECT count(*) FROM imaging_exams WHERE clinical_order_id = ?",
                 Integer.class, clinical)).isEqualTo(1);
     }
