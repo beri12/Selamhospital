@@ -7,6 +7,7 @@ import health.selam.hms.common.error.DomainException;
 import health.selam.hms.common.error.NotFoundException;
 import java.time.Duration;
 import java.time.LocalDate;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -82,16 +83,26 @@ public class PatientDirectory {
     public PatientDemographics requireActiveDemographics(UUID patientId, UUID facilityId) {
         JsonNode data = fetch(patientId);
         refuseUnlessActive(data.path("status").asText(null));
+        String mrn = mrn(data, facilityId);
+        String dob = data.path("dateOfBirth").asText(null);
+        return new PatientDemographics(patientId, data.path("status").asText(null), data.path("firstName").asText(null),
+                data.path("middleName").asText(null), data.path("lastName").asText(null),
+                dob == null ? null : LocalDate.parse(dob), data.path("sex").asText(null), mrn);
+    }
+
+    /** The medical record number at the given facility of a patient this user may open, whatever the record's state. */
+    public Optional<String> visibleMrn(UUID patientId, UUID facilityId) {
+        return Optional.ofNullable(mrn(fetch(patientId), facilityId));
+    }
+
+    private static String mrn(JsonNode data, UUID facilityId) {
         String mrn = null;
         for (JsonNode id : data.path("identifiers")) {
             if ("MRN".equals(id.path("type").asText()) && facilityId.toString().equals(id.path("facilityId").asText())) {
                 mrn = id.path("value").asText(null);
             }
         }
-        String dob = data.path("dateOfBirth").asText(null);
-        return new PatientDemographics(patientId, data.path("status").asText(null), data.path("firstName").asText(null),
-                data.path("middleName").asText(null), data.path("lastName").asText(null),
-                dob == null ? null : LocalDate.parse(dob), data.path("sex").asText(null), mrn);
+        return mrn;
     }
 
     private JsonNode fetch(UUID patientId) {

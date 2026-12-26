@@ -5,7 +5,7 @@ import { environment } from '../../../environments/environment';
 import { LIVE_ONLY, SHOWS_OWN_ERRORS } from '../../core/http/api.interceptor';
 import { ApiResponse } from '../../shared/models/api.models';
 import {
-  ClinicalOrder, LabOrder, LabTest, Priority, ResultValue, Stage, TestRequest, WorklistRow
+  Analyser, AnalyserRequest, AnalyserRun, ClinicalOrder, LabOrder, LabTest, OrderReadings, Priority, ResultValue, Stage, TestRequest, WorklistRow
 } from './laboratory.models';
 
 /**
@@ -38,6 +38,33 @@ export class LaboratoryService {
 
   updateTest(id: string, request: TestRequest): Observable<LabTest> {
     return this.http.put<ApiResponse<LabTest>>(`${this.base}/tests/${id}`, request, { context: this.live }).pipe(map((r) => r.data));
+  }
+
+  // Analysers
+
+  analysers(): Observable<Analyser[]> {
+    return this.http.get<ApiResponse<Analyser[]>>(`${this.base}/analysers`, { context: this.context }).pipe(map((r) => r.data));
+  }
+
+  saveAnalyser(id: string | null, request: AnalyserRequest): Observable<Analyser> {
+    const call = id
+      ? this.http.put<ApiResponse<Analyser>>(`${this.base}/analysers/${id}`, request, { context: this.live })
+      : this.http.post<ApiResponse<Analyser>>(`${this.base}/analysers`, request, { context: this.live });
+    return call.pipe(map((r) => r.data));
+  }
+
+  analyserRuns(unmatchedOnly: boolean): Observable<AnalyserRun[]> {
+    return this.http
+      .get<ApiResponse<AnalyserRun[]>>(`${this.base}/analysers/runs`,
+        { params: new HttpParams().set('unmatchedOnly', unmatchedOnly), context: this.context })
+      .pipe(map((r) => r.data));
+  }
+
+  /** What analysers sent for the order's current specimen. */
+  analyserReadings(orderId: string): Observable<OrderReadings> {
+    return this.http
+      .get<ApiResponse<OrderReadings>>(`${this.base}/orders/${orderId}/analyser-readings`, { context: this.context })
+      .pipe(map((r) => r.data));
   }
 
   // Work

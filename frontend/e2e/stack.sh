@@ -7,7 +7,7 @@
 #
 # Build the jars first: (cd backend && mvn -B -q install -DskipTests).
 # Ports: gateway 8080, identity 8081, patient 8082, PostgreSQL 55432, Kafka 59092, Redis 56379,
-# Orthanc 58042 (web, user selam) and 54242 (DICOM, AE title SELAMPACS).
+# Orthanc 58042 (web, user selam) and 54242 (DICOM, AE title SELAMPACS), analysers 52575 (HL7) and 56000 (ASTM).
 # The radiology test drives tools/modality-simulator: pip install -r tools/modality-simulator/requirements.txt,
 # and set E2E_SIMULATOR_PYTHON if that Python is not python3.
 # Logs and the world the tests set up go in frontend/e2e/.stack/, which git ignores.
@@ -89,7 +89,8 @@ up() {
   # shellcheck disable=SC2086
   start clinical-service DB_URL=$pg/clinical_db $db $kafka $jwt $patients
   # shellcheck disable=SC2086
-  start laboratory-service DB_URL=$pg/laboratory_db $db $kafka $jwt $patients
+  start laboratory-service DB_URL=$pg/laboratory_db $db $kafka $jwt $patients \
+    LAB_ANALYSER_BIND=127.0.0.1 LAB_ANALYSER_HL7_PORT=52575 LAB_ANALYSER_ASTM_PORT=56000
   # shellcheck disable=SC2086
   start radiology-service DB_URL=$pg/radiology_db $db $kafka $jwt $patients \
     PACS_DICOMWEB_URL=http://localhost:58042/dicom-web PACS_WORKLIST=orthanc PACS_ORTHANC_URL=http://localhost:58042 \

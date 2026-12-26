@@ -43,7 +43,8 @@ public class LabStore {
                             String analyteName, BigDecimal numericValue, String textValue, String unit,
                             BigDecimal referenceLow, BigDecimal referenceHigh, BigDecimal panicLow,
                             BigDecimal panicHigh, String rangeLabel, String flag, UUID enteredBy,
-                            String enteredByName, Instant enteredAt, String amendmentReason) {}
+                            String enteredByName, Instant enteredAt, String amendmentReason, UUID analyserReadingId,
+                            String analyserName) {}
 
     private static final String PRIORITY_ORDER =
             "CASE o.priority WHEN 'STAT' THEN 0 WHEN 'URGENT' THEN 1 ELSE 2 END, o.ordered_at";
@@ -208,9 +209,9 @@ public class LabStore {
                 INSERT INTO lab_results (id, lab_order_id, organization_id, entry_id, position, analyte_code,
                     analyte_name, numeric_value, text_value, unit, reference_low, reference_high, panic_low,
                     panic_high, range_label, abnormal_flag, status, entered_by, entered_by_name, entered_at,
-                    amendment_reason, source)
+                    amendment_reason, source, analyser_reading_id, analyser_name)
                 VALUES (:id, :order, :org, :entry, :position, :code, :name, :numeric, :text, :unit, :low, :high,
-                    :panicLow, :panicHigh, :label, :flag, 'ENTERED', :by, :byName, :at, :reason, 'MANUAL')""",
+                    :panicLow, :panicHigh, :label, :flag, 'ENTERED', :by, :byName, :at, :reason, :source, :reading, :analyser)""",
                 new MapSqlParameterSource("id", r.id()).addValue("order", r.orderId())
                         .addValue("org", r.organizationId()).addValue("entry", r.entryId())
                         .addValue("position", r.position()).addValue("code", r.analyteCode())
@@ -220,7 +221,9 @@ public class LabStore {
                         .addValue("panicLow", r.panicLow()).addValue("panicHigh", r.panicHigh())
                         .addValue("label", r.rangeLabel()).addValue("flag", r.flag()).addValue("by", r.enteredBy())
                         .addValue("byName", r.enteredByName()).addValue("at", Timestamp.from(r.enteredAt()))
-                        .addValue("reason", r.amendmentReason()));
+                        .addValue("reason", r.amendmentReason())
+                        .addValue("source", r.analyserReadingId() == null ? "MANUAL" : "ANALYSER")
+                        .addValue("reading", r.analyserReadingId()).addValue("analyser", r.analyserName()));
     }
 
     /** The rows still waiting for verification; they share one entry id. */
@@ -283,7 +286,8 @@ public class LabStore {
                                     rs.getString("entered_by_name"), instant(rs, "entered_at"),
                                     rs.getString("verified_by_name"), instant(rs, "verified_at"),
                                     instant(rs, "critical_called_at"), rs.getString("critical_called_to"),
-                                    rs.getString("amendment_reason")));
+                                    rs.getString("amendment_reason"), rs.getString("source"),
+                                    rs.getString("analyser_name"), rs.getObject("analyser_reading_id", UUID.class)));
                 });
         return out;
     }

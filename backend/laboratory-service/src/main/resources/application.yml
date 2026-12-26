@@ -57,6 +57,12 @@ selam:
     # Patients are checked here, as the signed-in user, before collecting or
     # reading, and give the sex and age that choose a reference range.
     service-url: ${PATIENT_SERVICE_URL:http://localhost:8082}
+  analysers:
+    # Where analysers connect: HL7 v2 over MLLP, and ASTM over TCP. -1 keeps a port closed. Neither
+    # protocol encrypts or signs in, so open them only on the laboratory's own network.
+    bind-address: ${LAB_ANALYSER_BIND:0.0.0.0}
+    hl7-port: ${LAB_ANALYSER_HL7_PORT:-1}
+    astm-port: ${LAB_ANALYSER_ASTM_PORT:-1}
   facility-mode: ${FACILITY_MODE:cloud}
 
 management:

@@ -20,7 +20,8 @@ function released(over: Partial<LabOrder> = {}): LabOrder {
       unit: 'g/dL', referenceLow: 13.5, referenceHigh: 17.5, rangeLabel: 'Male, 18 years and over', flag: 'PANIC_LOW',
       status: 'VERIFIED', enteredByName: 'Lemlem', enteredAt: '2027-01-04T06:50:00Z', verifiedByName: 'Yonas',
       verifiedAt: '2027-01-04T07:00:00Z', criticalCalledAt: '2027-01-04T06:55:00Z', criticalCalledTo: 'Dr Dawit',
-      amendmentReason: null }],
+      amendmentReason: null,
+      source: 'MANUAL', analyserName: null, analyserReadingId: null }],
     ...over
   };
 }

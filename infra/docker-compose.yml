@@ -190,7 +190,12 @@ services:
       JWT_ISSUER: ${JWT_ISSUER:-http://localhost:8080}
       # Patients are checked here, as the signed-in user; their sex and age choose the reference range.
       PATIENT_SERVICE_URL: http://patient-service:8082
-    ports: ["8085:8085"]
+      # Analysers connect here, HL7 v2 and ASTM. Neither protocol encrypts or signs in: on a hospital's
+      # server, publish these ports on the laboratory's own network only. Behind Docker the service sees
+      # Docker's address, not the analyser's, so register analysers without an IP address.
+      LAB_ANALYSER_HL7_PORT: 2575
+      LAB_ANALYSER_ASTM_PORT: 6000
+    ports: ["8085:8085", "127.0.0.1:2575:2575", "127.0.0.1:6000:6000"]
     depends_on:
       postgres: { condition: service_healthy }
       kafka: { condition: service_started }

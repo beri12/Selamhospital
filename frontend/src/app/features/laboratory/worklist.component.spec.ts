@@ -62,6 +62,7 @@ describe('WorklistComponent', () => {
     expect(receive.request.body).toEqual({ barcode: 'BOLE27010400015' });
     receive.flush({ success: true, data: order() });
     backend.expectOne('/api/v1/patients/summaries').flush({ success: true, data: [{ id: 'p1', restricted: false, fullName: 'Yonas Bekele' }] });
+    backend.expectOne('/api/v1/lab/orders/l1/analyser-readings').flush({ success: true, data: { readings: [], unmappedCodes: [] } });
     backend.expectOne('/api/v1/lab/tests/t-hb').flush({ success: true, data: TEST });
     backend.expectOne('/api/v1/lab/worklist?stage=receive').flush({ success: true, data: [] });
     fixture.detectChanges();
@@ -79,7 +80,9 @@ describe('WorklistComponent', () => {
       criticalPending: true, results: [{ id: 'r1', entryId: 'x1', analyteCode: 'HGB', analyteName: 'Haemoglobin', numericValue: 6.5,
         textValue: null, unit: 'g/dL', referenceLow: 13.5, referenceHigh: 17.5, rangeLabel: 'Male, 18 years and over',
         flag: 'PANIC_LOW', status: 'ENTERED', enteredByName: 'Dawit', enteredAt: '', verifiedByName: null, verifiedAt: null,
-        criticalCalledAt: null, criticalCalledTo: null, amendmentReason: null }] }) });
+        criticalCalledAt: null, criticalCalledTo: null, amendmentReason: null,
+        source: 'MANUAL', analyserName: null, analyserReadingId: null }] }) });
+    backend.expectOne('/api/v1/lab/orders/l1/analyser-readings').flush({ success: true, data: { readings: [], unmappedCodes: [] } });
     backend.expectOne('/api/v1/patients/summaries').flush({ success: true, data: [] });
     backend.expectOne('/api/v1/lab/tests/t-hb').flush({ success: true, data: TEST });
     fixture.detectChanges();
@@ -93,5 +96,59 @@ describe('WorklistComponent', () => {
     const call = backend.expectOne('/api/v1/lab/orders/l1/critical-call');
     expect(call.request.body).toEqual({ calledTo: 'Dr Dawit, ward 3', readBack: true });
     backend.verify();
+  });
+
+  const reading = (over = {}) => ({ id: 'rd1', analyteCode: 'HGB', analyserName: 'Haematology 1', sentValue: '10.24', sentUnit: 'g/dL',
+    flags: 'L', receivedAt: '2027-01-04T06:30:00Z', analysedAt: null, numericValue: 10.2, textValue: null, problem: null, ...over });
+
+  function opened(o: LabOrder, readings: unknown[]) {
+    const s = setUp(['lab.process']);
+    s.backend.expectOne('/api/v1/lab/worklist?stage=receive').flush({ success: true, data: [] });
+    s.c.open('l1');
+    s.backend.expectOne('/api/v1/lab/orders/l1').flush({ success: true, data: o });
+    s.backend.expectOne('/api/v1/patients/summaries').flush({ success: true, data: [] });
+    s.backend.expectOne('/api/v1/lab/orders/l1/analyser-readings').flush({ success: true, data: { readings, unmappedCodes: ['MCV'] } });
+    s.backend.expectOne('/api/v1/lab/tests/t-hb').flush({ success: true, data: TEST });
+    s.fixture.detectChanges();
+    return s;
+  }
+
+  it("accepts the analyser's value by naming its reading, and a typed value as typed", () => {
+    const { c, el, backend, fixture } = opened(order(), [reading()]);
+    expect(c.values['HGB']).toBe('10.2');
+    expect(el.textContent).toContain('From Haematology 1');
+    expect(el.textContent).toContain('sent as 10.24');
+    expect(el.textContent).toContain('not set up for this test: MCV');
+    c.enter(c.selected()!, c.test()!);
+    expect(backend.expectOne('/api/v1/lab/orders/l1/results').request.body.results)
+      .toEqual([{ analyteCode: 'HGB', analyserReadingId: 'rd1' }]);
+
+    c.type('HGB', '10.4');
+    fixture.detectChanges();
+    expect(button(el, 'Use it')).toBeTruthy();
+    c.enter(c.selected()!, c.test()!);
+    expect(backend.expectOne('/api/v1/lab/orders/l1/results').request.body.results)
+      .toEqual([{ analyteCode: 'HGB', numericValue: '10.4' }]);
+  });
+
+  it('leaves the field empty and says why when a reading cannot be used', () => {
+    const { c, el } = opened(order(), [reading({ numericValue: null, sentValue: '>25', problem: 'The analyser sent ">25", which is not a plain number.' })]);
+    expect(c.values['HGB']).toBeUndefined();
+    expect(el.textContent).toContain('>25');
+    expect(button(el, 'Save results')!.disabled).toBe(true);
+  });
+
+  it('offers a newer reading beside a saved result without replacing it', () => {
+    const saved = { id: 'r1', entryId: 'x1', analyteCode: 'HGB', analyteName: 'Haemoglobin', numericValue: 9.9, textValue: null,
+      unit: 'g/dL', referenceLow: null, referenceHigh: null, rangeLabel: null, flag: null, status: 'ENTERED' as const,
+      enteredByName: 'Dawit', enteredAt: '', verifiedByName: null, verifiedAt: null, criticalCalledAt: null, criticalCalledTo: null,
+      amendmentReason: null, source: 'ANALYSER' as const, analyserName: 'Haematology 1', analyserReadingId: 'rd0' };
+    const { c, el, fixture } = opened(order({ status: 'RESULTED', pendingEntry: true, results: [saved] }), [reading()]);
+    expect(c.values['HGB']).toBe('9.9');
+    expect(c.accepted['HGB']).toBeUndefined();
+    button(el, 'Use it')!.click();
+    fixture.detectChanges();
+    expect(c.values['HGB']).toBe('10.2');
+    expect(c.accepted['HGB']).toBe('rd1');
   });
 });

@@ -15,7 +15,7 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 final class PatientServiceStub {
 
-    record Answer(int code, String status, String sex, Integer age) {}
+    record Answer(int code, String status, String sex, Integer age, String identifiers) {}
 
     private final HttpServer server;
     private final Map<UUID, Answer> answers = new ConcurrentHashMap<>();
@@ -25,11 +25,11 @@ final class PatientServiceStub {
         server.createContext("/api/v1/patients/", exchange -> {
             String path = exchange.getRequestURI().getPath();
             UUID id = UUID.fromString(path.substring(path.lastIndexOf('/') + 1));
-            Answer a = answers.getOrDefault(id, new Answer(404, null, null, null));
+            Answer a = answers.getOrDefault(id, new Answer(404, null, null, null, "[]"));
             byte[] body = (a.code() == 200
                     ? "{\"success\":true,\"data\":{\"id\":\"" + id + "\",\"status\":\"" + a.status()
                       + "\",\"sex\":" + (a.sex() == null ? "null" : "\"" + a.sex() + "\"")
-                      + ",\"ageYears\":" + a.age() + "}}"
+                      + ",\"ageYears\":" + a.age() + ",\"identifiers\":" + a.identifiers() + "}}"
                     : "{\"success\":false}").getBytes(StandardCharsets.UTF_8);
             exchange.getResponseHeaders().add("Content-Type", "application/json");
             exchange.sendResponseHeaders(a.code(), body.length);
@@ -46,13 +46,21 @@ final class PatientServiceStub {
 
     UUID patient(String status, String sex, Integer age) {
         UUID id = UUID.randomUUID();
-        answers.put(id, new Answer(200, status, sex, age));
+        answers.put(id, new Answer(200, status, sex, age, "[]"));
+        return id;
+    }
+
+    /** A patient with a medical record number at one facility. */
+    UUID patientWithMrn(String sex, Integer age, UUID facility, String mrn) {
+        UUID id = UUID.randomUUID();
+        answers.put(id, new Answer(200, "ACTIVE", sex, age, "[{\"type\":\"MRN\",\"facilityId\":\"" + facility
+                + "\",\"value\":\"" + mrn + "\"}]"));
         return id;
     }
 
     UUID atAnotherBranch() {
         UUID id = UUID.randomUUID();
-        answers.put(id, new Answer(403, null, null, null));
+        answers.put(id, new Answer(403, null, null, null, "[]"));
         return id;
     }
 }

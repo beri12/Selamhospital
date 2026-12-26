@@ -1,6 +1,7 @@
 package health.selam.hms.laboratory.orders;
 
 import health.selam.hms.common.api.ApiResponse;
+import health.selam.hms.laboratory.analysers.AnalyserDtos.OrderReadings;
 import health.selam.hms.laboratory.orders.LabDtos.CriticalCallRequest;
 import health.selam.hms.laboratory.orders.LabDtos.EnterResultsRequest;
 import health.selam.hms.laboratory.orders.LabDtos.OrderView;
@@ -55,6 +56,12 @@ public class LabController {
     @PreAuthorize(READ)
     public ApiResponse<OrderView> get(@PathVariable UUID id) {
         return ApiResponse.ok(service.get(id));
+    }
+
+    @GetMapping("/orders/{id}/analyser-readings")
+    @PreAuthorize(PROCESS)
+    public ApiResponse<OrderReadings> analyserReadings(@PathVariable UUID id) {
+        return ApiResponse.ok(service.analyserReadings(id));
     }
 
     @PostMapping("/orders/{id}/collect")

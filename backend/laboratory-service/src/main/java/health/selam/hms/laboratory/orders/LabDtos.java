@@ -24,10 +24,12 @@ public final class LabDtos {
 
     public record RejectRequest(@NotBlank @Size(max = 255) String reason) {}
 
+    /** A value typed in, or the analyser reading being accepted, whose value the service takes from its own record. */
     public record ResultValue(
             @NotBlank @Pattern(regexp = "[A-Z0-9][A-Z0-9_-]{0,59}") String analyteCode,
             BigDecimal numericValue,
-            @Size(max = 500) String textValue) {}
+            @Size(max = 500) String textValue,
+            UUID analyserReadingId) {}
 
     /**
      * Results for every analyte of the test. {@code replacesEntryId} names the
@@ -52,7 +54,8 @@ public final class LabDtos {
                              String textValue, String unit, BigDecimal referenceLow, BigDecimal referenceHigh,
                              String rangeLabel, String flag, String status, String enteredByName, Instant enteredAt,
                              String verifiedByName, Instant verifiedAt, Instant criticalCalledAt,
-                             String criticalCalledTo, String amendmentReason) {}
+                             String criticalCalledTo, String amendmentReason, String source, String analyserName,
+                             UUID analyserReadingId) {}
 
     public record OrderView(UUID id, UUID clinicalOrderId, UUID encounterId, UUID patientId, UUID testId,
                             String testCode, String testName, String specimenType, String priority, String status,
@@ -64,7 +67,7 @@ public final class LabDtos {
     public record WorklistRow(UUID id, UUID patientId, UUID encounterId, String testCode, String testName,
                               String specimenType, String priority, String status, Instant orderedAt,
                               String orderingClinicianName, String barcode, boolean amendment,
-                              boolean criticalPending, Instant releasedAt) {}
+                              boolean criticalPending, Instant releasedAt, boolean analyserSent) {}
 
     private LabDtos() {}
 }

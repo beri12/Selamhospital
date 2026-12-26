@@ -147,9 +147,22 @@ at http://localhost:8042, user `selam`, password `change_me_locally`.
 [radiology.md](radiology.md). Without `-Pacs`, radiology still works, but
 it says no PACS is connected and shows no images.
 
+### Laboratory analysers (optional)
+
+To try results arriving from an analyser, start with `-Analysers`:
+
+```powershell
+.\scripts\local\selam-local.ps1 up -Analysers
+```
+
+The laboratory service then listens on port 2575 (HL7 v2) and 6000 (ASTM), for
+this computer only. `tools\analyser-simulator` stands in for the analyser and
+needs Python; see [laboratory.md](laboratory.md).
+
 If a service fails to start, the script prints the end of its log. The full
 log is in `.local\logs\<service>.log`. Two common causes:
-- A port is already in use (8080 to 8095, and 8042 and 4242 with `-Pacs`).
+- A port is already in use (8080 to 8095, 8042 and 4242 with `-Pacs`, and 2575 and 6000
+  with `-Analysers`).
 - The jars are missing because step 2 was skipped.
 
 ## 4. The demo hospital and its users
@@ -169,11 +182,12 @@ npx playwright install chromium
 npx playwright test
 ```
 
-This runs the eleven end-to-end workflows in a real browser:
+This runs the twelve end-to-end workflows in a real browser:
 - registration and the patient card;
 - appointment, triage and consultation;
 - prescription, payment and dispensing;
 - laboratory;
+- a laboratory analyser's results (skipped, with the reason, unless you started with `-Analysers` and set the ports; see below);
 - radiology, through the PACS (skipped, with the reason, unless you started with `-Pacs`; see below);
 - admission and discharge;
 - ward observations and medicines;
@@ -195,7 +209,16 @@ $env:E2E_SIMULATOR_PYTHON = "$PWD\..\tools\modality-simulator\.venv\Scripts\pyth
 npx playwright test radiology-pacs
 ```
 
-Run this from the `frontend` folder. These are made-up test records, not real people.
+For the analyser workflow, start with `-Analysers` and give the ports:
+
+```powershell
+$env:E2E_ANALYSER_HL7_PORT = '2575'
+$env:E2E_ANALYSER_ASTM_PORT = '6000'
+$env:E2E_SIMULATOR_PYTHON = 'python'
+npx playwright test laboratory-analyser
+```
+
+Run these from the `frontend` folder. These are made-up test records, not real people.
 
 Every demo user signs in to organisation `SELAM` with the password
 `workstation pass phrase 2027`. This is test data only; never use these

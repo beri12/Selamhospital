@@ -80,6 +80,9 @@ export interface Result {
   criticalCalledAt: string | null;
   criticalCalledTo: string | null;
   amendmentReason: string | null;
+  source: 'MANUAL' | 'ANALYSER';
+  analyserName: string | null;
+  analyserReadingId: string | null;
 }
 
 export interface LabOrder {
@@ -122,13 +125,83 @@ export interface WorklistRow {
   amendment: boolean;
   criticalPending: boolean;
   releasedAt: string | null;
+  /** An analyser has sent something for the specimen. */
+  analyserSent: boolean;
 }
 
+/** A value typed in, or the analyser reading being accepted; never both. */
 export interface ResultValue {
   analyteCode: string;
+  analyserReadingId?: string;
   numericValue?: string | null;
   textValue?: string | null;
 }
+
+/** The newest an analyser sent for one analyte: a value that can be used, or the problem with it. */
+export interface AnalyserReading {
+  id: string;
+  analyteCode: string;
+  analyserName: string;
+  sentValue: string | null;
+  sentUnit: string | null;
+  flags: string | null;
+  receivedAt: string;
+  analysedAt: string | null;
+  numericValue: number | null;
+  textValue: string | null;
+  problem: string | null;
+}
+
+export interface OrderReadings {
+  readings: AnalyserReading[];
+  unmappedCodes: string[];
+}
+
+export type AnalyserProtocol = 'HL7_V2' | 'ASTM';
+
+export interface AnalyserCode {
+  code: string;
+  testCode: string;
+  testName?: string;
+  analyteCode: string;
+  analyteName?: string | null;
+  unit: string | null;
+}
+
+export interface Analyser {
+  id: string;
+  name: string;
+  protocol: AnalyserProtocol;
+  sender: string;
+  address: string | null;
+  active: boolean;
+  version: number;
+  lastMessageAt: string | null;
+  codes: AnalyserCode[];
+}
+
+export type AnalyserRequest = Pick<Analyser, 'name' | 'protocol' | 'sender' | 'address' | 'active' | 'codes'> & { version: number | null };
+
+export type RunState = 'MATCHED' | 'QC' | 'TEST' | 'SPECIMEN_UNKNOWN' | 'SPECIMEN_AMBIGUOUS' | 'SPECIMEN_REJECTED';
+
+export interface AnalyserRun {
+  id: string;
+  analyserId: string;
+  analyserName: string;
+  receivedAt: string;
+  state: RunState;
+  specimenIds: string | null;
+  readings: Array<{ code: string; name: string | null; value: string | null; unit: string | null; flags: string | null; status: string | null }>;
+}
+
+export const RUN_STATE_TEXT: Record<RunState, string> = {
+  MATCHED: 'Matched to its specimen',
+  QC: 'Control run, not a patient',
+  TEST: 'Training or test message, not a patient',
+  SPECIMEN_UNKNOWN: 'No specimen here has that barcode',
+  SPECIMEN_AMBIGUOUS: 'Names more than one specimen',
+  SPECIMEN_REJECTED: 'That specimen was rejected'
+};
 
 export interface ClinicalOrder {
   id: string;

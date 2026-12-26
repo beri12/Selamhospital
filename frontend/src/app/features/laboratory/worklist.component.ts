@@ -7,7 +7,7 @@ import { FacilityDirectory } from '../../core/organization/facility-directory.se
 import { PatientSummary, dayAndTime } from '../appointments/appointment.models';
 import { AppointmentService, refusal } from '../appointments/appointment.service';
 import {
-  FLAG_TEXT, LabOrder, LabTest, Result, STATUS_TEXT, Stage, WorklistRow, critical, flagStyle, rangeText
+  AnalyserReading, FLAG_TEXT, LabOrder, LabTest, Result, STATUS_TEXT, Stage, WorklistRow, critical, flagStyle, rangeText
 } from './laboratory.models';
 import { LaboratoryService } from './laboratory.service';
 
@@ -42,9 +42,14 @@ const PRIORITY_STYLE: Record<string, string> = {
           <h1 class="font-display text-3xl font-bold tracking-tight mb-1">Laboratory</h1>
           <p class="text-sm text-mute">{{ rows().length }} {{ rows().length === 1 ? 'order' : 'orders' }} at this step, most urgent first</p>
         </div>
-        @if (canManageTests) {
-          <a routerLink="/laboratory/tests" class="text-sm font-semibold underline">Tests and ranges</a>
-        }
+        <div class="flex gap-4">
+          @if (canProcess || canVerify || canManageTests) {
+            <a routerLink="/laboratory/analysers" class="text-sm font-semibold underline">Analysers</a>
+          }
+          @if (canManageTests) {
+            <a routerLink="/laboratory/tests" class="text-sm font-semibold underline">Tests and ranges</a>
+          }
+        </div>
       </div>
 
       @if (error()) {
@@ -101,6 +106,7 @@ const PRIORITY_STYLE: Record<string, string> = {
                   <td class="px-4 py-3 border-b border-[#EEF3F5]">
                     <div>{{ row.testName }}</div>
                     <div class="text-xs text-mute">{{ row.specimenType }}{{ row.barcode ? ' · ' + row.barcode : '' }}</div>
+                    @if (row.analyserSent) { <div class="text-xs font-semibold text-brand-deep">Analyser results waiting</div> }
                   </td>
                   <td class="px-4 py-3 border-b border-[#EEF3F5] text-slate tabular-nums">
                     {{ when(stage() === 'released' ? row.releasedAt : row.orderedAt) }}
@@ -174,7 +180,8 @@ const PRIORITY_STYLE: Record<string, string> = {
                       </td>
                       <td class="py-2 text-xs text-slate">{{ range(r) }}<div class="text-mute">{{ r.rangeLabel ?? (r.numericValue != null ? 'No range for this patient' : '') }}</div></td>
                       <td class="py-2 text-xs text-slate">
-                        {{ r.status === 'VERIFIED' ? 'Verified by ' + r.verifiedByName : 'Entered by ' + r.enteredByName }}
+                        {{ r.status === 'VERIFIED' ? 'Verified by ' + r.verifiedByName : (r.analyserName ? 'Accepted by ' : 'Entered by ') + r.enteredByName }}
+                        @if (r.analyserName) { <div>From {{ r.analyserName }}</div> }
                         @if (r.criticalCalledTo) { <div>Called to {{ r.criticalCalledTo }}</div> }
                         @if (r.amendmentReason) { <div>Amendment: {{ r.amendmentReason }}</div> }
                       </td>
@@ -215,19 +222,42 @@ const PRIORITY_STYLE: Record<string, string> = {
 
             @if (canEnter(o) && test(); as t) {
               <form (ngSubmit)="enter(o, t)" class="flex flex-col gap-3 border-t border-line pt-4" aria-label="Enter results">
-                <h3 class="text-sm font-bold">{{ o.status === 'RELEASED' ? 'Amend the released results' : o.pendingEntry ? 'Correct the results' : 'Enter results' }}</h3>
+                <div class="flex flex-wrap items-baseline gap-3">
+                  <h3 class="text-sm font-bold mr-auto">{{ o.status === 'RELEASED' ? 'Amend the released results' : o.pendingEntry ? 'Correct the results' : 'Enter results' }}</h3>
+                  <button type="button" (click)="loadReadings(o)" class="text-xs font-semibold underline">Check the analysers again</button>
+                </div>
+                @if (readings().size) {
+                  <p class="text-xs text-slate">Compare the analyser's values with the instrument before saving. Saving accepts them in your name.</p>
+                }
+                @if (unmappedCodes().length) {
+                  <p class="text-xs text-[#8A4B00]">Also sent, but not set up for this test: {{ unmappedCodes().join(', ') }}</p>
+                }
                 @for (a of t.analytes; track a.code) {
+                  <div class="flex flex-col gap-1">
                   <label class="flex flex-wrap items-center gap-2">
                     <span class="w-44 text-sm">{{ a.name }}</span>
                     @if (a.resultType === 'NUMERIC') {
-                      <input type="text" inputmode="decimal" [(ngModel)]="values[a.code]" [name]="'v-' + a.code" [attr.name]="'v-' + a.code"
+                      <input type="text" inputmode="decimal" [ngModel]="values[a.code]" (ngModelChange)="type(a.code, $event)" [name]="'v-' + a.code" [attr.name]="'v-' + a.code"
                              class="min-h-[36px] w-32 px-3 border border-line rounded-field text-sm tabular-nums" />
                       <span class="text-xs text-slate">{{ a.unit }}{{ a.decimals != null ? ' · ' + a.decimals + ' decimal places' : '' }}</span>
                     } @else {
-                      <input type="text" [(ngModel)]="values[a.code]" [name]="'v-' + a.code" [attr.name]="'v-' + a.code" maxlength="500"
+                      <input type="text" [ngModel]="values[a.code]" (ngModelChange)="type(a.code, $event)" [name]="'v-' + a.code" [attr.name]="'v-' + a.code" maxlength="500"
                              class="min-h-[36px] grow px-3 border border-line rounded-field text-sm" />
                     }
                   </label>
+                  @if (readings().get(a.code); as r) {
+                    <p class="text-xs sm:ml-[184px]" [class]="r.problem ? 'text-[#8A4B00]' : 'text-slate'">
+                      @if (r.problem) {
+                        {{ r.analyserName }}, {{ when(r.receivedAt) }}: {{ r.problem }} Check the instrument, then type the result.
+                      } @else if (accepted[a.code] === r.id) {
+                        <span class="font-semibold text-brand-deep">From {{ r.analyserName }}</span>, {{ when(r.receivedAt) }}{{ sent(r) }}
+                      } @else {
+                        {{ r.analyserName }} sent {{ r.sentValue }} {{ r.sentUnit }}, {{ when(r.receivedAt) }}.
+                        <button type="button" (click)="use(r)" class="font-semibold underline">Use it</button>
+                      }
+                    </p>
+                  }
+                  </div>
                 }
                 @if (o.status === 'RELEASED') {
                   <label class="flex flex-col gap-1">
@@ -270,6 +300,9 @@ export class WorklistComponent implements OnInit {
   readonly patients = signal<Map<string, PatientSummary>>(new Map());
   readonly selected = signal<LabOrder | null>(null);
   readonly test = signal<LabTest | null>(null);
+  /** The newest analyser reading for each analyte of the order shown. */
+  readonly readings = signal<Map<string, AnalyserReading>>(new Map());
+  readonly unmappedCodes = signal<string[]>([]);
   readonly amending = signal(false);
   readonly busy = signal(false);
   readonly loading = signal(false);
@@ -285,6 +318,8 @@ export class WorklistComponent implements OnInit {
   readBack = false;
   amendmentReason = '';
   values: Record<string, string> = {};
+  /** Analytes whose value is the analyser's, untouched: the reading being accepted. Typing over one ends that. */
+  accepted: Record<string, string | undefined> = {};
 
   ngOnInit(): void {
     this.load();
@@ -338,11 +373,57 @@ export class WorklistComponent implements OnInit {
 
   enter(o: LabOrder, t: LabTest): void {
     const pending = o.results.find((r) => r.status === 'ENTERED');
-    const results = t.analytes.map((a) => a.resultType === 'NUMERIC'
+    const results = t.analytes.map((a) => this.accepted[a.code]
+      ? { analyteCode: a.code, analyserReadingId: this.accepted[a.code] }
+      : a.resultType === 'NUMERIC'
       ? { analyteCode: a.code, numericValue: (this.values[a.code] ?? '').trim().replace(',', '.') }
       : { analyteCode: a.code, textValue: (this.values[a.code] ?? '').trim() });
     this.act(this.lab.enterResults(o.id, results, pending?.entryId ?? null,
       o.status === 'RELEASED' ? this.amendmentReason.trim() : null), () => { this.amendmentReason = ''; });
+  }
+
+  type(code: string, value: string): void {
+    if (value === this.values[code]) return;
+    this.values[code] = value;
+    this.accepted[code] = undefined;
+  }
+
+  use(r: AnalyserReading): void {
+    this.values[r.analyteCode] = String(r.numericValue ?? r.textValue ?? '');
+    this.accepted[r.analyteCode] = r.id;
+  }
+
+  /** What was sent, when rounding changed it, and the instrument's own flag. */
+  sent(r: AnalyserReading): string {
+    const rounded = r.numericValue != null && r.sentValue !== String(r.numericValue);
+    return (rounded ? ` · sent as ${r.sentValue}` : '') + (r.flags ? ` · instrument flag ${r.flags}` : '');
+  }
+
+  /** Fills in what analysers sent, only where nothing has been typed or entered. */
+  loadReadings(o: LabOrder): void {
+    this.lab.analyserReadings(o.id).subscribe({
+      next: (found) => {
+        if (this.selected()?.id !== o.id) return;
+        this.readings.set(new Map(found.readings.map((r) => [r.analyteCode, r])));
+        this.unmappedCodes.set(found.unmappedCodes);
+        for (const r of found.readings) {
+          const before = this.accepted[r.analyteCode];
+          if (o.results.some((x) => x.analyteCode === r.analyteCode)) {
+            // Already entered: a newer reading is offered beside the value, and never replaces it by itself.
+            if (before !== r.id) this.accepted[r.analyteCode] = undefined;
+            continue;
+          }
+          const untouched = before !== undefined || !(this.values[r.analyteCode] ?? '').trim();
+          if (r.problem) {
+            // The value accepted before has been overtaken by one that cannot be used.
+            if (before !== undefined) this.type(r.analyteCode, '');
+          } else if (untouched) {
+            this.use(r);
+          }
+        }
+      },
+      error: (e) => this.error.set(refusal(e))
+    });
   }
 
   /** A released result is changed only on purpose: the amendment form opens from its button. */
@@ -394,6 +475,10 @@ export class WorklistComponent implements OnInit {
     const pending = o.results.filter((r) => r.status === 'ENTERED');
     const current = pending.length ? pending : o.results;
     this.values = Object.fromEntries(current.map((r) => [r.analyteCode, String(r.numericValue ?? r.textValue ?? '')]));
+    this.accepted = Object.fromEntries(current.filter((r) => r.analyserReadingId).map((r) => [r.analyteCode, r.analyserReadingId!]));
+    this.readings.set(new Map());
+    this.unmappedCodes.set([]);
+    if (this.canProcess && ['RECEIVED', 'RESULTED', 'RELEASED'].includes(o.status)) this.loadReadings(o);
     if (changedOrder || o.pendingEntry || o.status !== 'RELEASED') this.amending.set(false);
     if (changedOrder) {
       this.rejectReason = '';
