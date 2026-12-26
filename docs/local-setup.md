@@ -130,9 +130,24 @@ Other commands:
 .\scripts\local\selam-local.ps1 down     # stop everything; your data stays
 ```
 
+### Radiology images (optional)
+
+To try radiology with images, start with `-Pacs`:
+
+```powershell
+.\scripts\local\selam-local.ps1 up -Pacs
+```
+
+This also runs Orthanc in Docker as the PACS. The image is about 1.6 GB, so
+the script wants 4 GB free first. Orthanc's web page and the OHIF viewer are
+at http://localhost:8042, user `selam`, password `change_me_locally`.
+`tools\modality-simulator` stands in for the scanner; see
+[radiology.md](radiology.md). Without `-Pacs`, radiology still works, but
+it says no PACS is connected and shows no images.
+
 If a service fails to start, the script prints the end of its log. The full
 log is in `.local\logs\<service>.log`. Two common causes:
-- A port is already in use (8080 to 8094).
+- A port is already in use (8080 to 8095, and 8042 and 4242 with `-Pacs`).
 - The jars are missing because step 2 was skipped.
 
 ## 4. The demo hospital and its users

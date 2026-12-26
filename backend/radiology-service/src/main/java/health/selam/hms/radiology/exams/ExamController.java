@@ -67,6 +67,18 @@ public class ExamController {
         return ApiResponse.ok(service.schedule(id, request), "Exam booked");
     }
 
+    @PostMapping("/exams/{id}/worklist")
+    @PreAuthorize(PERFORM)
+    public ApiResponse<ExamView> resendWorklist(@PathVariable UUID id) {
+        return ApiResponse.ok(service.resendWorklist(id), "Worklist entry sent");
+    }
+
+    @PostMapping("/exams/{id}/images/check")
+    @PreAuthorize(STAFF)
+    public ApiResponse<ExamView> checkImages(@PathVariable UUID id) {
+        return ApiResponse.ok(service.checkImages(id), "PACS searched");
+    }
+
     @PostMapping("/exams/{id}/arrive")
     @PreAuthorize(PERFORM)
     public ApiResponse<ExamView> arrive(@PathVariable UUID id, @Valid @RequestBody ArriveRequest request) {

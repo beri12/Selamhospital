@@ -30,7 +30,9 @@ public class ExamStore {
                           Instant scheduledAt, String room, String scheduledByName, Instant arrivedAt,
                           String arrivedByName, Instant startedAt, String startedByName, Instant completedAt,
                           String completedByName, String studyInstanceUid, Integer seriesCount, Integer imageCount,
-                          Instant cancelledAt, String cancelledReason, Instant reviewedAt, String reviewedByName) {}
+                          Instant cancelledAt, String cancelledReason, Instant reviewedAt, String reviewedByName,
+                          String pacsPatientId, String stationAet, String worklistId, String worklistStatus,
+                          String worklistError, String imageIssue, Instant imagesCheckedAt) {}
 
     public record ReportRow(UUID id, String kind, String status, long version, UUID authorId) {}
 
@@ -108,12 +110,34 @@ public class ExamStore {
                 RETURNING last_value""", new MapSqlParameterSource("f", facility).addValue("y", year), Integer.class);
     }
 
-    public void schedule(UUID id, String accession, Instant at, String room, UUID by, String byName) {
+    public void schedule(UUID id, String accession, Instant at, String room, String stationAet, String pacsPatientId,
+                         UUID by, String byName) {
         jdbc.update("""
                 UPDATE imaging_exams SET status = 'SCHEDULED', accession_number = :acc, scheduled_at = :at,
-                    room = :room, scheduled_by = :by, scheduled_by_name = :name WHERE id = :id""",
+                    room = :room, station_aet = :station, pacs_patient_id = :pid, scheduled_by = :by,
+                    scheduled_by_name = :name WHERE id = :id""",
                 new MapSqlParameterSource("id", id).addValue("acc", accession).addValue("at", Timestamp.from(at))
-                        .addValue("room", room).addValue("by", by).addValue("name", byName));
+                        .addValue("room", room).addValue("station", stationAet).addValue("pid", pacsPatientId)
+                        .addValue("by", by).addValue("name", byName));
+    }
+
+    /** What became of the worklist entry: SENT with its id, FAILED with the reason, or REMOVED. */
+    public void worklist(UUID id, String worklistId, String status, String error) {
+        jdbc.update("UPDATE imaging_exams SET worklist_id = :wl, worklist_status = :s, worklist_error = :e "
+                        + "WHERE id = :id",
+                new MapSqlParameterSource("id", id).addValue("wl", worklistId).addValue("s", status)
+                        .addValue("e", error == null ? null : error.substring(0, Math.min(500, error.length()))));
+    }
+
+    /** The study the images arrived in, or why none was attached. */
+    public void images(UUID id, String studyUid, Integer series, Integer images, String issue, Instant at) {
+        jdbc.update("""
+                UPDATE imaging_exams SET study_instance_uid = COALESCE(CAST(:uid AS VARCHAR), study_instance_uid),
+                    series_count = COALESCE(:series, series_count), image_count = COALESCE(:images, image_count),
+                    images_found_at = CASE WHEN CAST(:uid AS VARCHAR) IS NULL THEN images_found_at ELSE :at END,
+                    image_issue = :issue, images_checked_at = :at WHERE id = :id""",
+                new MapSqlParameterSource("id", id).addValue("uid", studyUid).addValue("series", series)
+                        .addValue("images", images).addValue("issue", issue).addValue("at", Timestamp.from(at)));
     }
 
     /** Moves an exam to its next step, recording who and when in that step's columns. */
@@ -276,7 +300,9 @@ public class ExamStore {
                 rs.getString("completed_by_name"), rs.getString("study_instance_uid"),
                 (Integer) rs.getObject("series_count"), (Integer) rs.getObject("image_count"),
                 instant(rs, "cancelled_at"), rs.getString("cancelled_reason"), instant(rs, "reviewed_at"),
-                rs.getString("reviewed_by_name"));
+                rs.getString("reviewed_by_name"), rs.getString("pacs_patient_id"), rs.getString("station_aet"),
+                rs.getString("worklist_id"), rs.getString("worklist_status"), rs.getString("worklist_error"),
+                rs.getString("image_issue"), instant(rs, "images_checked_at"));
     }
 
     private static Instant instant(ResultSet rs, String column) throws SQLException {

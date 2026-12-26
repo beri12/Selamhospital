@@ -54,6 +54,22 @@ selam:
     # scheduled, performed or read.
     service-url: ${PATIENT_SERVICE_URL:http://localhost:8082}
   facility-mode: ${FACILITY_MODE:cloud}
+  radiology:
+    pacs:
+      # Empty: no PACS is connected, and the service says so instead of
+      # showing images. Any PACS serving DICOMweb (QIDO-RS) can be used.
+      dicomweb-url: ${PACS_DICOMWEB_URL:}
+      # orthanc: write each booked exam into Orthanc's modality worklist
+      # (worklists plugin 1.0 or later). none: the PACS gets its worklist
+      # elsewhere, for example from its own RIS.
+      worklist: ${PACS_WORKLIST:none}
+      orthanc-url: ${PACS_ORTHANC_URL:}
+      # HTTP basic credentials for the PACS, if it asks for them.
+      username: ${PACS_USERNAME:}
+      password: ${PACS_PASSWORD:}
+      # Where a user's browser opens a study; {studyInstanceUid} is replaced.
+      viewer-url: ${PACS_VIEWER_URL:}
+      timeout: ${PACS_TIMEOUT:5s}
 
 management:
   endpoints:

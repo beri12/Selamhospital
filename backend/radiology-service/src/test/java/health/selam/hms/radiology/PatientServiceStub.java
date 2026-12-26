@@ -15,7 +15,7 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 final class PatientServiceStub {
 
-    record Answer(int code, String status, String sex, Integer age) {}
+    record Answer(int code, String status, String sex, Integer age, String extra) {}
 
     private final HttpServer server;
     private final Map<UUID, Answer> answers = new ConcurrentHashMap<>();
@@ -25,11 +25,11 @@ final class PatientServiceStub {
         server.createContext("/api/v1/patients/", exchange -> {
             String path = exchange.getRequestURI().getPath();
             UUID id = UUID.fromString(path.substring(path.lastIndexOf('/') + 1));
-            Answer a = answers.getOrDefault(id, new Answer(404, null, null, null));
+            Answer a = answers.getOrDefault(id, new Answer(404, null, null, null, null));
             byte[] body = (a.code() == 200
                     ? "{\"success\":true,\"data\":{\"id\":\"" + id + "\",\"status\":\"" + a.status()
                       + "\",\"sex\":" + (a.sex() == null ? "null" : "\"" + a.sex() + "\"")
-                      + ",\"ageYears\":" + a.age() + "}}"
+                      + ",\"ageYears\":" + a.age() + (a.extra() == null ? "" : "," + a.extra()) + "}}"
                     : "{\"success\":false}").getBytes(StandardCharsets.UTF_8);
             exchange.getResponseHeaders().add("Content-Type", "application/json");
             exchange.sendResponseHeaders(a.code(), body.length);
@@ -46,13 +46,25 @@ final class PatientServiceStub {
 
     UUID patient(String status, String sex, Integer age) {
         UUID id = UUID.randomUUID();
-        answers.put(id, new Answer(200, status, sex, age));
+        answers.put(id, new Answer(200, status, sex, age, null));
+        return id;
+    }
+
+    /** A patient with a name, a date of birth and a record number at the given facility. */
+    UUID registered(String first, String last, String sex, String dateOfBirth, UUID facility, String mrn) {
+        UUID id = UUID.randomUUID();
+        String identifiers = mrn == null ? "[]"
+                : "[{\"type\":\"MASTER\",\"value\":\"SLM-1\",\"facilityId\":null},"
+                  + "{\"type\":\"MRN\",\"value\":\"" + mrn + "\",\"facilityId\":\"" + facility + "\"}]";
+        answers.put(id, new Answer(200, "ACTIVE", sex, 40, "\"firstName\":\"" + first + "\",\"middleName\":null,"
+                + "\"lastName\":\"" + last + "\",\"dateOfBirth\":\"" + dateOfBirth + "\",\"identifiers\":"
+                + identifiers));
         return id;
     }
 
     UUID atAnotherBranch() {
         UUID id = UUID.randomUUID();
-        answers.put(id, new Answer(403, null, null, null));
+        answers.put(id, new Answer(403, null, null, null, null));
         return id;
     }
 }

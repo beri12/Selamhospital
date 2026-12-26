@@ -9,6 +9,7 @@ import health.selam.hms.common.facility.FacilityReference;
 import health.selam.hms.common.facility.FacilityReferences;
 import health.selam.hms.common.outbox.OutboxRecorder;
 import health.selam.hms.common.patient.PatientDirectory;
+import health.selam.hms.common.patient.PatientDirectory.PatientDemographics;
 import health.selam.hms.common.tenant.TenantContext;
 import health.selam.hms.common.tenant.Workplace;
 import health.selam.hms.radiology.RadiologyRules;
@@ -25,15 +26,21 @@ import health.selam.hms.radiology.exams.ExamDtos.ScheduleRequest;
 import health.selam.hms.radiology.exams.ExamDtos.WorklistRow;
 import health.selam.hms.radiology.exams.ExamStore.ExamRow;
 import health.selam.hms.radiology.exams.ExamStore.ReportRow;
+import health.selam.hms.radiology.pacs.PacsGateway;
+import health.selam.hms.radiology.pacs.PacsGateway.PacsUnavailable;
+import health.selam.hms.radiology.pacs.PacsGateway.Study;
+import health.selam.hms.radiology.pacs.PacsGateway.WorklistEntry;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import org.slf4j.Logger;
@@ -67,10 +74,12 @@ public class ExamService {
     private final PatientDirectory patients;
     private final FacilityReferences facilities;
     private final OutboxRecorder outbox;
+    private final PacsGateway pacs;
     private final Clock clock;
 
     public ExamService(ExamStore store, CatalogueStore catalogue, PatientDirectory patients,
-                       FacilityReferences facilities, OutboxRecorder outbox, Clock clock) {
+                       FacilityReferences facilities, OutboxRecorder outbox, PacsGateway pacs, Clock clock) {
+        this.pacs = pacs;
         this.store = store;
         this.catalogue = catalogue;
         this.patients = patients;
@@ -166,7 +175,17 @@ public class ExamService {
     public ExamView schedule(UUID id, ScheduleRequest r) {
         TenantContext.Principal p = Workplace.require();
         ExamRow e = locked(p, id);
-        patients.requireActive(e.patientId());
+        PatientDemographics who = null;
+        if (pacs.configured()) {
+            // The scanner labels the images with the patient's record number; the images are matched by it later.
+            who = patients.requireActiveDemographics(e.patientId(), e.facilityId());
+            if (who.mrn() == null) {
+                throw new ConflictException("PATIENT_HAS_NO_MRN", "This patient has no record number at this "
+                        + "branch, and the scanner needs one to label the images. Issue one at registration first.");
+            }
+        } else {
+            patients.requireActive(e.patientId());
+        }
         if (!e.status().equals("REQUESTED") && !e.status().equals("SCHEDULED")) {
             throw new ConflictException("NOT_SCHEDULABLE", "Only a requested or booked exam can be booked.");
         }
@@ -174,16 +193,19 @@ public class ExamService {
         if (r.scheduledAt().isBefore(now.minus(BOOK_BEHIND)) || r.scheduledAt().isAfter(now.plus(BOOK_AHEAD))) {
             throw invalid("SCHEDULE_OUT_OF_RANGE", "Book from an hour ago up to 180 days ahead.");
         }
+        FacilityReference f = facilities.requireOpen(p.organizationId(), p.facilityId(),
+                "Exams cannot be booked there.");
+        ZoneId zone = f.timeZone() == null ? ZoneOffset.UTC : ZoneId.of(f.timeZone());
         String accession = e.accessionNumber();
         if (accession == null) {
-            FacilityReference f = facilities.requireOpen(p.organizationId(), p.facilityId(),
-                    "Exams cannot be booked there.");
-            ZoneId zone = f.timeZone() == null ? ZoneOffset.UTC : ZoneId.of(f.timeZone());
             int year = now.atZone(zone).getYear();
             accession = RadiologyRules.accession(f.code(), year, store.nextAccession(f.facilityId(), year));
         }
         store.schedule(e.id(), accession, r.scheduledAt().truncatedTo(ChronoUnit.MINUTES), r.room().strip(),
-                p.userId(), Workplace.signedInName());
+                r.stationAet(), who == null ? null : who.mrn(), p.userId(), Workplace.signedInName());
+        if (pacs.writesWorklist()) {
+            publishWorklist(store.find(p.organizationId(), p.facilityId(), id).orElseThrow(), who, zone);
+        }
         ExamView v = reread(p, id);
         Map<String, Object> event = event(e, v);
         event.put("scheduledAt", v.scheduledAt().toString());
@@ -191,6 +213,58 @@ public class ExamService {
         event.put("rescheduled", e.status().equals("SCHEDULED"));
         outbox.record(AGGREGATE, e.id(), "ImagingExamScheduled", 1, event, e.organizationId(), e.facilityId());
         return v;
+    }
+
+    /** Writes the scanner's worklist entry again, after it failed or was changed at the PACS. */
+    @Transactional
+    @Audited(action = "IMAGING_WORKLIST_SEND", resourceType = "imaging_exam")
+    public ExamView resendWorklist(UUID id) {
+        TenantContext.Principal p = Workplace.require();
+        ExamRow e = locked(p, id);
+        if (!pacs.writesWorklist()) {
+            throw new ConflictException("WORKLIST_OFF", "This service does not write the scanners' worklist; "
+                    + "the PACS takes it from elsewhere.");
+        }
+        if (!e.status().equals("SCHEDULED") && !e.status().equals("ARRIVED")) {
+            throw new ConflictException("NOT_SCHEDULED", "Only a booked exam that has not started is in the worklist.");
+        }
+        PatientDemographics who = patients.requireActiveDemographics(e.patientId(), e.facilityId());
+        if (!Objects.equals(who.mrn(), e.pacsPatientId())) {
+            throw new ConflictException("PATIENT_ID_CHANGED", "The patient's record number has changed since "
+                    + "booking. Book the exam again so the scanner labels the images correctly.");
+        }
+        FacilityReference f = facilities.requireOpen(p.organizationId(), p.facilityId(),
+                "Exams cannot be booked there.");
+        publishWorklist(e, who, f.timeZone() == null ? ZoneOffset.UTC : ZoneId.of(f.timeZone()));
+        return reread(p, id);
+    }
+
+    /**
+     * Looks in the PACS for the images of this exam, by its accession number.
+     * They are attached only when exactly one study carries the number and its
+     * patient ID is this patient's record number. Anything else is recorded as
+     * an issue to resolve, and nothing is attached.
+     */
+    @Transactional
+    @Audited(action = "IMAGING_IMAGES_CHECK", resourceType = "imaging_exam")
+    public ExamView checkImages(UUID id) {
+        TenantContext.Principal p = Workplace.require();
+        ExamRow e = locked(p, id);
+        patients.requireVisible(e.patientId());
+        if (!pacs.configured()) {
+            throw new ConflictException("NO_PACS", "No PACS is connected to this service, so there are no images "
+                    + "to look for.");
+        }
+        if (!List.of("IN_PROGRESS", "COMPLETED", "REPORTED").contains(e.status())) {
+            throw new ConflictException("NOT_SCANNED", "Images are looked for once the scan has started.");
+        }
+        try {
+            link(e);
+        } catch (PacsUnavailable ex) {
+            log.warn("PACS search for exam {} failed", e.id(), ex);
+            throw pacsDown();
+        }
+        return reread(p, id);
     }
 
     /** The patient is here, and the radiographer has checked who they are against the record. */
@@ -260,6 +334,14 @@ public class ExamService {
                     e.procedureName() + " needs contrast. Record what was given before completing.");
         }
         store.step(e.id(), "COMPLETED", "completed", p.userId(), Workplace.signedInName(), now());
+        if (pacs.configured()) {
+            try {
+                link(store.find(p.organizationId(), p.facilityId(), id).orElseThrow());
+            } catch (PacsUnavailable ex) {
+                // Completing does not wait for the PACS; the images can be looked for again.
+                log.warn("PACS search for exam {} failed at completion", e.id(), ex);
+            }
+        }
         ExamView v = reread(p, id);
         outbox.record(AGGREGATE, e.id(), "ImagingExamCompleted", 1, event(e, v), e.organizationId(), e.facilityId());
         return v;
@@ -276,6 +358,16 @@ public class ExamService {
             throw new ConflictException("NOT_CANCELLABLE", "An exam can be cancelled only before the scan starts.");
         }
         store.cancel(e.id(), reason.strip(), p.userId(), Workplace.signedInName(), now());
+        if (pacs.writesWorklist() && e.worklistId() != null && !"REMOVED".equals(e.worklistStatus())) {
+            try {
+                pacs.deleteWorklist(e.worklistId());
+                store.worklist(e.id(), e.worklistId(), "REMOVED", null);
+            } catch (PacsUnavailable ex) {
+                log.warn("Worklist entry {} of cancelled exam {} could not be removed", e.worklistId(), e.id(), ex);
+                store.worklist(e.id(), e.worklistId(), "FAILED", "The cancelled exam is still in the scanner's "
+                        + "worklist: the PACS could not be reached. Remove it there, or try cancelling's clean-up again.");
+            }
+        }
         ExamView v = reread(p, id);
         Map<String, Object> event = event(e, v);
         event.put("reason", v.cancelledReason());
@@ -319,6 +411,10 @@ public class ExamService {
         ExamRow e = locked(p, id);
         patients.requireVisible(e.patientId());
         requireStatus(e, "COMPLETED", "NOT_REPORTABLE", "Only a completed exam's report can be signed.");
+        if (pacs.configured() && e.studyInstanceUid() == null) {
+            throw new ConflictException("NO_IMAGES", "No images are attached to this exam. Look for them in the "
+                    + "PACS, and resolve any issue shown, before signing.");
+        }
         ReportRow report = store.report(e.id()).orElseThrow(() -> new ConflictException("NO_DRAFT",
                 "Write the report before signing it."));
         if (report.version() != version) {
@@ -365,6 +461,97 @@ public class ExamService {
     }
 
     // ---------------------------------------------------------------------------------------------
+
+    private static final DateTimeFormatter DICOM_DATE = DateTimeFormatter.ofPattern("yyyyMMdd");
+    private static final DateTimeFormatter DICOM_TIME = DateTimeFormatter.ofPattern("HHmmss");
+
+    /** Replaces the exam's worklist entry. A failure is recorded on the exam, not thrown: the booking stands. */
+    private void publishWorklist(ExamRow e, PatientDemographics who, ZoneId zone) {
+        if (e.worklistId() != null && !"REMOVED".equals(e.worklistStatus())) {
+            try {
+                pacs.deleteWorklist(e.worklistId());
+            } catch (PacsUnavailable ex) {
+                log.warn("Old worklist entry {} of exam {} could not be removed", e.worklistId(), e.id(), ex);
+                store.worklist(e.id(), e.worklistId(), "FAILED", "The PACS could not be reached to update the "
+                        + "scanner's worklist; it still shows the earlier booking. Send it again shortly.");
+                return;
+            }
+        }
+        var at = e.scheduledAt().atZone(zone);
+        WorklistEntry entry = new WorklistEntry(e.accessionNumber(), who.mrn(), dicomName(who),
+                who.dateOfBirth() == null ? null : DICOM_DATE.format(who.dateOfBirth()), dicomSex(who.sex()),
+                e.modality(), e.stationAet(), DICOM_DATE.format(at), DICOM_TIME.format(at), e.procedureName(),
+                e.procedureCode(), e.orderedByName());
+        try {
+            store.worklist(e.id(), pacs.createWorklist(entry), "SENT", null);
+        } catch (PacsUnavailable ex) {
+            log.warn("Worklist entry for exam {} could not be written", e.id(), ex);
+            store.worklist(e.id(), null, "FAILED", "The PACS could not be reached, so the scanner's worklist does "
+                    + "not have this exam yet. Send it again shortly.");
+        }
+    }
+
+    /** Searches the PACS and attaches the study, or records why not. */
+    private void link(ExamRow e) {
+        List<Study> found = pacs.studiesByAccession(e.accessionNumber());
+        Instant now = now();
+        if (found.isEmpty()) {
+            store.images(e.id(), null, null, null, null, now);
+            return;
+        }
+        if (found.size() > 1) {
+            store.images(e.id(), null, null, null, found.size() + " studies in the PACS carry accession number "
+                    + e.accessionNumber() + ", so none was attached. Ask the PACS administrator to correct them.", now);
+            return;
+        }
+        Study s = found.get(0);
+        if (e.studyInstanceUid() != null && !e.studyInstanceUid().equals(s.studyInstanceUid())) {
+            store.images(e.id(), null, null, null, "The study in the PACS for this accession number is not the "
+                    + "one attached earlier. Nothing was changed; ask the PACS administrator.", now);
+            return;
+        }
+        if (!Objects.equals(s.patientId(), e.pacsPatientId())) {
+            String issue = "The images carry patient ID " + s.patientId() + ", but this exam's patient has record "
+                    + "number " + e.pacsPatientId() + ". They were not attached. Check the patient's identity, and "
+                    + "have the images corrected in the PACS.";
+            if (!issue.equals(e.imageIssue())) {
+                Map<String, Object> event = event(e, null);
+                event.put("expectedPatientId", e.pacsPatientId());
+                event.put("imagesPatientId", s.patientId());
+                event.put("studyInstanceUid", s.studyInstanceUid());
+                outbox.record(AGGREGATE, e.id(), "ImagingPatientMismatch", 1, event, e.organizationId(),
+                        e.facilityId());
+            }
+            store.images(e.id(), null, null, null, issue, now);
+            return;
+        }
+        store.images(e.id(), s.studyInstanceUid(), s.seriesCount(), s.imageCount(), null, now);
+    }
+
+    /** DICOM person name: family^given^middle, without the separators DICOM reserves. */
+    static String dicomName(PatientDemographics who) {
+        return clean(who.lastName()) + "^" + clean(who.firstName()) + "^" + clean(who.middleName());
+    }
+
+    private static String clean(String part) {
+        return part == null ? "" : part.replaceAll("[\\^=]", " ").strip();
+    }
+
+    static String dicomSex(String sex) {
+        if (sex == null) {
+            return "";
+        }
+        return switch (sex) {
+            case "MALE" -> "M";
+            case "FEMALE" -> "F";
+            default -> "O";
+        };
+    }
+
+    private static DomainException pacsDown() {
+        return new DomainException("PACS_UNAVAILABLE", "The PACS cannot be reached right now. Try again shortly.",
+                HttpStatus.SERVICE_UNAVAILABLE);
+    }
 
     private void signed(ExamRow e, ExamView v, UUID reportId, String kind, Instant at, UUID by) {
         Map<String, Object> event = event(e, v);
@@ -423,7 +610,9 @@ public class ExamService {
                 e.scheduledByName(), e.arrivedAt(), e.arrivedByName(), e.startedAt(), e.startedByName(),
                 e.completedAt(), e.completedByName(), e.studyInstanceUid(), e.seriesCount(), e.imageCount(),
                 e.cancelledAt(), e.cancelledReason(), e.status().equals("REPORTED") && awaitingReview(e),
-                e.reviewedByName(), e.reviewedAt(), contrast.getOrDefault(e.id(), List.of()),
+                e.reviewedByName(), e.reviewedAt(), e.pacsPatientId(), e.stationAet(), e.worklistStatus(),
+                e.worklistError(), e.imageIssue(), e.imagesCheckedAt(), pacs.viewerUrl(e.studyInstanceUid()),
+                contrast.getOrDefault(e.id(), List.of()),
                 reports.getOrDefault(e.id(), List.of()))).toList();
     }
 

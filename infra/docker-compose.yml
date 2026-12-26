@@ -206,10 +206,38 @@ services:
       JWT_ISSUER: ${JWT_ISSUER:-http://localhost:8080}
       # Patients are checked here, as the signed-in user, before an exam is booked, performed or read.
       PATIENT_SERVICE_URL: http://patient-service:8082
+      PACS_DICOMWEB_URL: http://orthanc:8042/dicom-web
+      PACS_WORKLIST: orthanc
+      PACS_ORTHANC_URL: http://orthanc:8042
+      PACS_USERNAME: selam
+      PACS_PASSWORD: ${ORTHANC_PASSWORD:-change_me_locally}
+      PACS_VIEWER_URL: http://localhost:8042/ohif/viewer?StudyInstanceUIDs={studyInstanceUid}
     ports: ["8095:8095"]
     depends_on:
       postgres: { condition: service_healthy }
       kafka: { condition: service_started }
+      orthanc: { condition: service_started }
+
+  # The PACS for local use: Orthanc 1.13.1 with DICOMweb, the modality
+  # worklist and the OHIF viewer, pinned to the image tested with this
+  # project. Its users are its own, not Selam's: see docs/radiology.md.
+  orthanc:
+    image: orthancteam/orthanc@sha256:50c85939a9b4f5755d09f298e54cba420ec208cd21a5d95e1cb8adc76f181d86
+    environment:
+      DICOM_WEB_PLUGIN_ENABLED: "true"
+      WORKLISTS_PLUGIN_ENABLED: "true"
+      OHIF_PLUGIN_ENABLED: "true"
+      ORTHANC__NAME: Selam local PACS
+      ORTHANC__DICOM_AET: SELAMPACS
+      ORTHANC__AUTHENTICATION_ENABLED: "true"
+      ORTHANC__REGISTERED_USERS: '{"selam": "${ORTHANC_PASSWORD:-change_me_locally}"}'
+      ORTHANC__WORKLISTS__SAVE_IN_ORTHANC_DATABASE: "true"
+      ORTHANC__WORKLISTS__DELETE_WORKLISTS_ON_STABLE_STUDY: "true"
+      # Only the scanners listed here may query the worklist or send images.
+      # SIMCT is tools/modality-simulator; add each real scanner by AE title.
+      ORTHANC__DICOM_MODALITIES: '{"simct": {"AET": "SIMCT", "Host": "host.docker.internal", "Port": 4243}}'
+    ports: ["127.0.0.1:8042:8042", "127.0.0.1:4242:4242"]
+    volumes: ["orthancdata:/var/lib/orthanc/db"]
 
   pharmacy-service:
     build: { context: ../backend, dockerfile: pharmacy-service/Dockerfile }
@@ -278,4 +306,5 @@ services:
 
 volumes:
   pgdata:
+  orthancdata:
   miniodata:

@@ -22,7 +22,11 @@ public final class ExamDtos {
                                 UUID patientId, String procedureCode, String priority, UUID orderedBy,
                                 String orderedByName, Instant orderedAt) {}
 
-    public record ScheduleRequest(@NotNull Instant scheduledAt, @NotBlank @Size(max = 60) String room) {}
+    /** stationAet: the AE title of the scanner that will do it, so it finds the exam in its worklist. Optional. */
+    public record ScheduleRequest(@NotNull Instant scheduledAt, @NotBlank @Size(max = 60) String room,
+                                  @Pattern(regexp = "[A-Z0-9_-]{1,16}",
+                                          message = "is a DICOM AE title: up to 16 capital letters, digits, - or _")
+                                  String stationAet) {}
 
     /** The radiographer confirms who the patient is, against the record, before the scan. */
     public record ArriveRequest(@AssertTrue(message = "confirm the patient's identity against the record")
@@ -62,6 +66,8 @@ public final class ExamDtos {
                            Instant completedAt, String completedByName, String studyInstanceUid,
                            Integer seriesCount, Integer imageCount, Instant cancelledAt, String cancelledReason,
                            boolean awaitingReview, String reviewedByName, Instant reviewedAt,
+                           String pacsPatientId, String stationAet, String worklistStatus, String worklistError,
+                           String imageIssue, Instant imagesCheckedAt, String viewerUrl,
                            List<ContrastView> contrast, List<ReportView> reports) {}
 
     public record WorklistRow(UUID id, UUID patientId, String procedureCode, String procedureName, String modality,

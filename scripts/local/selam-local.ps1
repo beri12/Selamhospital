@@ -9,6 +9,10 @@
   down    stops the services this script started, and the Kafka and Redis containers (kept, not removed).
   status  shows which services are running.
 
+  -Pacs   also runs Orthanc in Docker as the radiology PACS: the scanners' worklist, image storage and the
+          OHIF viewer at http://localhost:8042 (user selam). The image is about 1.6 GB, so it is off unless
+          asked for. tools\modality-simulator stands in for a scanner; see docs\radiology.md.
+
   Needs: JDK 21, Docker Desktop running, PostgreSQL 14 or newer, and the jars built first:
       cd backend; .\mvnw.cmd -B package -DskipTests
 
@@ -19,6 +23,8 @@
   .\scripts\local\selam-local.ps1 up
 .EXAMPLE
   .\scripts\local\selam-local.ps1 up -PgUser postgres -PgPort 5433
+.EXAMPLE
+  .\scripts\local\selam-local.ps1 up -Pacs
 .EXAMPLE
   .\scripts\local\selam-local.ps1 down
 #>
@@ -32,8 +38,14 @@ param(
     [string]$OrgCode = 'SELAM',
     [string]$AdminUsername = 'e2eadmin',
     [string]$AdminPassword = 'temporary pass phrase 4821',
-    [string]$JavaOptions = '-Xmx512m'
+    [string]$JavaOptions = '-Xmx512m',
+    [switch]$Pacs,
+    # The local Orthanc's password for user selam. Local use only; Orthanc keeps it in its own settings.
+    [string]$PacsPassword = 'change_me_locally'
 )
+
+# Orthanc 1.13.1 with DICOMweb, the worklists plugin and OHIF: the image tested with this project.
+$OrthancImage = 'orthancteam/orthanc@sha256:50c85939a9b4f5755d09f298e54cba420ec208cd21a5d95e1cb8adc76f181d86'
 
 $ErrorActionPreference = 'Stop'
 $Root = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
@@ -178,6 +190,21 @@ function Up {
         '-e', 'KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR=1', '-e', 'KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR=1',
         '-e', 'KAFKA_TRANSACTION_STATE_LOG_MIN_ISR=1', 'apache/kafka-native:3.8.0')
     Container 'selam-local-redis' @('-p', "${Redis}:6379", 'redis:7-alpine')
+    if ($Pacs) {
+        if ((FreeGb) -lt 4) { throw "the PACS image needs about 1.6 GB, and only $(FreeGb) GB is free. Free some space, or run up without -Pacs." }
+        # Settings go in an env file: Windows PowerShell 5.1 drops the double quotes inside arguments it passes
+        # to docker, which would break the JSON values. The file is in .local, which git ignores.
+        $orthancEnv = Join-Path $State 'orthanc.env'
+        Set-Content -Encoding ascii $orthancEnv @(
+            'DICOM_WEB_PLUGIN_ENABLED=true', 'WORKLISTS_PLUGIN_ENABLED=true', 'OHIF_PLUGIN_ENABLED=true',
+            'ORTHANC__NAME=Selam local PACS', 'ORTHANC__DICOM_AET=SELAMPACS', 'ORTHANC__AUTHENTICATION_ENABLED=true',
+            ('ORTHANC__REGISTERED_USERS={"selam": "' + $PacsPassword + '"}'),
+            'ORTHANC__WORKLISTS__SAVE_IN_ORTHANC_DATABASE=true', 'ORTHANC__WORKLISTS__DELETE_WORKLISTS_ON_STABLE_STUDY=true',
+            'ORTHANC__DICOM_MODALITIES={"simct": {"AET": "SIMCT", "Host": "host.docker.internal", "Port": 4243}}')
+        Container 'selam-local-orthanc' @('-p', '127.0.0.1:8042:8042', '-p', '4242:4242',
+            '-v', 'selam-local-orthanc-data:/var/lib/orthanc/db', '--add-host', 'host.docker.internal:host-gateway',
+            '--env-file', $orthancEnv, $OrthancImage)
+    }
 
     # 4. The services. Each one migrates its own database with Flyway as it starts.
     $db = { param($name) @{ DB_URL = "$jdbc/$name"; DB_USER = $PgUser; DB_PASSWORD = $password } }
@@ -197,9 +224,15 @@ function Up {
         ORGANIZATION_DB_URL = "$jdbc/organization_db"; ORGANIZATION_DB_USER = $PgUser; ORGANIZATION_DB_PASSWORD = $password })
     Start-Service-Jar 'patient-service' (With $common @{
         PATIENT_DB_URL = "$jdbc/patient_db"; PATIENT_DB_USER = $PgUser; PATIENT_DB_PASSWORD = $password })
-    foreach ($s in 'appointment', 'clinical', 'laboratory', 'radiology', 'pharmacy', 'billing', 'admission', 'audit') {
+    foreach ($s in 'appointment', 'clinical', 'laboratory', 'pharmacy', 'billing', 'admission', 'audit') {
         Start-Service-Jar "$s-service" (With (& $db "${s}_db") $common)
     }
+    $pacsVars = if ($Pacs) {
+        @{ PACS_DICOMWEB_URL = 'http://localhost:8042/dicom-web'; PACS_WORKLIST = 'orthanc'
+           PACS_ORTHANC_URL = 'http://localhost:8042'; PACS_USERNAME = 'selam'; PACS_PASSWORD = $PacsPassword
+           PACS_VIEWER_URL = 'http://localhost:8042/ohif/viewer?StudyInstanceUIDs={studyInstanceUid}' }
+    } else { @{} }
+    Start-Service-Jar 'radiology-service' (With (With (& $db 'radiology_db') $common) $pacsVars)
     Start-Service-Jar 'gateway' (With $common @{ REDIS_HOST = 'localhost'; REDIS_PORT = "$Redis" })
 
     Write-Host 'waiting for every service to start (the first start migrates the databases, so it is slower)...'
@@ -207,13 +240,14 @@ function Up {
     Write-Host ''
     Write-Host "All $($Services.Count) services are up. Gateway: http://localhost:8080   Logs: $Logs" -ForegroundColor Green
     Write-Host "Sign in with organisation $OrgCode. Stop everything with: .\scripts\local\selam-local.ps1 down"
+    if ($Pacs) { Write-Host 'PACS (Orthanc, user selam): http://localhost:8042   DICOM: SELAMPACS on port 4242' }
 }
 
 switch ($Action) {
     'up' { Up }
     'down' {
         Stop-Services
-        foreach ($c in 'selam-local-kafka', 'selam-local-redis') { docker stop $c 2>$null | Out-Null }
+        foreach ($c in 'selam-local-kafka', 'selam-local-redis', 'selam-local-orthanc') { docker stop $c 2>$null | Out-Null }
         Write-Host 'stopped. Your databases and their data are untouched.'
     }
     'status' {

@@ -6,6 +6,7 @@ import health.selam.hms.common.error.ConflictException;
 import health.selam.hms.common.error.DomainException;
 import health.selam.hms.common.error.NotFoundException;
 import java.time.Duration;
+import java.time.LocalDate;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -32,6 +33,14 @@ public class PatientDirectory {
     /** What a caller may need to know about a patient it acts for. Age is null when the date of birth is not recorded. */
     public record PatientFacts(UUID id, String status, String sex, Integer ageYears) {}
 
+    /**
+     * Who the patient is, for a record that leaves this system with the
+     * patient's identity on it, such as a scanner's worklist. mrn is the
+     * medical record number at the given facility, or null if there is none.
+     */
+    public record PatientDemographics(UUID id, String status, String firstName, String middleName, String lastName,
+                                      LocalDate dateOfBirth, String sex, String mrn) {}
+
     private final RestClient http;
 
     public PatientDirectory(@Value("${selam.patients.service-url}") String baseUrl,
@@ -44,7 +53,11 @@ public class PatientDirectory {
     /** Refuses a patient who does not exist for this user, has been merged, has died, or is inactive. */
     public PatientFacts requireActive(UUID patientId) {
         PatientFacts facts = requireVisible(patientId);
-        String state = facts.status();
+        refuseUnlessActive(facts.status());
+        return facts;
+    }
+
+    private static void refuseUnlessActive(String state) {
         if ("MERGED".equals(state)) {
             throw new ConflictException("PATIENT_MERGED",
                     "This record was merged into another. Open the surviving record and work there.");
@@ -55,11 +68,33 @@ public class PatientDirectory {
         if (!"ACTIVE".equals(state)) {
             throw new ConflictException("PATIENT_INACTIVE", "This patient's record is not active.");
         }
-        return facts;
     }
 
     /** Refuses only a patient this user may not open; for reading history, whatever the record's state. */
     public PatientFacts requireVisible(UUID patientId) {
+        JsonNode data = fetch(patientId);
+        JsonNode age = data.path("ageYears");
+        return new PatientFacts(patientId, data.path("status").asText(null), data.path("sex").asText(null),
+                age.isNumber() ? age.asInt() : null);
+    }
+
+    /** As requireActive, with the name, date of birth and the MRN at the given facility. */
+    public PatientDemographics requireActiveDemographics(UUID patientId, UUID facilityId) {
+        JsonNode data = fetch(patientId);
+        refuseUnlessActive(data.path("status").asText(null));
+        String mrn = null;
+        for (JsonNode id : data.path("identifiers")) {
+            if ("MRN".equals(id.path("type").asText()) && facilityId.toString().equals(id.path("facilityId").asText())) {
+                mrn = id.path("value").asText(null);
+            }
+        }
+        String dob = data.path("dateOfBirth").asText(null);
+        return new PatientDemographics(patientId, data.path("status").asText(null), data.path("firstName").asText(null),
+                data.path("middleName").asText(null), data.path("lastName").asText(null),
+                dob == null ? null : LocalDate.parse(dob), data.path("sex").asText(null), mrn);
+    }
+
+    private JsonNode fetch(UUID patientId) {
         JsonNode patient;
         try {
             patient = http.get().uri("/api/v1/patients/{id}", patientId)
@@ -80,10 +115,7 @@ public class PatientDirectory {
         if (patient == null) {
             throw unavailable(new IllegalStateException("Empty answer from the patient service"));
         }
-        JsonNode data = patient.path("data");
-        JsonNode age = data.path("ageYears");
-        return new PatientFacts(patientId, data.path("status").asText(null), data.path("sex").asText(null),
-                age.isNumber() ? age.asInt() : null);
+        return patient.path("data");
     }
 
     private static String bearer() {
