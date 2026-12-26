@@ -33,7 +33,7 @@ test('a doctor outside the care team breaks glass with a reason, and the medical
   expect((await api('GET', '/api/v1/care-access/break-glass', edenToken)).status).toBe(403);
 
   const director = await signIn(browser, STAFF.director.username);
-  await director.getByRole('link', { name: 'Emergency access reviews' }).click();
+  await director.getByRole('navigation', { name: 'Modules' }).getByRole('link', { name: 'Emergency access reviews' }).click();
   const item = director.getByRole('listitem').filter({ hasText: reason });
   await expect(item).toContainText(STAFF.otherDoctor.name);
   await expect(item).toContainText(`opened ${patient.fullName}'s record`);

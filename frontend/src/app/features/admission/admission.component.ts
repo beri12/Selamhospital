@@ -20,7 +20,7 @@ import { AdmissionService } from './admission.service';
     imports: [CommonModule, FormsModule, RouterLink],
     template: `
     <div class="flex flex-col gap-5 max-w-4xl">
-      <a routerLink="/wards" class="text-sm text-teal underline">Back to the bed board</a>
+      <a routerLink="/wards" class="text-sm text-brand underline">Back to the bed board</a>
       @if (error()) { <p role="alert" class="text-sm text-critical">{{ error() }}</p> }
       @if (a(); as a) {
         <div class="flex flex-wrap items-baseline gap-3">
@@ -32,7 +32,7 @@ import { AdmissionService } from './admission.service';
           <p>Admitted {{ a.admittedAt | date: 'd MMM y, HH:mm' }} by {{ a.admittedByName }} · attending {{ a.attendingDoctorName }}</p>
           @if (a.current; as c) { <p class="font-semibold">Now in {{ c.wardName }}, bed {{ c.bedLabel }}</p> }
           @if (a.status !== 'DISCHARGED' && (can('observation.record') || can('medication.administer'))) {
-            <a [routerLink]="['/nursing/patients', a.patientId]" class="text-teal underline font-semibold">Observations and medicines</a>
+            <a [routerLink]="['/nursing/patients', a.patientId]" class="text-brand underline font-semibold">Observations and medicines</a>
           }
           <h2 class="font-bold mt-2">Beds</h2>
           <ul class="flex flex-col gap-1">
@@ -59,7 +59,7 @@ import { AdmissionService } from './admission.service';
               <input name="transferReason" [(ngModel)]="transferReason" maxlength="400" class="px-3 py-2 border border-line rounded-field" />
             </label>
             <button type="submit" [disabled]="busy() || !toBed || transferReason.trim().length < 5"
-                    class="min-h-[40px] px-4 rounded-field border border-teal text-teal font-bold disabled:opacity-50">Move</button>
+                    class="min-h-[40px] px-4 rounded-field border border-brand text-brand font-bold disabled:opacity-50">Move</button>
           </form>
         }
 
@@ -77,7 +77,7 @@ import { AdmissionService } from './admission.service';
                         class="px-3 py-2 border border-line rounded-field"></textarea>
               <p class="text-slate">Once signed, the summary is kept as written.</p>
               <button type="button" (click)="sign()" [disabled]="busy() || summary.trim().length < 20"
-                      class="self-start min-h-[40px] px-4 rounded-field bg-teal text-white font-bold disabled:opacity-50">Sign summary</button>
+                      class="self-start min-h-[40px] px-4 rounded-field bg-brand text-white font-bold disabled:opacity-50">Sign summary</button>
             } @else { <p class="text-slate">Waiting for the doctor's signed summary.</p> }
           </div>
           <div class="flex flex-col gap-2">
@@ -97,7 +97,7 @@ import { AdmissionService } from './admission.service';
                   <input name="reference" [(ngModel)]="reference" maxlength="300" class="px-3 py-2 border border-line rounded-field" />
                 </label>
                 <button type="button" (click)="clear()" [disabled]="busy() || reference.trim().length < 3"
-                        class="min-h-[40px] px-4 rounded-field bg-teal text-white font-bold disabled:opacity-50">Record</button>
+                        class="min-h-[40px] px-4 rounded-field bg-brand text-white font-bold disabled:opacity-50">Record</button>
               </div>
             } @else { <p class="text-slate">Waiting for billing to clear the bill.</p> }
           </div>
@@ -113,7 +113,7 @@ import { AdmissionService } from './admission.service';
                   </select>
                 </label>
                 <button type="button" (click)="discharge()" [disabled]="busy() || !a.summarySignedAt || !a.clearedAt"
-                        class="min-h-[40px] px-4 rounded-field bg-teal text-white font-bold disabled:opacity-50">Discharge</button>
+                        class="min-h-[40px] px-4 rounded-field bg-brand text-white font-bold disabled:opacity-50">Discharge</button>
               </div>
             }
           </div>

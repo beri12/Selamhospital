@@ -5,6 +5,10 @@ spring:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/billing_db}
     username: ${DB_USER:billing_service}
     password: ${DB_PASSWORD:change_me_locally}
+    hikari:
+      maximum-pool-size: ${DB_POOL_MAX:10}
+      # Idle connections kept open; eleven services share one PostgreSQL, whose default limit is 100.
+      minimum-idle: ${DB_POOL_MIN_IDLE:2}
   jpa:
     hibernate:
       ddl-auto: validate

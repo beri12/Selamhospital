@@ -87,14 +87,16 @@ class ObservationTile extends StatelessWidget {
           children: <Widget>[
             Row(
               children: <Widget>[
-                Text(wardTime(o.observedAt), style: theme.textTheme.titleMedium),
-                const SizedBox(width: SelamSpacing.sm),
-                if (!o.enteredInError) Flexible(child: RiskChip(score: o.score, risk: o.risk)),
-                const Spacer(),
+                Expanded(child: Text(wardTime(o.observedAt), style: theme.textTheme.titleMedium)),
                 if (onEnteredInError != null && !o.enteredInError)
                   TextButton(onPressed: onEnteredInError, child: const Text('Entered in error')),
               ],
             ),
+            if (!o.enteredInError)
+              Padding(
+                padding: const EdgeInsets.only(top: SelamSpacing.xs),
+                child: RiskChip(score: o.score, risk: o.risk),
+              ),
             const SizedBox(height: SelamSpacing.xs),
             Text(values.isEmpty ? 'No values' : values.join(' · '), style: struck),
             if (o.note != null) Text(o.note!, style: theme.textTheme.bodySmall),

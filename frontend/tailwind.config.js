@@ -1,15 +1,21 @@
-/** Tokens here match the design canvas exactly. Changing one changes both. */
+/**
+ * The workstation's design tokens. Screens use these names, never raw brand hexes,
+ * so the palette changes here and nowhere else.
+ *
+ * Status colours (critical, caution, verified) and triage colours keep their clinical
+ * meaning whatever the brand colour is.
+ */
 module.exports = {
   content: ['./src/**/*.{html,ts}'],
   theme: {
     extend: {
       colors: {
-        ink: '#0C1B22',
-        slate: '#46606C',
-        mute: '#5E7682',
-        line: '#DDE5E9',
-        canvas: '#F2F6F7',
-        teal: { DEFAULT: '#0B6E6A', deep: '#084F4C', soft: '#E6F2F1' },
+        ink: '#101828',
+        slate: '#475467',
+        mute: '#667085',
+        line: '#E4E9F2',
+        canvas: '#F5F7FB',
+        brand: { DEFAULT: '#1D63ED', deep: '#1747B8', soft: '#EAF1FE' },
         critical: '#B3261E',
         caution: '#B8651B',
         verified: '#1F7A43',
@@ -17,10 +23,13 @@ module.exports = {
       },
       fontFamily: {
         sans: ['Inter', 'system-ui', 'sans-serif'],
-        display: ['"Space Grotesk"', 'Inter', 'sans-serif'],
+        display: ['"Plus Jakarta Sans"', 'Inter', 'sans-serif'],
         ethiopic: ['"Noto Sans Ethiopic"', 'Inter', 'sans-serif']
       },
-      borderRadius: { card: '14px', control: '10px', field: '8px' }
+      borderRadius: { card: '16px', control: '10px', field: '10px' },
+      boxShadow: {
+        card: '0 1px 2px rgba(16, 24, 40, 0.04), 0 4px 16px rgba(16, 24, 40, 0.04)'
+      }
     }
   },
   plugins: []

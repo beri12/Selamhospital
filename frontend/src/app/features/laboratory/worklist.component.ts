@@ -55,7 +55,7 @@ const PRIORITY_STYLE: Record<string, string> = {
         @for (s of stages; track s.key) {
           <button type="button" role="tab" [attr.aria-selected]="stage() === s.key" (click)="setStage(s.key)"
                   class="min-h-[40px] px-3.5 rounded-field text-[12.5px] font-semibold border"
-                  [class]="stage() === s.key ? 'bg-teal-soft text-teal-deep border-teal' : 'bg-white text-slate border-line'">
+                  [class]="stage() === s.key ? 'bg-brand-soft text-brand-deep border-brand' : 'bg-white text-slate border-line'">
             {{ s.label }}
           </button>
         }
@@ -63,13 +63,13 @@ const PRIORITY_STYLE: Record<string, string> = {
 
       @if (stage() === 'receive') {
         <form (ngSubmit)="scan()" class="flex flex-wrap items-center gap-2">
-          <label class="flex items-center gap-2 min-h-[44px] px-3.5 border-2 border-teal rounded-control bg-teal-soft min-w-[300px]">
+          <label class="flex items-center gap-2 min-h-[44px] px-3.5 border-2 border-brand rounded-control bg-brand-soft min-w-[300px]">
             <span class="sr-only">Specimen barcode</span>
             <input #scanner type="text" name="barcode" placeholder="Scan the specimen barcode" autocomplete="off"
-                   [(ngModel)]="barcode" class="flex-1 min-w-0 bg-transparent text-sm text-teal-deep outline-none font-mono" />
+                   [(ngModel)]="barcode" class="flex-1 min-w-0 bg-transparent text-sm text-brand-deep outline-none font-mono" />
           </label>
           <button type="submit" [disabled]="busy() || !barcode.trim()"
-                  class="min-h-[44px] px-4 rounded-control bg-teal text-white text-sm font-bold disabled:opacity-50">Receive</button>
+                  class="min-h-[44px] px-4 rounded-control bg-brand text-white text-sm font-bold disabled:opacity-50">Receive</button>
         </form>
       }
 
@@ -86,7 +86,7 @@ const PRIORITY_STYLE: Record<string, string> = {
             </thead>
             <tbody>
               @for (row of rows(); track row.id) {
-                <tr class="cursor-pointer" [class.bg-teal-soft]="selected()?.id === row.id" (click)="open(row.id)">
+                <tr class="cursor-pointer" [class.bg-brand-soft]="selected()?.id === row.id" (click)="open(row.id)">
                   <td class="px-4 py-3 border-b border-[#EEF3F5]">
                     <span class="inline-block px-2 py-0.5 rounded-full text-xs font-bold" [class]="priorityStyle(row.priority)">{{ row.priority }}</span>
                     @if (row.criticalPending) { <span class="ml-1 text-xs font-bold text-critical">Critical</span> }
@@ -139,7 +139,7 @@ const PRIORITY_STYLE: Record<string, string> = {
 
             @if (o.status === 'AWAITING_COLLECTION' && canCollect) {
               <button type="button" (click)="collect(o)" [disabled]="busy()"
-                      class="self-start min-h-[40px] px-4 rounded-control bg-teal text-white text-sm font-bold disabled:opacity-50">
+                      class="self-start min-h-[40px] px-4 rounded-control bg-brand text-white text-sm font-bold disabled:opacity-50">
                 Collect specimen ({{ o.specimenType }})
               </button>
             }
@@ -203,7 +203,7 @@ const PRIORITY_STYLE: Record<string, string> = {
 
             @if (o.pendingEntry && canVerify) {
               <button type="button" (click)="verify(o)" [disabled]="busy() || o.criticalPending"
-                      class="self-start min-h-[40px] px-4 rounded-control bg-teal text-white text-sm font-bold disabled:opacity-50">
+                      class="self-start min-h-[40px] px-4 rounded-control bg-brand text-white text-sm font-bold disabled:opacity-50">
                 Verify and release
               </button>
             }
@@ -237,7 +237,7 @@ const PRIORITY_STYLE: Record<string, string> = {
                   </label>
                 }
                 <button type="submit" [disabled]="busy() || !complete(t) || (o.status === 'RELEASED' && !amendmentReason.trim())"
-                        class="self-start min-h-[40px] px-4 rounded-control border border-teal text-teal-deep text-sm font-bold disabled:opacity-50">
+                        class="self-start min-h-[40px] px-4 rounded-control border border-brand text-brand-deep text-sm font-bold disabled:opacity-50">
                   Save results
                 </button>
               </form>

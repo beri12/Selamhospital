@@ -9,10 +9,18 @@ import { ConsultationComponent } from './consultation.component';
 import { Encounter } from './consultation.models';
 import { LabOrdersPanelComponent } from '../laboratory/lab-orders-panel.component';
 import { PrescriptionsPanelComponent } from '../pharmacy/prescriptions-panel.component';
+import { ImagingPanelComponent } from '../radiology/imaging-panel.component';
 
-/** The laboratory and prescription panels have their own specs; here they only have to be placed with the encounter. */
+/** The laboratory, imaging and prescription panels have their own specs; here they only have to be placed with the encounter. */
 @Component({ changeDetection: ChangeDetectionStrategy.Eager, selector: 'selam-lab-orders', standalone: true, template: '' })
 class LabPanelStub {
+  @Input() encounterId!: string;
+  @Input() open = false;
+  @Input() zone: string | undefined;
+}
+
+@Component({ changeDetection: ChangeDetectionStrategy.Eager, selector: 'selam-imaging-orders', standalone: true, template: '' })
+class ImagingPanelStub {
   @Input() encounterId!: string;
   @Input() open = false;
   @Input() zone: string | undefined;
@@ -54,7 +62,8 @@ function setUp(route: { id?: string; query?: Record<string, string> }, permissio
     ]
   });
   TestBed.overrideComponent(ConsultationComponent, {
-    remove: { imports: [LabOrdersPanelComponent, PrescriptionsPanelComponent] }, add: { imports: [LabPanelStub, PrescriptionsPanelStub] }
+    remove: { imports: [LabOrdersPanelComponent, ImagingPanelComponent, PrescriptionsPanelComponent] },
+    add: { imports: [LabPanelStub, ImagingPanelStub, PrescriptionsPanelStub] }
   });
   const router = TestBed.inject(Router);
   const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);

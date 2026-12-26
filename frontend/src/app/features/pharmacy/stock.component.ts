@@ -32,7 +32,7 @@ import { PharmacyService } from './pharmacy.service';
       @if (error()) {
         <p role="alert" class="text-sm text-critical bg-[#FBEAE9] border border-[#F0C9C6] rounded-field px-3 py-2">{{ error() }}</p>
       }
-      @if (notice()) { <p role="status" class="text-sm text-teal-deep">{{ notice() }}</p> }
+      @if (notice()) { <p role="status" class="text-sm text-brand-deep">{{ notice() }}</p> }
 
       @if (canManage) {
         <form (ngSubmit)="receive()" class="bg-white border border-line rounded-card p-4 flex flex-wrap items-end gap-3" aria-label="Receive stock">
@@ -60,7 +60,7 @@ import { PharmacyService } from './pharmacy.service';
             <input type="number" min="0" step="any" [(ngModel)]="unitCost" name="unitCost" class="min-h-[36px] w-28 px-3 border border-line rounded-field text-sm" />
           </label>
           <button type="submit" [disabled]="busy() || !medicineId || !batchNumber.trim() || !expiryDate || !quantity"
-                  class="min-h-[36px] px-4 rounded-control bg-teal text-white text-sm font-bold disabled:opacity-50">Receive</button>
+                  class="min-h-[36px] px-4 rounded-control bg-brand text-white text-sm font-bold disabled:opacity-50">Receive</button>
         </form>
       }
 

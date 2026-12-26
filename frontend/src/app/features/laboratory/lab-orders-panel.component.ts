@@ -64,7 +64,7 @@ import { LaboratoryService } from './laboratory.service';
                 @if (o.awaitingReview) {
                   @if (canOrder) {
                     <button type="button" (click)="review(o)" [disabled]="busy()"
-                            class="min-h-[30px] px-3 rounded-field border border-teal text-teal-deep font-bold disabled:opacity-50">I have seen these results</button>
+                            class="min-h-[30px] px-3 rounded-field border border-brand text-brand-deep font-bold disabled:opacity-50">I have seen these results</button>
                   } @else {
                     <span>Not yet reviewed by a doctor</span>
                   }

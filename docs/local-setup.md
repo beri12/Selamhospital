@@ -12,6 +12,9 @@ standing in for a Windows machine. That run:
 - passed all ten browser workflows and both mobile contract tests;
 - after a stop and start, still had the same data and sign-ins.
 
+The radiology service (the twelfth, added on 26 December 2026) has not been
+through that run yet. It adds one more Java process of up to 512 MB.
+
 Not checked on Windows itself, and the Android emulator has not been run.
 
 ## What you need
@@ -49,11 +52,13 @@ location.
 ```powershell
 git clone https://github.com/beri12/Selamhospital.git
 cd Selamhospital
-git checkout claude/sweet-noether-li5m60
-git pull
+git checkout main
+git pull origin main
 ```
 
-Once this branch is merged, use `main` instead.
+If you already have a copy, the last two lines bring it up to date. Then build
+again (step 2) and run the script (step 3): each service applies its new
+database migrations itself when it starts.
 
 ## 2. Build the backend
 
@@ -74,7 +79,7 @@ cd backend; .\mvnw.cmd -B verify; cd ..
 
 The design gives every service a database of its own. The services never
 share one, so a single database such as `Selamhospital` is not used: leave it
-as it is. The script creates the ten service databases next to it:
+as it is. The script creates the eleven service databases next to it:
 
 | Service | Database |
 | --- | --- |
@@ -84,6 +89,7 @@ as it is. The script creates the ten service databases next to it:
 | appointment | `appointment_db` |
 | clinical | `clinical_db` |
 | laboratory | `laboratory_db` |
+| radiology | `radiology_db` |
 | pharmacy | `pharmacy_db` |
 | billing | `billing_db` |
 | admission | `admission_db` |
@@ -105,7 +111,7 @@ What it does:
 2. Makes identity's signing key and data key, once, in `.local\keys`. Keep
    them: they let sign-ins and stored MFA secrets survive a restart.
 3. Starts Kafka (port 59092) and Redis (port 56379) in Docker.
-4. Starts the eleven services. **Each service runs its own Flyway migrations
+4. Starts the twelve services. **Each service runs its own Flyway migrations
    as it starts.** That is the migration step: there is nothing to run by
    hand, and later migrations apply the same way on the next `up`.
 5. Waits until every service reports it has started. The gateway is on
@@ -126,9 +132,24 @@ Other commands:
 .\scripts\local\selam-local.ps1 down     # stop everything; your data stays
 ```
 
+### Radiology images (optional)
+
+To try radiology with images, start with `-Pacs`:
+
+```powershell
+.\scripts\local\selam-local.ps1 up -Pacs
+```
+
+This also runs Orthanc in Docker as the PACS. The image is about 1.6 GB, so
+the script wants 4 GB free first. Orthanc's web page and the OHIF viewer are
+at http://localhost:8042, user `selam`, password `change_me_locally`.
+`tools\modality-simulator` stands in for the scanner; see
+[radiology.md](radiology.md). Without `-Pacs`, radiology still works, but
+it says no PACS is connected and shows no images.
+
 If a service fails to start, the script prints the end of its log. The full
 log is in `.local\logs\<service>.log`. Two common causes:
-- A port is already in use (8080 to 8094).
+- A port is already in use (8080 to 8095, and 8042 and 4242 with `-Pacs`).
 - The jars are missing because step 2 was skipped.
 
 ## 4. The demo hospital and its users
@@ -136,7 +157,7 @@ log is in `.local\logs\<service>.log`. Two common causes:
 The script creates the first administrator once: organisation `SELAM`, user
 `e2eadmin`. The browser tests build a demo hospital on top of that:
 - the Bole and Piassa facilities;
-- a clinic, prices, a laboratory catalogue, a formulary and a ward with beds;
+- a clinic, prices, a laboratory catalogue, a CT examination, a formulary and a ward with beds;
 - the staff below.
 
 Run it once:
@@ -148,11 +169,12 @@ npx playwright install chromium
 npx playwright test
 ```
 
-This runs the ten end-to-end workflows in a real browser:
+This runs the eleven end-to-end workflows in a real browser:
 - registration and the patient card;
 - appointment, triage and consultation;
 - prescription, payment and dispensing;
 - laboratory;
+- radiology, through the PACS (skipped, with the reason, unless you started with `-Pacs`; see below);
 - admission and discharge;
 - ward observations and medicines;
 - split payment;
@@ -160,7 +182,20 @@ This runs the ten end-to-end workflows in a real browser:
 - break-glass.
 
 They should all pass. They also leave their test patients in your
-databases. These are made-up test records, not real people.
+databases.
+
+To run the radiology workflow with images, start with `-Pacs`, set up the
+simulated scanner once (section 3 and [radiology.md](radiology.md)), and tell
+the test where things are:
+
+```powershell
+$env:E2E_PACS_DICOM_PORT = '4242'
+$env:ORTHANC_PASSWORD = 'change_me_locally'
+$env:E2E_SIMULATOR_PYTHON = "$PWD\..\tools\modality-simulator\.venv\Scripts\python.exe"
+npx playwright test radiology-pacs
+```
+
+Run this from the `frontend` folder. These are made-up test records, not real people.
 
 Every demo user signs in to organisation `SELAM` with the password
 `workstation pass phrase 2027`. This is test data only; never use these
@@ -175,6 +210,8 @@ accounts in production.
 | `selam.nurse` | Nurse |
 | `kebede.lab` | Laboratory technician |
 | `lemlem.path` | Pathologist |
+| `bereket.rad` | Radiographer |
+| `meron.radiol` | Radiologist |
 | `hirut.pharm` | Pharmacist |
 | `kebede.store` | Inventory officer |
 | `tigist.cash`, `ruth.cash`, `samuel.cash` | Cashier |

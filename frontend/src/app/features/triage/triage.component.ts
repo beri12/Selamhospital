@@ -59,7 +59,7 @@ const LEVEL_STYLE: Record<TriageLevel, string> = {
             <p class="text-sm text-slate">The queue moves this patient to their level within a few seconds.</p>
             <ng-container *ngTemplateOutlet="assessment; context: { $implicit: s }"></ng-container>
             <div class="flex gap-3">
-              <a routerLink="/queue" class="min-h-[40px] px-4 inline-flex items-center rounded-control bg-teal text-white text-sm font-bold">Back to the queue</a>
+              <a routerLink="/queue" class="min-h-[40px] px-4 inline-flex items-center rounded-control bg-brand text-white text-sm font-bold">Back to the queue</a>
               <button type="button" (click)="again()" class="min-h-[40px] px-4 rounded-control border border-line text-sm font-semibold">Reassess</button>
             </div>
           </section>
@@ -113,7 +113,7 @@ const LEVEL_STYLE: Record<TriageLevel, string> = {
 
             <div class="flex justify-end">
               <button type="submit" [disabled]="busy() || !complaint.trim() || !level"
-                      class="min-h-[40px] px-5 rounded-control bg-teal text-white text-sm font-bold disabled:opacity-60">
+                      class="min-h-[40px] px-5 rounded-control bg-brand text-white text-sm font-bold disabled:opacity-60">
                 Record triage
               </button>
             </div>

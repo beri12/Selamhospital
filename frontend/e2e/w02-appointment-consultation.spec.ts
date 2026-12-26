@@ -11,7 +11,7 @@ test('book, check in, triage and consult', async ({ browser }) => {
 
   // Reception books the doctor's first free slot today, then checks the patient in when she arrives.
   const desk = await signIn(browser, STAFF.reception.username);
-  await desk.getByRole('link', { name: 'Appointments' }).click();
+  await desk.getByRole('navigation', { name: 'Modules' }).getByRole('link', { name: 'Appointments' }).click();
   await desk.locator('select[name=doctor]').selectOption({ label: STAFF.doctor.name });
   const free = desk.locator('button:not([disabled])', { hasText: /^\s*\d\d:\d\d\s*$/ }).first();
   await expect(free, 'a free slot today (sessions run 00:00 to 23:45)').toBeVisible();

@@ -18,7 +18,7 @@ public enum SystemRole {
             "user.read", "user.manage", "role.manage", "facility.manage", "audit.read", "report.read")),
     HOSPITAL_ADMIN("Hospital administrator", false, 80, Set.of(
             "user.read", "user.manage", "facility.manage", "tariff.manage", "patient.read", "patient.merge",
-            "schedule.manage", "report.read", "admission.manage", "ward.manage")),
+            "schedule.manage", "report.read", "admission.manage", "ward.manage", "imaging.catalogue.manage")),
     BRANCH_ADMIN("Branch administrator", false, 70, Set.of("user.read", "user.manage", "patient.read",
             "schedule.manage", "report.read", "admission.manage")),
     DOCTOR("Doctor", true, 10, Set.of(
@@ -38,7 +38,9 @@ public enum SystemRole {
     LAB_TECHNICIAN("Laboratory technician", true, 10, Set.of("patient.read", "lab.collect", "lab.process")),
     PATHOLOGIST("Pathologist", true, 10, Set.of("patient.read", "lab.collect", "lab.process", "lab.verify",
             "lab.catalogue.manage")),
-    RADIOLOGIST("Radiologist", true, 10, Set.of("patient.read", "imaging.report")),
+    RADIOLOGIST("Radiologist", true, 10, Set.of("patient.read", "imaging.perform", "imaging.report",
+            "imaging.catalogue.manage")),
+    RADIOGRAPHER("Radiographer", true, 10, Set.of("patient.read", "imaging.perform")),
     CASHIER("Cashier", false, 10, Set.of("patient.read", "billing.invoice", "billing.collect")),
     ACCOUNTANT("Accountant", false, 10, Set.of("billing.invoice", "billing.approve", "tariff.manage", "report.read")),
     INSURANCE_OFFICER("Insurance officer", false, 10, Set.of("patient.read", "insurance.manage", "billing.invoice")),

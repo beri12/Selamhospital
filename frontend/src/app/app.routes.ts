@@ -71,6 +71,16 @@ export const routes: Routes = [
     loadComponent: () => import('./features/laboratory/lab-tests.component').then((m) => m.LabTestsComponent)
   },
   {
+    path: 'radiology',
+    canActivate: [permissionGuard('imaging.perform', 'imaging.report')],
+    loadComponent: () => import('./features/radiology/radiology-worklist.component').then((m) => m.RadiologyWorklistComponent)
+  },
+  {
+    path: 'radiology/procedures',
+    canActivate: [permissionGuard('imaging.catalogue.manage')],
+    loadComponent: () => import('./features/radiology/procedures.component').then((m) => m.ProceduresComponent)
+  },
+  {
     path: 'pharmacy',
     canActivate: [permissionGuard('pharmacy.dispense')],
     loadComponent: () => import('./features/pharmacy/dispensing.component').then((m) => m.DispensingComponent)

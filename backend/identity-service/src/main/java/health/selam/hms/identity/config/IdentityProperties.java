@@ -33,7 +33,7 @@ public record IdentityProperties(
      */
     public record Mfa(
             @DefaultValue({"SUPER_ADMIN", "ORG_ADMIN", "HOSPITAL_ADMIN", "BRANCH_ADMIN", "DOCTOR", "NURSE",
-                    "PHARMACIST", "LAB_TECHNICIAN", "PATHOLOGIST", "RADIOLOGIST", "MEDICAL_RECORDS",
+                    "PHARMACIST", "LAB_TECHNICIAN", "PATHOLOGIST", "RADIOLOGIST", "RADIOGRAPHER", "MEDICAL_RECORDS",
                     "MEDICAL_DIRECTOR", "CASHIER", "ACCOUNTANT", "INSURANCE_OFFICER", "AUDITOR"})
             java.util.Set<String> requiredRoles,
             @DefaultValue("true") boolean customRolesRequire,

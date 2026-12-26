@@ -26,7 +26,7 @@ import { landingFor } from '../../core/auth/landing';
             An authenticator is set up for your account, but this session was opened without it.
             Sign out and sign in again with the six digit code.
           </p>
-          <button type="button" (click)="signOut()" class="self-start min-h-[44px] px-4 rounded-field bg-teal text-white font-bold">
+          <button type="button" (click)="signOut()" class="self-start min-h-[44px] px-4 rounded-field bg-brand text-white font-bold">
             Sign out
           </button>
         } @else if (user.mfaEnrolled) {
@@ -43,7 +43,7 @@ import { landingFor } from '../../core/auth/landing';
               Install an authenticator app on your phone (any app that supports time-based codes), then start the set-up.
             </p>
             <button type="button" (click)="start()" [disabled]="busy()"
-                    class="self-start min-h-[44px] px-4 rounded-field bg-teal text-white font-bold disabled:opacity-50">
+                    class="self-start min-h-[44px] px-4 rounded-field bg-brand text-white font-bold disabled:opacity-50">
               Start set-up
             </button>
           } @else {
@@ -57,7 +57,7 @@ import { landingFor } from '../../core/auth/landing';
             <input id="totp" name="totp" [(ngModel)]="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6"
                    class="min-h-[44px] px-3 border border-line rounded-field text-base w-40 tracking-widest" />
             <button type="button" (click)="confirm()" [disabled]="busy() || !validCode()"
-                    class="self-start min-h-[44px] px-4 rounded-field bg-teal text-white font-bold disabled:opacity-50">
+                    class="self-start min-h-[44px] px-4 rounded-field bg-brand text-white font-bold disabled:opacity-50">
               Confirm
             </button>
           }

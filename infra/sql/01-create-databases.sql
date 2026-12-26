@@ -8,6 +8,7 @@ CREATE DATABASE clinical_db;
 CREATE DATABASE admission_db;
 CREATE DATABASE laboratory_db;
 CREATE DATABASE radiology_db;
+CREATE DATABASE radiology_db;
 CREATE DATABASE pharmacy_db;
 CREATE DATABASE billing_db;
 CREATE DATABASE insurance_db;

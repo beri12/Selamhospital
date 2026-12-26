@@ -9,12 +9,21 @@
   --banner-height: 72px;
 }
 
+/*
+ * Panels are white cards with a soft shadow, as on the design reference. Screens write
+ * "bg-white border border-line rounded-card"; the shadow comes from here so every panel matches.
+ */
+.bg-white.rounded-card { box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04), 0 4px 16px rgba(16, 24, 40, 0.04); }
+
+/* Headings in the display face, as on the design reference. */
+h1, h2 { font-family: 'Plus Jakarta Sans', Inter, sans-serif; }
+
 /* Tabular numbers everywhere a column of values is read down the page. */
 .tabular-nums { font-variant-numeric: tabular-nums; }
 
 /* Focus is always visible. A clinician working by keyboard must see where they are. */
 :focus-visible {
-  outline: 3px solid #0B6E6A;
+  outline: 3px solid #1D63ED;
   outline-offset: 2px;
 }
 

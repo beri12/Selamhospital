@@ -9,7 +9,7 @@ const DAYS = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY'
 /**
  * Builds the organisation the workflows run in, through the same APIs an administrator's screens use:
  * two hospitals, a clinic with a doctor's sessions every day, the staff, approved prices, a laboratory test
- * and a stocked medicine. It runs once per fresh stack; a rerun against the same stack reuses what it made.
+ * an imaging examination and a stocked medicine. It runs once per fresh stack; a rerun against the same stack reuses what it made.
  */
 export default async function globalSetup(): Promise<void> {
   // An empty sign-in is refused by identity itself (4xx) once the gateway and identity both answer.
@@ -75,6 +75,11 @@ export default async function globalSetup(): Promise<void> {
       resultType: 'NUMERIC', unit: 'g/dL', decimals: 1, ranges: [
         { sex: 'MALE', ageFromYears: 18, ageToYears: null, low: '13.5', high: '17.5', criticalLow: '7', criticalHigh: '20' },
         { sex: 'FEMALE', ageFromYears: 18, ageToYears: null, low: '12.0', high: '15.5', criticalLow: '7', criticalHigh: '20' }] }] });
+
+  // Radiology's CT head, which doctors order from.
+  const radiologist = await login(STAFF.radiologist.username);
+  await ok('POST', '/api/v1/radiology/procedures', radiologist, { code: 'CT-HEAD', name: 'CT head without contrast', modality: 'CT',
+    bodyPart: 'Head', contrast: 'NONE', durationMinutes: 15, preparation: 'Remove metal from the head and neck.', active: true });
 
   // Amoxicillin in the formulary, and a box of it on the shelf.
   const pharmacist = await login(STAFF.pharmacist.username);

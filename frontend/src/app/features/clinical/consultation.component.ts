@@ -9,6 +9,7 @@ import { FacilityDirectory } from '../../core/organization/facility-directory.se
 import { PatientSummary, TriageLevel, dayAndTime, words } from '../appointments/appointment.models';
 import { AppointmentService, refusal } from '../appointments/appointment.service';
 import { LabOrdersPanelComponent } from '../laboratory/lab-orders-panel.component';
+import { ImagingPanelComponent } from '../radiology/imaging-panel.component';
 import { PrescriptionsPanelComponent } from '../pharmacy/prescriptions-panel.component';
 import { AdmissionRequestComponent } from '../admission/admission-request.component';
 import { FLAG_TEXT, VITAL_FIELDS, Vital, Vitals } from '../triage/triage.models';
@@ -42,7 +43,7 @@ interface SectionState {
 @Component({
     changeDetection: ChangeDetectionStrategy.Eager,
     selector: 'selam-consultation',
-    imports: [CommonModule, FormsModule, RouterLink, LabOrdersPanelComponent, PrescriptionsPanelComponent, BreakGlassComponent, AdmissionRequestComponent],
+    imports: [CommonModule, FormsModule, RouterLink, LabOrdersPanelComponent, ImagingPanelComponent, PrescriptionsPanelComponent, BreakGlassComponent, AdmissionRequestComponent],
     template: `
     <div class="flex flex-col gap-5 max-w-5xl">
       <div class="flex flex-wrap items-center gap-3">
@@ -115,11 +116,11 @@ interface SectionState {
                   <div class="flex flex-wrap items-center gap-3">
                     <button type="button" (click)="saveSection(s.key)"
                             [disabled]="state[s.key].saving || !dirty(e, s.key) || !state[s.key].draft.trim()"
-                            class="min-h-[36px] px-4 rounded-control bg-teal text-white text-xs font-bold disabled:opacity-50">
+                            class="min-h-[36px] px-4 rounded-control bg-brand text-white text-xs font-bold disabled:opacity-50">
                       Save {{ s.label.toLowerCase() }}
                     </button>
                     @if (dirty(e, s.key)) { <span class="text-xs text-caution">Not saved</span> }
-                    @if (state[s.key].message) { <span role="status" class="text-xs text-teal">{{ state[s.key].message }}</span> }
+                    @if (state[s.key].message) { <span role="status" class="text-xs text-brand">{{ state[s.key].message }}</span> }
                     @if (state[s.key].error) { <span role="alert" class="text-xs text-critical">{{ state[s.key].error }}</span> }
                   </div>
                 } @else {
@@ -201,6 +202,7 @@ interface SectionState {
         </section>
 
         <selam-lab-orders [encounterId]="e.id" [open]="open(e)" [zone]="zone()" />
+        <selam-imaging-orders [encounterId]="e.id" [open]="open(e)" [zone]="zone()" />
         <selam-prescriptions [encounterId]="e.id" [open]="open(e)" [zone]="zone()" />
         @if (canAskAdmission) { <selam-admission-request [patientId]="e.patientId" [encounterId]="e.id" [open]="open(e)" /> }
 
@@ -219,7 +221,7 @@ interface SectionState {
               </label>
               <div class="flex flex-wrap gap-3">
                 <button type="button" (click)="sign()" [disabled]="busy() || !confirmSign || unsaved(e).length > 0"
-                        class="min-h-[40px] px-5 rounded-control bg-teal text-white text-sm font-bold disabled:opacity-50">Sign consultation</button>
+                        class="min-h-[40px] px-5 rounded-control bg-brand text-white text-sm font-bold disabled:opacity-50">Sign consultation</button>
               </div>
               <details class="text-sm">
                 <summary class="cursor-pointer text-slate">Cancel this consultation</summary>
@@ -255,7 +257,7 @@ interface SectionState {
                           class="px-3 py-2 border border-line rounded-field text-sm"></textarea>
               </label>
               <div><button type="button" (click)="addAddendum()" [disabled]="busy() || !addendumText.trim()"
-                      class="min-h-[36px] px-4 rounded-control bg-teal text-white text-xs font-bold disabled:opacity-50">Add addendum</button></div>
+                      class="min-h-[36px] px-4 rounded-control bg-brand text-white text-xs font-bold disabled:opacity-50">Add addendum</button></div>
             }
           </section>
         }

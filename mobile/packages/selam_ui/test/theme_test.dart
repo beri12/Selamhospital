@@ -18,8 +18,8 @@ void main() {
   test('the theme uses the bundled families', () {
     final ThemeData theme = SelamTheme.light();
     expect(theme.textTheme.bodyLarge!.fontFamily, 'packages/selam_ui/Inter');
-    expect(theme.textTheme.headlineLarge!.fontFamily, 'packages/selam_ui/SpaceGrotesk');
-    expect(theme.textTheme.headlineSmall!.fontFamily, 'packages/selam_ui/SpaceGrotesk');
+    expect(theme.textTheme.headlineLarge!.fontFamily, 'packages/selam_ui/Inter');
+    expect(theme.textTheme.headlineSmall!.fontFamily, 'packages/selam_ui/Inter');
     final TextTheme ge = SelamTheme.ethiopic(theme.textTheme);
     for (final TextStyle? style in <TextStyle?>[ge.bodyLarge, ge.bodyMedium, ge.bodySmall, ge.titleMedium]) {
       expect(style!.fontFamily, 'packages/selam_ui/NotoSansEthiopic');

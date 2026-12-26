@@ -52,7 +52,7 @@ import { AppointmentService, refusal } from './appointment.service';
                                  (change)="lastDay = last.value" />
                         </label>
                         <button type="submit" [disabled]="busy() || !lastDay"
-                                class="min-h-[34px] px-3 rounded-field bg-teal text-white text-xs font-bold disabled:opacity-60">End</button>
+                                class="min-h-[34px] px-3 rounded-field bg-brand text-white text-xs font-bold disabled:opacity-60">End</button>
                       </form>
                     } @else if (!s.validTo) {
                       <button type="button" (click)="ending.set(s.id); lastDay = ''"
@@ -119,7 +119,7 @@ import { AppointmentService, refusal } from './appointment.service';
           </label>
           <div class="md:col-span-2 flex justify-end">
             <button type="submit" [disabled]="busy() || form.invalid"
-                    class="min-h-[40px] px-4 rounded-control bg-teal text-white text-sm font-bold disabled:opacity-60">Add session</button>
+                    class="min-h-[40px] px-4 rounded-control bg-brand text-white text-sm font-bold disabled:opacity-60">Add session</button>
           </div>
         </form>
       </section>

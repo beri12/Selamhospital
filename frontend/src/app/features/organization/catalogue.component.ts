@@ -52,7 +52,7 @@ import { OrganizationService } from '../../core/organization/organization.servic
                   Reject
                 </button>
                 <button type="button" (click)="approve(t)" [disabled]="busy()"
-                        class="min-h-[34px] px-3 rounded-field bg-teal text-white text-xs font-bold">
+                        class="min-h-[34px] px-3 rounded-field bg-brand text-white text-xs font-bold">
                   Approve
                 </button>
               }
@@ -75,7 +75,7 @@ import { OrganizationService } from '../../core/organization/organization.servic
             </thead>
             <tbody>
               @for (s of services(); track s.id) {
-                <tr class="border-b border-line" [class.bg-teal-soft]="s.id === selectedId()">
+                <tr class="border-b border-line" [class.bg-brand-soft]="s.id === selectedId()">
                   <td class="py-2 pr-3 tabular-nums">{{ s.code }}</td>
                   <td class="py-2 pr-3 font-semibold">{{ s.name }}</td>
                   <td class="py-2 pr-3">{{ label(s.category) }}</td>
@@ -103,7 +103,7 @@ import { OrganizationService } from '../../core/organization/organization.servic
               @for (c of categories; track c) { <option [value]="c">{{ label(c) }}</option> }
             </select>
             <button type="submit" [disabled]="busy()"
-                    class="min-h-[40px] px-4 rounded-control bg-teal text-white text-sm font-bold disabled:opacity-60">
+                    class="min-h-[40px] px-4 rounded-control bg-brand text-white text-sm font-bold disabled:opacity-60">
               Add service
             </button>
           </form>
@@ -169,7 +169,7 @@ import { OrganizationService } from '../../core/organization/organization.servic
                   <input formControlName="reason" class="min-h-[40px] px-3 border border-line rounded-field" />
                 </label>
                 <button type="submit" [disabled]="busy()"
-                        class="min-h-[40px] px-4 rounded-control bg-teal text-white text-sm font-bold disabled:opacity-60">
+                        class="min-h-[40px] px-4 rounded-control bg-brand text-white text-sm font-bold disabled:opacity-60">
                   Draft price
                 </button>
               </form>

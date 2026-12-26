@@ -71,7 +71,7 @@ const ORGANIZATION_WIDE = ['ORG_ADMIN', 'SUPER_ADMIN'];
             <div class="md:col-span-3 flex justify-end items-center gap-3">
               @if (profileSaved()) { <span role="status" class="text-sm text-verified">Saved</span> }
               <button type="submit" [disabled]="busy()"
-                      class="min-h-[40px] px-4 rounded-control bg-teal text-white text-sm font-bold disabled:opacity-60">
+                      class="min-h-[40px] px-4 rounded-control bg-brand text-white text-sm font-bold disabled:opacity-60">
                 Save profile
               </button>
             </div>
@@ -103,7 +103,7 @@ const ORGANIZATION_WIDE = ['ORG_ADMIN', 'SUPER_ADMIN'];
               </thead>
               <tbody>
                 @for (f of facilities(); track f.id) {
-                  <tr class="border-b border-line" [class.bg-teal-soft]="f.id === selectedId()">
+                  <tr class="border-b border-line" [class.bg-brand-soft]="f.id === selectedId()">
                     <td class="py-2 pr-3 font-semibold">{{ f.name }}</td>
                     <td class="py-2 pr-3 tabular-nums">{{ f.code }}</td>
                     <td class="py-2 pr-3">{{ label(f.type) }}</td>
@@ -155,7 +155,7 @@ const ORGANIZATION_WIDE = ['ORG_ADMIN', 'SUPER_ADMIN'];
             </label>
             <div class="md:col-span-5 flex justify-end">
               <button type="submit" [disabled]="busy()"
-                      class="min-h-[40px] px-4 rounded-control bg-teal text-white text-sm font-bold disabled:opacity-60">
+                      class="min-h-[40px] px-4 rounded-control bg-brand text-white text-sm font-bold disabled:opacity-60">
                 Register facility
               </button>
             </div>
@@ -212,7 +212,7 @@ const ORGANIZATION_WIDE = ['ORG_ADMIN', 'SUPER_ADMIN'];
                 @for (t of departmentTypes; track t) { <option [value]="t">{{ label(t) }}</option> }
               </select>
               <button type="submit" [disabled]="busy()"
-                      class="min-h-[40px] px-4 rounded-control bg-teal text-white text-sm font-bold disabled:opacity-60">
+                      class="min-h-[40px] px-4 rounded-control bg-brand text-white text-sm font-bold disabled:opacity-60">
                 Add department
               </button>
             </form>
@@ -235,7 +235,7 @@ const ORGANIZATION_WIDE = ['ORG_ADMIN', 'SUPER_ADMIN'];
                 <input formControlName="capacity" type="number" min="0" placeholder="Capacity" aria-label="Capacity"
                        class="min-h-[40px] px-3 border border-line rounded-field" />
                 <button type="submit" [disabled]="busy()"
-                        class="min-h-[40px] px-4 rounded-control bg-teal text-white text-sm font-bold disabled:opacity-60">
+                        class="min-h-[40px] px-4 rounded-control bg-brand text-white text-sm font-bold disabled:opacity-60">
                   Add room
                 </button>
               </form>
