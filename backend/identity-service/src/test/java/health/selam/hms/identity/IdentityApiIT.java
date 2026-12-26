@@ -451,6 +451,19 @@ class IdentityApiIT {
                 .get("permissions").toString();
         assertThat(pharmacist).contains("pharmacy.dispense", "stock.manage", "formulary.manage");
         assertThat(doctor).contains("prescription.write").doesNotContain("formulary.manage", "pharmacy.dispense");
+
+        // Radiology: radiographers perform exams but do not report; radiologists do both and keep the catalogue.
+        String grapherPassword = createUserAndActivate(adminToken, "hana.grapher", List.of("RADIOGRAPHER"),
+                List.of(BOLE), BOLE);
+        String grapher = read(login("hana.grapher", grapherPassword, null)).get("data").get("user")
+                .get("permissions").toString();
+        assertThat(grapher).contains("patient.read", "imaging.perform")
+                .doesNotContain("imaging.report", "imaging.catalogue.manage", "order.place");
+        String radPassword = createUserAndActivate(adminToken, "meron.rad", List.of("RADIOLOGIST"), List.of(BOLE), BOLE);
+        String radiologist = read(login("meron.rad", radPassword, null)).get("data").get("user")
+                .get("permissions").toString();
+        assertThat(radiologist).contains("imaging.perform", "imaging.report", "imaging.catalogue.manage");
+        assertThat(doctor).doesNotContain("imaging.perform", "imaging.report");
     }
 
     // helpers

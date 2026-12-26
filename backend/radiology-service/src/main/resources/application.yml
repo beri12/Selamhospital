@@ -1,0 +1,70 @@
+spring:
+  application:
+    name: radiology-service
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/radiology_db}
+    username: ${DB_USER:radiology_service}
+    password: ${DB_PASSWORD:change_me_locally}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+    properties:
+      hibernate:
+        jdbc.time_zone: UTC
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP:localhost:9092}
+    producer:
+      acks: all
+      properties:
+        enable.idempotence: true
+        max.block.ms: ${KAFKA_MAX_BLOCK_MS:2000}
+    consumer:
+      group-id: radiology-service
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          # Tokens are issued by the identity service. Keys come from its key set;
+          # the issuer claim must match exactly.
+          jwk-set-uri: ${JWT_JWK_SET_URI:http://localhost:8081/.well-known/jwks.json}
+          issuer-uri: ${JWT_ISSUER:http://localhost:8081}
+
+server:
+  port: ${SERVER_PORT:8095}
+  shutdown: graceful
+  error:
+    include-stacktrace: never
+
+selam:
+  events:
+    topic-prefix: selam
+  facilities:
+    # Keep a copy of the organisation's facilities from selam.facility: the
+    # code starts accession numbers, and the time zone decides their year. Its
+    # error handler serves every listener here, including the order consumer.
+    reference: true
+  patients:
+    # Patients are checked here, as the signed-in user, before an exam is
+    # scheduled, performed or read.
+    service-url: ${PATIENT_SERVICE_URL:http://localhost:8082}
+  facility-mode: ${FACILITY_MODE:cloud}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+logging:
+  pattern:
+    level: "%5p [${spring.application.name:},%X{correlationId:-}]"

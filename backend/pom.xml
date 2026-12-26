@@ -37,6 +37,7 @@
     <module>appointment-service</module>
     <module>clinical-service</module>
     <module>laboratory-service</module>
+    <module>radiology-service</module>
     <module>pharmacy-service</module>
     <module>billing-service</module>
     <module>admission-service</module>
