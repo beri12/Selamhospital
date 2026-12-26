@@ -12,9 +12,12 @@ abstract final class SelamSpacing {
 }
 
 abstract final class SelamRadius {
-  static const double field = 8;
-  static const double button = 10;
-  static const double card = 14;
+  static const double field = 14;
+  static const double button = 999;
+  static const double card = 24;
+
+  /// A panel inside a card, such as the vital signs strip.
+  static const double panel = 18;
   static const double pill = 999;
 }
 

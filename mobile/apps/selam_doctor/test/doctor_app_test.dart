@@ -120,7 +120,8 @@ void main() {
   testWidgets('the list counts the patients whose score asks for a doctor, and can show only them',
       (WidgetTester tester) async {
     await open(tester);
-    expect(find.text('2 patients have an early warning score that asks for a doctor now.'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp(r'^Need a doctor now: 2, ')), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp(r'^Admitted: 3, .*High 1, Medium 1')), findsOneWidget);
     expect(announced('Early warning score, 9 · High: emergency response'), findsOneWidget);
     expect(find.text('Sara Lemma Bekele'), findsOneWidget);
 

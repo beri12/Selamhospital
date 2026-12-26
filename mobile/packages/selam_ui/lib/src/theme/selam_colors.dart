@@ -1,16 +1,26 @@
 import 'package:material_ui/material_ui.dart';
 
-/// The same hexes as the web design system. A chip on the phone and a chip on
-/// the workstation are the same colour, deliberately.
+/// The phone apps' palette: teal on light grey, white cards. Status colours
+/// (critical, caution, verified, info) are the same as on the workstation, so
+/// a warning means the same thing on either.
 abstract final class SelamColors {
-  static const Color teal = Color(0xFF0B6E6A);
-  static const Color tealDeep = Color(0xFF084F4C);
-  static const Color tealSoft = Color(0xFFE6F2F1);
-  static const Color ink = Color(0xFF0C1B22);
-  static const Color slate = Color(0xFF46606C);
-  static const Color mute = Color(0xFF5E7682);
-  static const Color line = Color(0xFFDDE5E9);
-  static const Color canvas = Color(0xFFF2F6F7);
+  /// White text on this clears 4.5 to 1. The lighter [tealBright] is for
+  /// shapes and large numbers only, never for text on white.
+  static const Color teal = Color(0xFF0E8196);
+  static const Color tealBright = Color(0xFF19A2B8);
+  static const Color tealDeep = Color(0xFF0A5F6E);
+  static const Color tealSoft = Color(0xFFE3F4F7);
+  static const Color ink = Color(0xFF15181C);
+  static const Color slate = Color(0xFF4F5761);
+  static const Color mute = Color(0xFF6A727C);
+  static const Color line = Color(0xFFE7E9ED);
+  static const Color canvas = Color(0xFFF3F4F6);
+
+  /// Search fields and quiet panels inside a white card.
+  static const Color well = Color(0xFFF0F1F4);
+
+  /// The app's mark and the floating bars.
+  static const Color night = Color(0xFF1B1E22);
 
   static const Color critical = Color(0xFFB3261E);
   static const Color criticalSoft = Color(0xFFFBE9E7);
@@ -45,14 +55,14 @@ abstract final class SelamColors {
   );
 
   /// Night shifts work beside sleeping patients. Surfaces go to deep ink, the
-  /// primary lifts to a mint that still clears 4.5 to 1 on it, and critical red
+  /// primary lifts to a pale teal that still clears 4.5 to 1 on it, and critical red
   /// lightens because a saturated red on a dark surface reads as a smudge.
   static const ColorScheme wardDark = ColorScheme(
     brightness: Brightness.dark,
-    primary: Color(0xFF6FD3B6),
-    onPrimary: Color(0xFF05312C),
-    primaryContainer: Color(0xFF0E423D),
-    onPrimaryContainer: Color(0xFFC7E8E4),
+    primary: Color(0xFF7FD6E4),
+    onPrimary: Color(0xFF00363F),
+    primaryContainer: Color(0xFF0B4A55),
+    onPrimaryContainer: Color(0xFFCDEFF5),
     secondary: Color(0xFF9FB6BF),
     onSecondary: Color(0xFF0C1B22),
     error: Color(0xFFF2B8B5),

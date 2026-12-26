@@ -83,11 +83,13 @@ class _ChartScreenState extends State<ChartScreen> {
         ),
         body: Column(
           children: <Widget>[
-            if (widget.summary?.medicalRecordNumber != null)
-              Padding(
-                padding: const EdgeInsets.only(top: SelamSpacing.sm),
-                child: Text('MRN ${widget.summary!.medicalRecordNumber}'),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(SelamSpacing.md, SelamSpacing.sm, SelamSpacing.md, 0),
+              child: PatientHero(
+                summary: widget.summary,
+                latest: _observations?.where((Observation o) => !o.enteredInError).firstOrNull,
               ),
+            ),
             for (final String? text in <String?>[_message, _error])
               if (text != null)
                 Padding(

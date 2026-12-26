@@ -18,6 +18,7 @@ class InpatientsScreen extends StatefulWidget {
 }
 
 class _InpatientsScreenState extends State<InpatientsScreen> {
+  String _query = '';
   List<Inpatient>? _patients;
   Map<String, PatientSummary> _names = <String, PatientSummary>{};
   String? _error;
@@ -57,110 +58,119 @@ class _InpatientsScreenState extends State<InpatientsScreen> {
     }
   }
 
-  /// Medium or high, or one parameter at 3: the score asks for a doctor.
-  static bool _needsReview(Inpatient p) => p.latestRisk?.escalate == true || p.latestRisk == WardRisk.lowMedium;
-
   @override
   Widget build(BuildContext context) {
     final DoctorServices s = Services.of(context);
-    final ThemeData theme = Theme.of(context);
     final List<Inpatient>? all = _patients;
-    final int review = all?.where(_needsReview).length ?? 0;
-    final List<Inpatient> shown = (all ?? const <Inpatient>[]).where((Inpatient p) => !_onlyReview || _needsReview(p)).toList();
+    final List<Inpatient> shown = (all ?? const <Inpatient>[])
+        .where((Inpatient p) => !_onlyReview || needsReview(p))
+        .where((Inpatient p) => _matches(p, _names[p.patientId], _query))
+        .toList();
     final SessionUser? me = s.user.value;
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Inpatients'),
-        actions: <Widget>[
-          IconButton(
-            tooltip: 'Sign out',
-            icon: const Icon(Icons.logout),
-            onPressed: () async {
-              await s.auth.signOut();
-              s.user.value = null;
-            },
-          ),
-        ],
-      ),
-      body: RefreshIndicator(
-        onRefresh: _load,
-        child: ListView(
-          padding: const EdgeInsets.all(SelamSpacing.md),
-          children: <Widget>[
-            if (me != null) Text('Signed in as ${me.fullName}', style: theme.textTheme.bodySmall),
-            if (me?.mfaEnrolBy != null)
-              SelamNotice(
-                tone: StatusTone.caution,
-                text: 'Set up an authenticator app before ${wardTime(me!.mfaEnrolBy!)}. '
-                    'After that this account cannot sign in without one. It is set up at a Selam workstation.',
+      body: SafeArea(
+        child: RefreshIndicator(
+          onRefresh: _load,
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(SelamSpacing.md, SelamSpacing.sm,
+                SelamSpacing.md, SelamSpacing.xl,),
+            children: <Widget>[
+              SelamAppHeader(
+                appName: 'Selam Doctor',
+                userName: me?.fullName,
+                onSignOut: () async {
+                  await s.auth.signOut();
+                  s.user.value = null;
+                },
               ),
-            if (_error != null) ...<Widget>[
-              SelamNotice(tone: StatusTone.critical, text: _error!),
-              TextButton(onPressed: _load, child: const Text('Try again')),
-            ],
-            if (all == null && _error == null)
-              const Padding(
-                padding: EdgeInsets.all(SelamSpacing.xl),
-                child: Center(child: CircularProgressIndicator(semanticsLabel: 'Loading the inpatients')),
-              ),
-            if (all != null) ...<Widget>[
-              SelamNotice(
-                tone: review > 0 ? StatusTone.critical : StatusTone.info,
-                text: review == 0
-                    ? 'No admitted patient has a score that asks for a doctor now.'
-                    : '$review ${review == 1 ? 'patient has' : 'patients have'} an early warning score '
-                        'that asks for a doctor now.',
-              ),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Only those needing review'),
-                value: _onlyReview,
-                onChanged: (bool v) => setState(() => _onlyReview = v),
-              ),
-              if (shown.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.all(SelamSpacing.md),
-                  child: Text(all.isEmpty ? 'No patients are admitted at this facility.' : 'No one needs review.'),
+              const SelamPageTitle('Inpatients',
+                  subtitle: 'Highest early warning score first',),
+              if (me?.mfaEnrolBy != null)
+                SelamNotice(
+                  tone: StatusTone.caution,
+                  text:
+                      'Set up an authenticator app before ${wardTime(me!.mfaEnrolBy!)}. '
+                      'After that this account cannot sign in without one. It is set up at a Selam workstation.',
                 ),
-            ],
-            for (final Inpatient p in shown)
-              Card(
-                child: InkWell(
-                  onTap: () async {
-                    await Navigator.of(context).push(MaterialPageRoute<void>(
-                      builder: (_) => ChartScreen(patientId: p.patientId, summary: _names[p.patientId]),
-                    ),);
-                    await _load();
-                  },
-                  child: Padding(
-                    padding: const EdgeInsets.all(SelamSpacing.md),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        Semantics(
-                          button: true,
-                          child: Text(_names[p.patientId]?.displayName ?? 'Patient', style: theme.textTheme.titleMedium),
-                        ),
-                        Text(
-                          <String?>[
-                            _names[p.patientId]?.medicalRecordNumber,
-                            if (_names[p.patientId]?.ageYears != null) '${_names[p.patientId]!.ageYears} y',
-                            'Admitted ${wardTime(p.since)}',
-                          ].whereType<String>().join(' · '),
-                          style: theme.textTheme.bodySmall,
-                        ),
-                        const SizedBox(height: SelamSpacing.sm),
-                        RiskChip(score: p.latestScore, risk: p.latestRisk),
-                        if (p.latestObservedAt != null)
-                          Text('Observed ${wardTime(p.latestObservedAt!)}', style: theme.textTheme.bodySmall),
-                      ],
-                    ),
+              if (_error != null) ...<Widget>[
+                SelamNotice(tone: StatusTone.critical, text: _error!),
+                TextButton(onPressed: _load, child: const Text('Try again')),
+              ],
+              if (all == null && _error == null)
+                const Padding(
+                  padding: EdgeInsets.all(SelamSpacing.xl),
+                  child: Center(
+                      child: CircularProgressIndicator(
+                          semanticsLabel: 'Loading the inpatients',),),
+                ),
+              if (all != null) ...<Widget>[
+                WardOverview(
+                    patients: all,
+                    onShowReview: () => setState(() => _onlyReview = true),),
+                SelamSearchField(
+                    hint: 'Search by name or MRN',
+                    onChanged: (String v) => setState(() => _query = v),),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: SelamSpacing.sm),
+                  child: Wrap(
+                    spacing: SelamSpacing.sm,
+                    children: <Widget>[
+                      ChoiceChip(
+                        label: const Text('All patients'),
+                        selected: !_onlyReview,
+                        onSelected: (_) => setState(() => _onlyReview = false),
+                      ),
+                      ChoiceChip(
+                        label: const Text('Only those needing review'),
+                        selected: _onlyReview,
+                        onSelected: (_) => setState(() => _onlyReview = true),
+                      ),
+                    ],
                   ),
                 ),
-              ),
-          ],
+                if (shown.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.all(SelamSpacing.md),
+                    child: Text(
+                      all.isEmpty
+                          ? 'No patients are admitted at this facility.'
+                          : _query.isNotEmpty
+                              ? 'No admitted patient matches "$_query".'
+                              : 'No one needs review.',
+                    ),
+                  ),
+              ],
+              for (final Inpatient p in shown)
+                InpatientCard(
+                  patient: p,
+                  summary: _names[p.patientId],
+                  footer: p.latestObservedAt == null
+                      ? null
+                      : 'Observed ${wardTime(p.latestObservedAt!)}',
+                  onOpen: () async {
+                    await Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => ChartScreen(
+                            patientId: p.patientId,
+                            summary: _names[p.patientId],),
+                      ),
+                    );
+                    await _load();
+                  },
+                ),
+            ],
+          ),
         ),
       ),
     );
   }
+}
+
+/// Name or record number, ignoring case. A restricted patient matches only by record number.
+bool _matches(Inpatient p, PatientSummary? s, String query) {
+  final String q = query.trim().toLowerCase();
+  if (q.isEmpty) return true;
+  return (s?.medicalRecordNumber?.toLowerCase().contains(q) ?? false) ||
+      (s?.restricted != true &&
+          (s?.fullName?.toLowerCase().contains(q) ?? false));
 }
