@@ -14,6 +14,8 @@ import health.selam.hms.common.error.NotFoundException;
 import health.selam.hms.common.outbox.OutboxRecorder;
 import health.selam.hms.common.patient.PatientDirectory;
 import health.selam.hms.common.tenant.TenantContext;
+import health.selam.hms.clinical.imaging.ImagingProcedureReferences;
+import health.selam.hms.clinical.imaging.ImagingProcedureReferences.ImagingProcedure;
 import health.selam.hms.clinical.labtests.LabTestReferences;
 import health.selam.hms.clinical.labtests.LabTestReferences.LabTest;
 import health.selam.hms.clinical.medicines.MedicineReferences;
@@ -55,13 +57,16 @@ public class OrderService {
     private final PatientDirectory patients;
     private final OutboxRecorder outbox;
     private final LabTestReferences labTests;
+    private final ImagingProcedureReferences imaging;
     private final MedicineReferences medicines;
     private final CareAccess care;
     private final Clock clock;
 
     public OrderService(EncounterStore encounters, ClinicalOrderRepository orders, PrescribingSafetyService safety,
                         PatientDirectory patients, OutboxRecorder outbox, LabTestReferences labTests,
-                        MedicineReferences medicines, Clock clock, CareAccess care) {
+                        MedicineReferences medicines, Clock clock, CareAccess care,
+                        ImagingProcedureReferences imaging) {
+        this.imaging = imaging;
         this.care = care;
         this.medicines = medicines;
         this.encounters = encounters;
@@ -93,6 +98,15 @@ public class OrderService {
                 throw new ConflictException("LAB_TEST_INACTIVE", test.name() + " is not offered at present.");
             }
             itemName = test.name();
+        }
+        if (request.orderType() == OrderType.IMAGING) {
+            ImagingProcedure exam = imaging.byCode(p.organizationId(), request.itemCode()).orElseThrow(() ->
+                    new ConflictException("IMAGING_PROCEDURE_UNKNOWN", "Radiology does not offer an examination "
+                            + "with the code " + request.itemCode() + ". Choose one from radiology's list."));
+            if (!exam.active()) {
+                throw new ConflictException("IMAGING_PROCEDURE_INACTIVE", exam.name() + " is not offered at present.");
+            }
+            itemName = exam.name();
         }
 
         Medicine medicine = null;

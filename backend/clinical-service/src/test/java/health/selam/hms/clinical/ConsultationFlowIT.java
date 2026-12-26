@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import health.selam.hms.clinical.imaging.ImagingProcedureConsumer;
 import health.selam.hms.clinical.labtests.LabTestConsumer;
 import health.selam.hms.clinical.medicines.MedicineConsumer;
 import health.selam.hms.common.outbox.OutboxPublisher;
@@ -24,6 +25,7 @@ import org.springframework.http.ResponseEntity;
 class ConsultationFlowIT extends ClinicalIT {
 
     @org.springframework.beans.factory.annotation.Autowired LabTestConsumer labTests;
+    @org.springframework.beans.factory.annotation.Autowired ImagingProcedureConsumer imagingProcedures;
     @org.springframework.beans.factory.annotation.Autowired MedicineConsumer medicines;
 
     UUID dawitId;
@@ -291,6 +293,31 @@ class ConsultationFlowIT extends ClinicalIT {
     }
 
     @Test
+    @DisplayName("Imaging orders name an examination from radiology's catalogue, by its name there")
+    void imagingOrders() throws Exception {
+        UUID ct = UUID.randomUUID();
+        imagingProcedure(ct, "CT-HEAD-C", "CT head with contrast", true, 2);
+        imagingProcedure(ct, "CT-HEAD-C", "Old name", false, 1); // an older version arriving late changes nothing
+        imagingProcedure(UUID.randomUUID(), "MR-OLD", "MRI, retired", false, 0);
+        UUID patient = attending(PATIENTS.patient("ACTIVE", 61), bole);
+        String id = data(post("/api/v1/encounters", dawit, start(patient, null))).get("id").asText();
+        String orders = "/api/v1/encounters/" + id + "/orders";
+        assertThat(code(post(orders, dawit, Map.of("orderType", "IMAGING", "itemCode", "XR-NONE", "itemName", "X-ray",
+                "priority", "ROUTINE")))).isEqualTo("IMAGING_PROCEDURE_UNKNOWN");
+        assertThat(code(post(orders, dawit, Map.of("orderType", "IMAGING", "itemCode", "MR-OLD", "itemName", "MRI",
+                "priority", "ROUTINE")))).isEqualTo("IMAGING_PROCEDURE_INACTIVE");
+        JsonNode placed = data(post(orders, dawit, Map.of("orderType", "IMAGING", "itemCode", "CT-HEAD-C",
+                "itemName", "CT brain", "priority", "URGENT")));
+        assertThat(placed.get("itemName").asText()).isEqualTo("CT head with contrast");
+        JsonNode event = json.readTree(jdbc.queryForObject("""
+                SELECT payload::text FROM outbox_event WHERE event_type = 'OrderPlaced' AND aggregate_id = ?
+                AND event_version = 2""", String.class, UUID.fromString(id)));
+        assertThat(event.get("orderType").asText()).isEqualTo("IMAGING");
+        assertThat(event.get("itemCode").asText()).isEqualTo("CT-HEAD-C");
+        assertThat(event.get("priority").asText()).isEqualTo("URGENT");
+    }
+
+    @Test
     @DisplayName("Medication orders: from the formulary, with dose and quantity, by prescribers, allergy checked by class")
     void medicationOrders() throws Exception {
         medicine(UUID.randomUUID(), "AMOX500", "Amoxicillin 500 mg capsule", "PENICILLIN", true, 1);
@@ -388,6 +415,25 @@ class ConsultationFlowIT extends ClinicalIT {
         r.headers().add(OutboxPublisher.EVENT_VERSION, "1".getBytes(StandardCharsets.UTF_8));
         r.headers().add(OutboxPublisher.OCCURRED_AT, NOW.toString().getBytes(StandardCharsets.UTF_8));
         labTests.onLabTest(r);
+    }
+
+    /** ImagingProcedureChanged as radiology publishes it, through the consumer. */
+    void imagingProcedure(UUID procedureId, String code, String name, boolean active, long version) throws Exception {
+        Map<String, Object> payload = new HashMap<>();
+        payload.put("procedureId", procedureId.toString());
+        payload.put("organizationId", org.toString());
+        payload.put("code", code);
+        payload.put("name", name);
+        payload.put("modality", "CT");
+        payload.put("contrast", "REQUIRED");
+        payload.put("active", active);
+        payload.put("version", version);
+        ConsumerRecord<String, String> r = new ConsumerRecord<>("selam.imaging-procedure", 0, 0,
+                procedureId.toString(), json.writeValueAsString(payload));
+        r.headers().add(OutboxPublisher.EVENT_TYPE, "ImagingProcedureChanged".getBytes(StandardCharsets.UTF_8));
+        r.headers().add(OutboxPublisher.EVENT_VERSION, "1".getBytes(StandardCharsets.UTF_8));
+        r.headers().add(OutboxPublisher.OCCURRED_AT, NOW.toString().getBytes(StandardCharsets.UTF_8));
+        imagingProcedures.onProcedure(r);
     }
 
     static Map<String, Object> start(UUID patient, UUID ticket) {
