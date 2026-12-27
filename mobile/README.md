@@ -1,10 +1,11 @@
 # Selam mobile, Flutter
 
-One repository, four applications, two shared packages.
+One repository, five applications, two shared packages.
 
 ```
 mobile/
   apps/
+    selam_staff/       Every role in one application, by permission
     selam_nurse/       Ward nurses: observations, medicines, the witness
     selam_doctor/      Doctors on the ward: inpatients, scores, the chart
     selam_patient/     Patients and guardians
@@ -27,6 +28,7 @@ Android 8 device as on a new one, and one team ships every application.
 dart pub global activate melos 6.3.3
 melos bootstrap
 
+cd apps/selam_staff && flutter run     # an Android emulator finds the gateway on this computer
 cd apps/selam_patient && flutter run
 cd apps/selam_nurse && flutter run --dart-define=SELAM_GATEWAY=https://gateway.example.hospital
 

@@ -20,6 +20,7 @@ class OutboxEntry {
     this.dependsOn,
     this.label,
     this.subjectId,
+    this.recordedBy,
     this.attempts = 0,
     this.state = OutboxState.queued,
     this.lastError,
@@ -50,6 +51,10 @@ class OutboxEntry {
   /// The patient the write is about, so their chart can show it.
   final String? subjectId;
 
+  /// The user id of whoever recorded this. It is sent only while they are
+  /// signed in, so the server never records it under someone else's name.
+  final String? recordedBy;
+
   final int attempts;
   final OutboxState state;
   final String? lastError;
@@ -76,6 +81,7 @@ class OutboxEntry {
         dependsOn: dependsOn,
         label: label,
         subjectId: subjectId,
+        recordedBy: recordedBy,
         attempts: attempts ?? this.attempts,
         state: state ?? this.state,
         lastError: lastError ?? this.lastError,
@@ -92,6 +98,7 @@ class OutboxEntry {
         'dependsOn': dependsOn,
         'label': label,
         'subjectId': subjectId,
+        'recordedBy': recordedBy,
         'attempts': attempts,
         // An entry caught mid-send by a crash goes back to the queue; its
         // idempotency key makes the second send the same write.
@@ -110,6 +117,7 @@ class OutboxEntry {
         dependsOn: j['dependsOn'] as String?,
         label: j['label'] as String?,
         subjectId: j['subjectId'] as String?,
+        recordedBy: j['recordedBy'] as String?,
         attempts: j['attempts'] as int? ?? 0,
         state: OutboxState.values.byName(j['state'] as String? ?? 'queued'),
         lastError: j['lastError'] as String?,

@@ -1,0 +1,31 @@
+name: selam_staff
+description: Selam HMS for every member of staff. One sign-in opens the work the person's permissions allow.
+version: 1.0.0+1
+publish_to: none
+
+environment:
+  sdk: ">=3.4.0 <4.0.0"
+  flutter: ">=3.47.0"
+
+dependencies:
+  dio: ^5.7.0
+  flutter:
+    sdk: flutter
+  material_ui: ^1.14.0
+  selam_core:
+    path: ../../packages/selam_core
+  selam_doctor:
+    path: ../selam_doctor
+  selam_nurse:
+    path: ../selam_nurse
+  selam_ui:
+    path: ../../packages/selam_ui
+
+dev_dependencies:
+  flutter_lints: ^4.0.0
+  flutter_secure_storage: ^9.2.2
+  flutter_test:
+    sdk: flutter
+
+flutter:
+  uses-material-design: true

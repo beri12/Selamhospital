@@ -1,0 +1,69 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:selam_core/selam_core.dart';
+import 'package:selam_doctor/inpatients_screen.dart';
+import 'package:selam_nurse/ward_screen.dart';
+
+import 'screens/billing.dart';
+import 'screens/clinic.dart';
+import 'screens/imaging.dart';
+import 'screens/laboratory.dart';
+import 'screens/pharmacy.dart';
+import 'screens/wards.dart';
+
+const String appName = 'Selam Staff';
+
+/// One area of work. It is shown to people holding one of its permissions;
+/// the services check every call again.
+class Section {
+  const Section(this.label, this.icon, this.allowed, this.build, {this.ownHeader = false});
+
+  final String label;
+  final IconData icon;
+  final bool Function(SessionUser u) allowed;
+  final Widget Function() build;
+
+  /// The ward screens bring their own page and header.
+  final bool ownHeader;
+}
+
+bool _any(SessionUser u, List<String> permissions) => permissions.any(u.hasPermission);
+
+bool _nursing(SessionUser u) => u.canAdministerMedication;
+
+/// In the order a person with several finds most useful; the first they hold
+/// is where the app opens.
+final List<Section> sections = <Section>[
+  Section('Ward', Icons.monitor_heart_outlined, _nursing, () => const WardScreen(appName: appName), ownHeader: true),
+  Section(
+    'Inpatients',
+    Icons.monitor_heart_outlined,
+    (SessionUser u) => !_nursing(u) && _any(u, <String>['encounter.document', 'observation.record']),
+    () => const InpatientsScreen(appName: appName),
+    ownHeader: true,
+  ),
+  Section('Queue', Icons.format_list_numbered,
+      (SessionUser u) => _any(u, <String>['queue.manage', 'queue.call', 'triage.record']), () => const QueueScreen(),),
+  Section('Appointments', Icons.event_outlined,
+      (SessionUser u) => _any(u, <String>['appointment.manage', 'queue.manage']), () => const AppointmentsScreen(),),
+  Section('Laboratory', Icons.science_outlined,
+      (SessionUser u) => _any(u, <String>['lab.collect', 'lab.process', 'lab.verify']), () => const LaboratoryScreen(),),
+  Section('Radiology', Icons.document_scanner_outlined,
+      (SessionUser u) => _any(u, <String>['imaging.perform', 'imaging.report']), () => const ImagingScreen(),),
+  Section('Pharmacy', Icons.medication_outlined, (SessionUser u) => u.hasPermission('pharmacy.dispense'),
+      () => const PharmacyScreen(),),
+  Section('Stock', Icons.inventory_2_outlined,
+      (SessionUser u) => _any(u, <String>['stock.manage', 'pharmacy.dispense']), () => const StockScreen(),),
+  Section('Billing', Icons.receipt_long_outlined,
+      (SessionUser u) => _any(u, <String>['billing.collect', 'billing.invoice']), () => const BillingScreen(),),
+  Section('Prices', Icons.sell_outlined, (SessionUser u) => _any(u, <String>['tariff.manage', 'billing.approve']),
+      () => const PricesScreen(),),
+  Section('Beds', Icons.bed_outlined,
+      (SessionUser u) => _any(u, <String>['admission.manage', 'admission.request', 'ward.manage']),
+      () => const BedsScreen(),),
+  Section('Patients', Icons.people_outline, (SessionUser u) => u.hasPermission('patient.read'),
+      () => const PatientsScreen(),),
+  Section('Branches', Icons.apartment_outlined, (SessionUser u) => u.hasPermission('facility.manage'),
+      () => const BranchesScreen(),),
+];
+
+List<Section> sectionsFor(SessionUser u) => sections.where((Section s) => s.allowed(u)).toList();

@@ -281,15 +281,30 @@ first:
 ```powershell
 cd mobile\apps\selam_nurse;  $env:SELAM_GATEWAY = "http://localhost:8080"; flutter test test\contract
 cd ..\selam_doctor;          flutter test test\contract
+cd ..\selam_staff;           flutter test test\contract
 ```
 
 **On the Android emulator** (Android Studio). The emulator reaches your
 computer at 10.0.2.2:
 
 ```powershell
+cd mobile\apps\selam_staff
+flutter run
+```
+
+Selam Staff is for every role: sign in as any user from section 4 and it opens
+that person's work. A debug build on Android uses 10.0.2.2:8080 by itself.
+The nurse-only and doctor-only applications need the address:
+
+```powershell
 cd mobile\apps\selam_nurse
 flutter run --dart-define=SELAM_GATEWAY=http://10.0.2.2:8080
 ```
+
+To make an emulator: in Android Studio, More Actions > Virtual Device Manager >
+Create device, choose a phone and a system image, and press the play button.
+`flutter doctor` says what is still missing, and
+`flutter doctor --android-licenses` accepts the SDK's licences.
 
 Debug builds allow plain `http` for this. Release builds refuse it, and
 production uses `https`. On a phone on the same Wi-Fi, use your computer's

@@ -11,7 +11,9 @@ import 'services.dart';
 /// score first, as the clinical service orders them. Those whose score asks
 /// for a doctor now are counted at the top.
 class InpatientsScreen extends StatefulWidget {
-  const InpatientsScreen({super.key});
+  const InpatientsScreen({this.appName = 'Selam Doctor', super.key});
+
+  final String appName;
 
   @override
   State<InpatientsScreen> createState() => _InpatientsScreenState();
@@ -76,7 +78,7 @@ class _InpatientsScreenState extends State<InpatientsScreen> {
                 SelamSpacing.md, SelamSpacing.xl,),
             children: <Widget>[
               SelamAppHeader(
-                appName: 'Selam Doctor',
+                appName: widget.appName,
                 userName: me?.fullName,
                 onSignOut: () async {
                   await s.auth.signOut();

@@ -11,8 +11,10 @@ class NurseServices {
     required this.auth,
     required this.ward,
     required this.outbox,
+    ValueNotifier<SessionUser?>? user,
     DateTime Function()? clock,
-  }) : clock = clock ?? DateTime.now;
+  })  : clock = clock ?? DateTime.now,
+        user = user ?? ValueNotifier<SessionUser?>(null);
 
   /// The real services, through the gateway at [gatewayUrl].
   factory NurseServices.connect(String gatewayUrl) {
@@ -29,7 +31,11 @@ class NurseServices {
       session: session,
       auth: auth,
       ward: WardApi(api),
-      outbox: Outbox(store: SecureOutboxStore(), sender: SyncService.senderFor(api)),
+      outbox: Outbox(
+        store: SecureOutboxStore(),
+        sender: SyncService.senderFor(api),
+        currentUser: () async => (await session.currentUser())?.userId,
+      ),
     );
     return services;
   }
@@ -40,8 +46,9 @@ class NurseServices {
   final Outbox outbox;
   final DateTime Function() clock;
 
-  /// Who is signed in; null shows the sign-in screen.
-  final ValueNotifier<SessionUser?> user = ValueNotifier<SessionUser?>(null);
+  /// Who is signed in; null shows the sign-in screen. The staff application
+  /// passes its own, so signing out anywhere signs out everywhere.
+  final ValueNotifier<SessionUser?> user;
 
   String? organizationCode;
   Timer? _sync;
@@ -61,9 +68,11 @@ class NurseServices {
     await outbox.dispose();
   }
 
-  /// Doses on this phone not yet accepted by the server, refused ones aside.
-  Future<int> waitingToSend() async =>
-      (await outbox.entries()).where((OutboxEntry e) => !e.refused).length;
+  /// This person's doses on the phone not yet accepted by the server, refused
+  /// ones aside. A colleague's wait for that colleague to sign in again.
+  Future<int> waitingToSend() async => (await outbox.entries())
+      .where((OutboxEntry e) => !e.refused && (e.recordedBy == null || e.recordedBy == user.value?.userId))
+      .length;
 }
 
 /// Hands the services down the widget tree.

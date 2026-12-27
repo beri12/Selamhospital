@@ -33,7 +33,8 @@ selam-hms/
     mobile-bff-service/ Screen shaped endpoints for the patient app (never run yet)
   ai-service/         Python FastAPI, drafting and forecasting only
   frontend/           Angular workspace, one app per role area
-  mobile/             Flutter workspace: nurse, doctor, patient and manage apps
+  mobile/             Flutter workspace: staff, nurse, doctor, patient and
+                      manage apps
                       plus the shared selam_core and selam_ui packages
   desktop/            Electron shell that loads the Angular workstation build
   infra/              Docker compose, Kubernetes manifests, SQL bootstrap
@@ -59,6 +60,7 @@ make mobile-bootstrap  # melos bootstrap across the Flutter workspace
 make mobile-patient    # flutter run, patient application
 make mobile-nurse      # flutter run, nurse application
 make mobile-doctor     # flutter run, doctor application
+make mobile-staff      # flutter run, every role in one application
 ```
 
 Default local ports
@@ -93,8 +95,9 @@ events and explicit state machines, never with distributed transactions.
 
 ## Mobile
 
-Flutter applications ship from `mobile/`, sharing two packages. The nurse and
-doctor applications work against the real services through the gateway: the
+Flutter applications ship from `mobile/`, sharing two packages. Selam Staff
+(`selam_staff`) signs in every role and opens the work its permissions allow.
+The nurse and doctor applications work against the real services through the gateway: the
 nursing station and scores, observations, the medication record with offline
 doses through an encrypted outbox, and the controlled-drug witness. The patient
 and management applications are screens without a working backend yet. See
@@ -125,7 +128,9 @@ Measured on 20 December 2026; see `docs/assessment/2026-12-architecture-assessme
 - Mobile: every package analyzes clean and its tests pass on Flutter 3.50. The
   nurse and doctor applications passed contract tests against the running
   stack, and the nurse application's web build was driven in Chromium against
-  it. No Android or iOS build has been run (no SDK in the build environment).
+  it. The staff application passed as thirteen demo users, was driven in
+  Chromium, and its Android debug APK builds; it has not been started on a
+  device or emulator here. No iOS build has been run.
 
 The assessment's section 10 gives the build order.
 

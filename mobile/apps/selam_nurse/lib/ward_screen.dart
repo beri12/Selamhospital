@@ -10,7 +10,9 @@ import 'services.dart';
 /// The nursing station: every admitted patient here, highest early warning
 /// score first, as the clinical service orders them.
 class WardScreen extends StatefulWidget {
-  const WardScreen({super.key});
+  const WardScreen({this.appName = 'Selam Nurse', super.key});
+
+  final String appName;
 
   @override
   State<WardScreen> createState() => _WardScreenState();
@@ -117,7 +119,7 @@ class _WardScreenState extends State<WardScreen> {
                 SelamSpacing.md, SelamSpacing.xl,),
             children: <Widget>[
               SelamAppHeader(
-                appName: 'Selam Nurse',
+                appName: widget.appName,
                 userName: me?.fullName,
                 onSignOut: _signOut,
                 trailing: <Widget>[SelamSyncChip(status: _status)],

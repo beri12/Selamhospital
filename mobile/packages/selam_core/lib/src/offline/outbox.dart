@@ -49,14 +49,18 @@ final class OutboxResult {
 /// idempotency. That is what makes offline the normal path rather than a
 /// special case bolted on at the end.
 class Outbox {
-  Outbox({required OutboxStore store, required OutboxSender sender})
+  /// [currentUser] gives the id of whoever is signed in. With it, an entry
+  /// waits until the person who recorded it is the one signed in.
+  Outbox({required OutboxStore store, required OutboxSender sender, Future<String?> Function()? currentUser})
       : _store = store,
-        _sender = sender;
+        _sender = sender,
+        _currentUser = currentUser;
 
   static const Uuid _uuid = Uuid();
 
   final OutboxStore _store;
   final OutboxSender _sender;
+  final Future<String?> Function()? _currentUser;
   final StreamController<OutboxStatus> _status = StreamController<OutboxStatus>.broadcast();
 
   bool _draining = false;
@@ -88,6 +92,7 @@ class Outbox {
       dependsOn: dependsOn,
       label: label,
       subjectId: subjectId,
+      recordedBy: await _currentUser?.call(),
     );
     await _store.put(entry);
     await _publish();
@@ -117,6 +122,11 @@ class Outbox {
 
       for (final OutboxEntry entry in queue) {
         if (entry.state == OutboxState.failed || (entry.dependsOn != null && held.contains(entry.dependsOn))) {
+          held.add(entry.id);
+          continue;
+        }
+        // Asked for each entry: someone else may sign in while this runs.
+        if (_currentUser != null && entry.recordedBy != null && entry.recordedBy != await _currentUser()) {
           held.add(entry.id);
           continue;
         }
