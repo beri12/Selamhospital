@@ -7,6 +7,7 @@ import '../services.dart';
 import '../staff_api.dart';
 import '../widgets.dart';
 import 'messages.dart';
+import 'plans.dart';
 import 'tasks.dart';
 
 /// A clinic's queue today. Those who call patients call and see them out here;
@@ -268,6 +269,11 @@ class _PatientsScreenState extends State<PatientsScreen> {
                       p.text('phone') ?? '',
                     ],
                     actions: <Widget>[
+                      if (canReadPlans(s.user.value))
+                        TextButton(
+                          onPressed: () => openPlans(context, _about(p)),
+                          child: const Text('Treatment plans'),
+                        ),
                       if (s.user.value!.hasPermission('queue.manage'))
                         StepButton(label: 'Add to a queue', primary: false, run: () => _queue(s.api, p)),
                       TextButton(

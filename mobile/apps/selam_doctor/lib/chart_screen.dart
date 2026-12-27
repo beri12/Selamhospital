@@ -10,10 +10,11 @@ import 'services.dart';
 /// given, and may chart a set of observations; medicines are ordered at the
 /// workstation, and given by nurses.
 class ChartScreen extends StatefulWidget {
-  const ChartScreen({required this.patientId, required this.summary, super.key});
+  const ChartScreen({required this.patientId, required this.summary, this.actions, super.key});
 
   final String patientId;
   final PatientSummary? summary;
+  final List<Widget> Function(BuildContext context, String patientId, PatientSummary? summary)? actions;
 
   @override
   State<ChartScreen> createState() => _ChartScreenState();
@@ -79,6 +80,7 @@ class _ChartScreenState extends State<ChartScreen> {
       child: Scaffold(
         appBar: AppBar(
           title: Text(widget.summary?.displayName ?? 'Patient'),
+          actions: widget.actions?.call(context, widget.patientId, widget.summary),
           bottom: const TabBar(tabs: <Tab>[Tab(text: 'Observations'), Tab(text: 'Medicines given')]),
         ),
         body: Column(

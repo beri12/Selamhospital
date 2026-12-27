@@ -11,9 +11,12 @@ import 'services.dart';
 /// score first, as the clinical service orders them. Those whose score asks
 /// for a doctor now are counted at the top.
 class InpatientsScreen extends StatefulWidget {
-  const InpatientsScreen({this.appName = 'Selam Doctor', super.key});
+  const InpatientsScreen({this.appName = 'Selam Doctor', this.chartActions, super.key});
 
   final String appName;
+
+  /// Buttons the app adds to a patient's chart, such as other parts of the record.
+  final List<Widget> Function(BuildContext context, String patientId, PatientSummary? summary)? chartActions;
 
   @override
   State<InpatientsScreen> createState() => _InpatientsScreenState();
@@ -154,7 +157,8 @@ class _InpatientsScreenState extends State<InpatientsScreen> {
                       MaterialPageRoute<void>(
                         builder: (_) => ChartScreen(
                             patientId: p.patientId,
-                            summary: _names[p.patientId],),
+                            summary: _names[p.patientId],
+                            actions: widget.chartActions,),
                       ),
                     );
                     await _load();

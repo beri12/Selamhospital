@@ -98,6 +98,7 @@ again.
 | Stock | `stock.manage` or `pharmacy.dispense` | batches, expiry, recalls | receipts, counts |
 | Billing | `billing.collect` or `billing.invoice` | invoices, the cashier's own drawer | payments |
 | Prices | `tariff.manage` or `billing.approve` | approve or reject someone else's draft | drafting |
+| Plans | `encounter.sign` | the active plans you lead, start one, review, change and close it | |
 | Beds | `admission.manage`, `admission.request` or `ward.manage` | free beds, who is waiting, mark a bed cleaned | admission, moves, discharge |
 | Patients | `patient.read` | search, add to a queue | registration |
 | Branches | `facility.manage` | the list | changes |
@@ -105,6 +106,20 @@ again.
 A role with no other area (auditor, human resources) has messages and tasks
 only. A patient's or guardian's account is told it has no work here. Everything outside the ward is sent live and never queued: a call,
 a verification or an approval sent later could act on work that has changed.
+
+### Treatment plans on the phone
+
+They are the workstation's own (`docs/treatment-plans.md`), under the same rules.
+
+- A doctor opens the plans they lead from **Plans**. Anyone who may read plans
+  opens a patient's plans from **Patients**, or from **Plans** at the top of a
+  ward chart. The separate nurse and doctor apps do not show them.
+- Nurses add progress and mark a step done. Doctors of the care team do the
+  rest, and only the doctor leading a plan completes or stops it.
+- Outside the care team, the same emergency access as at a workstation is
+  offered, with a written reason that a medical director reviews.
+- Nothing is queued. When no answer comes, the form keeps what was typed and
+  says to look at the plan before sending again.
 
 ### Messages and tasks on the phone
 

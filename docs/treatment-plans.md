@@ -46,7 +46,7 @@ identifiers and the status, no clinical text. No service uses them yet.
 
 ## Not built
 
-- The mobile apps do not show plans.
+- The separate nurse and doctor apps do not show plans; Selam Staff does (`docs/mobile.md`).
 - A step is not linked to an order, an appointment or a task, and measurements are not compared with
   a goal's target: people say whether it was met.
 - No templates, no printed copy for the patient, and no plan shared between branches.

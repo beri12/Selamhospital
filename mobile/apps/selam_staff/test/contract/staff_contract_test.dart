@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:selam_core/selam_core.dart';
 import 'package:selam_staff/screens/imaging.dart';
 import 'package:selam_staff/screens/laboratory.dart';
+import 'package:selam_staff/screens/plans.dart' show isoDay;
 import 'package:selam_staff/sections.dart';
 import 'package:selam_staff/services.dart';
 import 'package:selam_staff/staff_api.dart';
@@ -21,8 +22,8 @@ const String pass = 'workstation pass phrase 2027';
 /// Every demo user, and the areas their role opens.
 const Map<String, List<String>> people = <String, List<String>>{
   'selam.nurse': <String>['Ward', 'Queue', 'Messages', 'Tasks', 'Laboratory', 'Beds', 'Patients'],
-  'dawit.doctor': <String>['Inpatients', 'Queue', 'Messages', 'Tasks', 'Beds', 'Patients'],
-  'meseret.md': <String>['Inpatients', 'Queue', 'Messages', 'Tasks', 'Beds', 'Patients'],
+  'dawit.doctor': <String>['Inpatients', 'Queue', 'Messages', 'Tasks', 'Plans', 'Beds', 'Patients'],
+  'meseret.md': <String>['Inpatients', 'Queue', 'Messages', 'Tasks', 'Plans', 'Beds', 'Patients'],
   'abeba.reception': <String>['Queue', 'Appointments', 'Messages', 'Tasks', 'Patients'],
   'kebede.lab': <String>['Laboratory', 'Patients', 'Messages', 'Tasks'],
   'lemlem.path': <String>['Laboratory', 'Patients', 'Messages', 'Tasks'],
@@ -71,7 +72,7 @@ Future<void> load(String area, StaffApi api, SessionUser me) async {
       await api.wards();
       await api.admissionRequests();
     case 'Patients':
-      await api.searchPatients('Kebede');
+      await api.searchPatients('Tigist');
     case 'Messages':
       expect(await api.colleagues(), isNotEmpty);
       for (final Json c in await api.conversations()) {
@@ -81,6 +82,9 @@ Future<void> load(String area, StaffApi api, SessionUser me) async {
       for (final String view in <String>['mine', 'team', 'sent', 'finished']) {
         await api.namedTasks(view, names: me.hasPermission('patient.read'));
       }
+    case 'Plans':
+      final Named mine = await api.myPlans();
+      if (mine.rows.isNotEmpty) (await api.plan(mine.rows.first.id)).list('goals');
     case 'Branches':
       expect(await api.facilities(), isNotEmpty);
   }
@@ -158,6 +162,57 @@ void main() {
         app.api.messages(c.id),
         throwsA(isA<ApiException>().having((ApiException e) => e.statusCode, 'status', 404)),
       );
+      await app.signOut();
+    },
+    skip: gateway == null ? 'Set SELAM_GATEWAY to run against a running stack' : false,
+    timeout: const Timeout(Duration(minutes: 2)),
+  );
+
+  test(
+    'a doctor starts a plan and a nurse reports on it',
+    () async {
+      final StaffServices app = StaffServices.connect(gateway!);
+      Future<void> be(String who) async {
+        if (app.user.value != null) await app.signOut();
+        app.user.value = await app.auth.signIn(organizationCode: org, username: who, password: pass);
+      }
+
+      await be('abeba.reception');
+      final Json patient = (await app.api.searchPatients('Tigist')).first;
+      await app.api.walkIn((await app.api.clinics()).first.id, patient.id).catchError((Object _) {
+        // Already in a queue from an earlier run, which serves as well.
+      });
+      await be('dawit.doctor');
+      final String tag = DateTime.now().microsecondsSinceEpoch.toRadixString(36);
+      final Map<String, dynamic> draft = <String, dynamic>{
+        'patientId': patient.id,
+        'problem': 'Hypertension $tag',
+        'reviewOn': isoDay(DateTime.now().add(const Duration(days: 30))),
+        'goals': <dynamic>[<String, dynamic>{'description': 'Below 140/90', 'targetOn': null}],
+        'steps': <dynamic>[
+          <String, dynamic>{'kind': 'MONITORING', 'description': 'Check pressure', 'howOften': null, 'byWhom': 'NURSE'},
+        ],
+      };
+      Json? plan;
+      // The ticket reaches the clinical service a moment later.
+      for (int i = 0; plan == null; i++) {
+        try {
+          plan = await app.api.startPlan(draft);
+        } on ApiException catch (e) {
+          if (e.error.code != 'CARE_RELATIONSHIP_REQUIRED' || i == 30) rethrow;
+          await Future<void>.delayed(const Duration(seconds: 1));
+        }
+      }
+      expect((await app.api.myPlans()).rows.map((Json p) => p.id), contains(plan.id));
+
+      await be('selam.nurse');
+      expect((await app.api.plansOf(patient.id)).map((Json p) => p.id), contains(plan.id));
+      await app.api.changePlan(plan.id, 'progress', <String, dynamic>{'note': '138/86'});
+      await app.api.changePlan(
+        plan.id, 'steps/${plan.list('steps').first.id}/settle', <String, dynamic>{'result': 'DONE'},
+      );
+      final Json now = await app.api.plan(plan.id);
+      expect(now.list('entries').map((Json e) => e.text('action')), <String>['STEP_DONE', 'PROGRESS', 'STARTED']);
       await app.signOut();
     },
     skip: gateway == null ? 'Set SELAM_GATEWAY to run against a running stack' : false,

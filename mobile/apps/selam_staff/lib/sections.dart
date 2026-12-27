@@ -10,6 +10,7 @@ import 'screens/imaging.dart';
 import 'screens/laboratory.dart';
 import 'screens/messages.dart';
 import 'screens/pharmacy.dart';
+import 'screens/plans.dart';
 import 'screens/tasks.dart';
 import 'screens/wards.dart';
 
@@ -39,12 +40,12 @@ bool _nursing(SessionUser u) => u.canAdministerMedication;
 /// In the order a person with several finds most useful; the first they hold
 /// is where the app opens.
 final List<Section> sections = <Section>[
-  Section('Ward', Icons.monitor_heart_outlined, _nursing, () => const WardScreen(appName: appName), ownHeader: true),
+  Section('Ward', Icons.monitor_heart_outlined, _nursing, () => const WardScreen(appName: appName, chartActions: chartPlans), ownHeader: true),
   Section(
     'Inpatients',
     Icons.monitor_heart_outlined,
     (SessionUser u) => !_nursing(u) && _any(u, <String>['encounter.document', 'observation.record']),
-    () => const InpatientsScreen(appName: appName),
+    () => const InpatientsScreen(appName: appName, chartActions: chartPlans),
     ownHeader: true,
   ),
   Section('Queue', Icons.format_list_numbered,
@@ -63,6 +64,7 @@ final List<Section> sections = <Section>[
       (SessionUser u) => _any(u, <String>['billing.collect', 'billing.invoice']), () => const BillingScreen(),),
   Section('Prices', Icons.sell_outlined, (SessionUser u) => _any(u, <String>['tariff.manage', 'billing.approve']),
       () => const PricesScreen(),),
+  Section('Plans', Icons.flag_outlined, leadsPlans, () => const PlansScreen()),
   Section('Beds', Icons.bed_outlined,
       (SessionUser u) => _any(u, <String>['admission.manage', 'admission.request', 'ward.manage']),
       () => const BedsScreen(),),

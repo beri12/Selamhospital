@@ -16,6 +16,9 @@ class FakeGateway implements HttpClientAdapter {
   /// Calls whose answer never arrives, as on a bad network.
   final Set<String> lost = <String>{};
   final Map<String, String> refusals = <String, String>{};
+
+  /// The code of a refusal, where the app acts on it.
+  final Map<String, String> codes = <String, String>{};
   final List<(String, Object?)> sent = <(String, Object?)>[];
 
   @override
@@ -35,7 +38,7 @@ class FakeGateway implements HttpClientAdapter {
           }
         : <String, dynamic>{
             'success': false,
-            'error': <String, dynamic>{'code': 'NO', 'message': refusal, 'details': <dynamic>[]},
+            'error': <String, dynamic>{'code': codes[call] ?? 'NO', 'message': refusal, 'details': <dynamic>[]},
             'correlationId': 'c',
           };
     return ResponseBody.fromString(

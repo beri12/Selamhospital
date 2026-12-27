@@ -123,6 +123,24 @@ class StaffApi {
   Future<void> cancelTask(String id, String reason) =>
       _do('/api/v1/tasks/$id/cancel', <String, dynamic>{'reason': reason});
 
+  // Treatment plans
+
+  /// The active plans the signed-in doctor leads, the earliest review first.
+  Future<Named> myPlans() => _named(_list('/api/v1/treatment-plans/mine'));
+  Future<List<Json>> plansOf(String patientId) =>
+      _list('/api/v1/treatment-plans', <String, dynamic>{'patientId': patientId});
+  Future<Json> plan(String id) => _one('/api/v1/treatment-plans/$id');
+  Future<Json> startPlan(Map<String, dynamic> plan) => _api.post('/api/v1/treatment-plans', plan, _json);
+
+  /// [step] is progress, review, take-over, close, goals, steps, or
+  /// goals/{id}/settle and steps/{id}/settle.
+  Future<void> changePlan(String id, String step, Map<String, dynamic> body) =>
+      _do('/api/v1/treatment-plans/$id/$step', body);
+
+  /// Opens a patient's record for sixty minutes; a medical director reviews it.
+  Future<void> breakGlass(String patientId, String reason) =>
+      _do('/api/v1/care-access/patients/$patientId/break-glass', <String, dynamic>{'reason': reason});
+
   // Queue, appointments and patients
 
   Future<List<Json>> clinics() => _list('/api/v1/clinics');

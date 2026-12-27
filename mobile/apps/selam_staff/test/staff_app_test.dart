@@ -17,9 +17,9 @@ const Map<String, (List<String>, List<String>)> roles = <String, (List<String>, 
     <String>['Ward', 'Queue', 'Messages', 'Tasks', 'Laboratory', 'Beds', 'Patients'],
   ),
   'DOCTOR': (
-    <String>['patient.read', 'triage.record', 'encounter.document', 'order.place', 'queue.call', 'admission.request',
+    <String>['patient.read', 'triage.record', 'encounter.document', 'encounter.sign', 'order.place', 'queue.call', 'admission.request',
       'observation.record',],
-    <String>['Inpatients', 'Queue', 'Messages', 'Tasks', 'Beds', 'Patients'],
+    <String>['Inpatients', 'Queue', 'Messages', 'Tasks', 'Plans', 'Beds', 'Patients'],
   ),
   'RECEPTIONIST': (
     <String>['patient.read', 'patient.register', 'appointment.manage', 'queue.manage'],
