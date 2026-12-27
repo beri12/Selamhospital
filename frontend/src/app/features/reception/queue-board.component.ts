@@ -52,13 +52,13 @@ const TRIAGE_STYLE: Record<TriageLevel, string> = {
           </label>
         }
         <span role="status" class="text-xs font-semibold px-2.5 py-1 rounded-full"
-              [class]="live() ? 'bg-brand-soft text-brand' : 'bg-[#FDF2E1] text-[#8A5A00]'">
+              [class]="live() ? 'bg-brand-soft text-brand-deep' : 'bg-warning-soft text-caution'">
           {{ live() ? 'Live' : 'Reconnecting, refreshing every 30 s' }}
         </span>
       </div>
 
       @if (error()) {
-        <p role="alert" class="text-sm text-critical bg-[#FBEAE9] border border-[#F0C9C6] rounded-field px-3 py-2">{{ error() }}</p>
+        <p role="alert" class="text-sm text-critical bg-danger-soft border border-danger/30 rounded-field px-3 py-2">{{ error() }}</p>
       }
 
       @if (clinics().length === 0 && loaded()) {
@@ -133,7 +133,7 @@ const TRIAGE_STYLE: Record<TriageLevel, string> = {
                       } @else { <span class="text-xs text-mute">Not triaged</span> }
                       @if (canTriage && (t.status === 'WAITING' || t.status === 'CALLED')) {
                         <a routerLink="/triage" [queryParams]="triageParams(t)" [attr.aria-label]="'Triage ticket ' + t.number"
-                           class="block mt-1 text-xs font-semibold text-brand underline">{{ t.triageLevel ? 'Reassess' : 'Triage' }}</a>
+                           class="block mt-1 text-xs font-semibold text-brand-deep underline">{{ t.triageLevel ? 'Reassess' : 'Triage' }}</a>
                       }
                     </td>
                     <td class="py-2 px-3">{{ words(t.status) }}{{ t.room ? ' · ' + t.room : '' }}</td>

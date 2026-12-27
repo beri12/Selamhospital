@@ -135,8 +135,19 @@ class LabFlowIT extends LabIT {
         assertThat(seen.get("results")).hasSize(2);
         assertThat(seen.get("awaitingReview").asBoolean()).isTrue();
         assertThat(code(post("/api/v1/lab/orders/" + id + "/review", tech, null))).isEqualTo("ACCESS_DENIED");
+
+        // It waits on the ordering doctor's own list, and no one else's, until it is reviewed.
+        JsonNode waiting = data(get("/api/v1/lab/orders/to-review", doctor));
+        assertThat(waiting).extracting(r -> r.get("id").asText()).containsExactly(id.toString());
+        assertThat(waiting.at("/0/abnormal").asBoolean()).isTrue();
+        assertThat(waiting.at("/0/critical").asBoolean()).isFalse();
+        assertThat(waiting.at("/0/results").isMissingNode()).as("no values on the list").isTrue();
+        String colleague = token(UUID.randomUUID(), "Hanna Girma", bole, "DOCTOR", "order.place");
+        assertThat(data(get("/api/v1/lab/orders/to-review", colleague))).isEmpty();
+        assertThat(get("/api/v1/lab/orders/to-review", tech).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
         JsonNode reviewed = data(post("/api/v1/lab/orders/" + id + "/review", doctor, null));
         assertThat(reviewed.get("awaitingReview").asBoolean()).isFalse();
+        assertThat(data(get("/api/v1/lab/orders/to-review", doctor))).isEmpty();
         assertThat(reviewed.get("reviewedByName").asText()).isEqualTo("Abebe Kebede");
         assertThat(data(get("/api/v1/lab/worklist?stage=released", tech))).hasSize(1);
         assertThat(code(post("/api/v1/lab/orders/" + stat + "/review", doctor, null))).isEqualTo("NOT_RELEASED");

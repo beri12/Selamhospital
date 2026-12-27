@@ -15,11 +15,11 @@ import { BreakGlassGrant, CareAccessService } from './care-access.service';
     imports: [CommonModule, FormsModule],
     template: `
     @if (grant(); as g) {
-      <p role="alert" class="text-sm font-semibold text-[#8A4A12] bg-[#FBEEE1] border border-[#EBD3B8] rounded-field px-4 py-3">
+      <p role="alert" class="text-sm font-semibold text-caution bg-warning-soft border border-warning/40 rounded-field px-4 py-3">
         Emergency access until {{ g.expiresAt | date: 'HH:mm' }}. Every view is recorded and will be reviewed.
       </p>
     } @else {
-      <section aria-label="Emergency access" class="bg-white border border-[#EBD3B8] rounded-card p-5 flex flex-col gap-3">
+      <section aria-label="Emergency access" class="bg-white border border-warning/40 rounded-card p-5 flex flex-col gap-3">
         <h2 class="text-base font-bold">You are not in this patient's care team here</h2>
         <p class="text-sm text-slate leading-relaxed">
           The record opens to the clinicians caring for the patient. In an emergency you can open it for sixty minutes.

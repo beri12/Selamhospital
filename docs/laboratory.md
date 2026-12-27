@@ -161,6 +161,8 @@ order shows as amended, and the doctor is asked to review it again.
 - `GET /api/v1/lab/worklist?stage=collect|receive|enter|verify|released`,
   most urgent first (stat, urgent, routine), then oldest. Released covers the
   last two days.
+- `GET /api/v1/lab/orders/to-review` lists the released results of the
+  signed-in doctor's own orders that nobody has reviewed yet, without values.
 - `GET /api/v1/lab/orders/{id}`, and `?encounterId=` or `?patientId=`.
   Laboratory staff see results waiting for verification; everyone else sees
   released results only. The patient is checked as the signed-in user, so

@@ -30,21 +30,21 @@ function blankAnalyser(): AnalyserRequest {
         <a routerLink="/laboratory" class="text-sm font-semibold underline">Back to the worklist</a>
       </div>
       @if (error()) {
-        <p role="alert" class="text-sm text-critical bg-[#FBEAE9] border border-[#F0C9C6] rounded-field px-3 py-2">{{ error() }}</p>
+        <p role="alert" class="text-sm text-critical bg-danger-soft border border-danger/30 rounded-field px-3 py-2">{{ error() }}</p>
       }
       @if (saved()) { <p role="status" class="text-sm text-brand-deep">{{ saved() }}</p> }
 
       <section class="bg-white border border-line rounded-card overflow-x-auto" aria-label="Analysers">
         <table class="w-full min-w-[600px] text-sm border-collapse">
           <thead>
-            <tr class="bg-[#F7FAFB] text-left text-[11px] uppercase tracking-wider text-mute">
+            <tr class="bg-canvas text-left text-[11px] uppercase tracking-wider text-mute">
               <th scope="col" class="px-4 py-3">Analyser</th><th scope="col" class="px-4 py-3">Connects as</th>
               <th scope="col" class="px-4 py-3">Measures</th><th scope="col" class="px-4 py-3">Last heard from</th><th scope="col" class="px-4 py-3"></th>
             </tr>
           </thead>
           <tbody>
             @for (a of analysers(); track a.id) {
-              <tr class="border-t border-[#EEF3F5]" [class.text-mute]="!a.active">
+              <tr class="border-t border-line" [class.text-mute]="!a.active">
                 <td class="px-4 py-2 font-semibold">{{ a.name }}{{ a.active ? '' : ' (not in use)' }}</td>
                 <td class="px-4 py-2"><span class="font-mono">{{ a.sender }}</span>
                   <div class="text-xs text-mute">{{ a.protocol === 'ASTM' ? 'ASTM' : 'HL7 v2' }}{{ a.address ? ' from ' + a.address : ', any address' }}</div></td>
@@ -70,12 +70,12 @@ function blankAnalyser(): AnalyserRequest {
         </div>
         <ul class="flex flex-col text-sm">
           @for (r of runs(); track r.id) {
-            <li class="border-t border-[#EEF3F5] py-2">
+            <li class="border-t border-line py-2">
               <div class="flex flex-wrap gap-x-3">
                 <span class="tabular-nums text-slate">{{ when(r.receivedAt) }}</span>
                 <span class="font-semibold">{{ r.analyserName }}</span>
                 <span>specimen <span class="font-mono">{{ r.specimenIds || 'not given' }}</span></span>
-                <span [class]="r.state.startsWith('SPECIMEN') ? 'text-[#8A4B00] font-semibold' : 'text-slate'">{{ stateText[r.state] }}</span>
+                <span [class]="r.state.startsWith('SPECIMEN') ? 'text-caution font-semibold' : 'text-slate'">{{ stateText[r.state] }}</span>
               </div>
               <div class="text-xs text-slate">
                 @for (x of r.readings; track $index) {

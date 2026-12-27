@@ -3,6 +3,7 @@ import { inject } from '@angular/core';
 import { catchError, throwError } from 'rxjs';
 import { NotificationService } from '../../shared/components/notification.service';
 import { SyncQueueService } from '../sync-queue.service';
+import { QuietLoads } from './quiet.service';
 import { isAnonymous } from '../auth/auth.interceptor';
 
 /**
@@ -26,6 +27,7 @@ export const LIVE_ONLY = new HttpContextToken<boolean>(() => false);
 export const apiInterceptor: HttpInterceptorFn = (req, next) => {
   const notifications = inject(NotificationService);
   const queue = inject(SyncQueueService);
+  const quiet = inject(QuietLoads).active;
 
   const correlationId = crypto.randomUUID();
   const request = req.clone({
@@ -38,7 +40,7 @@ export const apiInterceptor: HttpInterceptorFn = (req, next) => {
   return next(request).pipe(
     catchError((error: HttpErrorResponse) => {
       // Sign in screens show their own messages, and a sign in is never queued.
-      if (isAnonymous(req)) {
+      if (isAnonymous(req) || quiet) {
         return throwError(() => error);
       }
       if (error.status === 0 && req.method !== 'GET' && req.context.get(LIVE_ONLY)) {

@@ -26,7 +26,7 @@ const ORGANIZATION_WIDE = ['ORG_ADMIN', 'SUPER_ADMIN'];
       <h1 class="font-display text-2xl font-bold">Organisation</h1>
 
       @if (error()) {
-        <p role="alert" class="text-sm text-critical bg-[#FBEAE9] border border-[#F0C9C6] rounded-field px-3 py-2">
+        <p role="alert" class="text-sm text-critical bg-danger-soft border border-danger/30 rounded-field px-3 py-2">
           {{ error() }}
         </p>
       }

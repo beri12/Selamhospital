@@ -40,7 +40,7 @@ const PRIORITY_STYLE: Record<string, string> = {
       </div>
 
       @if (error()) {
-        <p role="alert" class="text-sm text-critical bg-[#FBEAE9] border border-[#F0C9C6] rounded-field px-3 py-2">{{ error() }}</p>
+        <p role="alert" class="text-sm text-critical bg-danger-soft border border-danger/30 rounded-field px-3 py-2">{{ error() }}</p>
       }
 
       <div class="flex flex-wrap gap-2" role="tablist" aria-label="Prescriptions">
@@ -55,7 +55,7 @@ const PRIORITY_STYLE: Record<string, string> = {
         <div class="flex-[1_1_440px] min-w-0 bg-white border border-line rounded-card overflow-x-auto">
           <table class="w-full min-w-[520px] border-collapse text-sm">
             <thead>
-              <tr class="bg-[#F7FAFB] text-left text-[11px] uppercase tracking-wider text-mute">
+              <tr class="bg-canvas text-left text-[11px] uppercase tracking-wider text-mute">
                 <th scope="col" class="px-4 py-3 border-b border-line">Priority</th>
                 <th scope="col" class="px-4 py-3 border-b border-line">Patient</th>
                 <th scope="col" class="px-4 py-3 border-b border-line">Items</th>
@@ -65,23 +65,23 @@ const PRIORITY_STYLE: Record<string, string> = {
             <tbody>
               @for (row of rows(); track row.id) {
                 <tr class="cursor-pointer" [class.bg-brand-soft]="selected()?.id === row.id" (click)="open(row.id)">
-                  <td class="px-4 py-3 border-b border-[#EEF3F5]">
+                  <td class="px-4 py-3 border-b border-line">
                     <span class="inline-block px-2 py-0.5 rounded-full text-xs font-bold" [class]="priorityStyle(row.priority)">{{ row.priority }}</span>
                     @if (row.controlled) { <span class="ml-1 text-xs font-bold">Controlled</span> }
                   </td>
-                  <td class="px-4 py-3 border-b border-[#EEF3F5]">
+                  <td class="px-4 py-3 border-b border-line">
                     <button type="button" class="text-left font-semibold underline-offset-2 hover:underline" (click)="open(row.id); $event.stopPropagation()">
                       {{ patientName(row.patientId) }}
                     </button>
                     <div class="text-xs text-mute tabular-nums">{{ patients().get(row.patientId)?.medicalRecordNumber }}</div>
                   </td>
-                  <td class="px-4 py-3 border-b border-[#EEF3F5]">
+                  <td class="px-4 py-3 border-b border-line">
                     <div>{{ row.items }} {{ row.items === 1 ? 'item' : 'items' }}</div>
                     <div class="text-xs text-mute">
                       @if (waiting()) { {{ row.toVerify }} to verify · {{ row.toDispense }} to dispense } @else { {{ prescriptionText[row.status] }} }
                     </div>
                   </td>
-                  <td class="px-4 py-3 border-b border-[#EEF3F5] text-slate tabular-nums">
+                  <td class="px-4 py-3 border-b border-line text-slate tabular-nums">
                     {{ when(row.prescribedAt) }}
                     <div class="text-xs text-mute">{{ row.prescriberName }}</div>
                   </td>
@@ -116,7 +116,7 @@ const PRIORITY_STYLE: Record<string, string> = {
                   </div>
                   @if (i.instructions) { <div class="text-slate">Note: {{ i.instructions }}</div> }
                   @if (i.safetyOverrideReason) {
-                    <div class="text-[#8A4B00]">The prescriber overrode an allergy warning: {{ i.safetyOverrideReason }}</div>
+                    <div class="text-caution">The prescriber overrode an allergy warning: {{ i.safetyOverrideReason }}</div>
                   }
                   @if (i.rejectedReason) { <div class="text-critical">{{ i.rejectedReason }}</div> }
                   @if (i.verifiedByName) { <div class="text-xs text-mute">Verified by {{ i.verifiedByName }} {{ when(i.verifiedAt) }}</div> }
@@ -143,19 +143,19 @@ const PRIORITY_STYLE: Record<string, string> = {
                     @if (pay.basis === 'PAID') {
                       <div class="text-xs text-mute">Paid{{ pay.invoiceNumber ? ' on ' + pay.invoiceNumber : '' }} {{ when(pay.clearedAt) }}</div>
                     } @else if (pay.basis === 'DEFERRED') {
-                      <div class="text-xs text-[#8A4B00]">Payment deferred by {{ pay.clearedByName }} {{ when(pay.clearedAt) }}: {{ pay.note }}</div>
+                      <div class="text-xs text-caution">Payment deferred by {{ pay.clearedByName }} {{ when(pay.clearedAt) }}: {{ pay.note }}</div>
                     }
                   }
                   @if (awaitingPayment(i)) {
                     <div class="flex flex-wrap items-center gap-2">
-                      <p class="text-xs text-[#8A4B00]" role="note">Waiting for payment. Send the patient to the cashier; it can be given once the invoice is paid.</p>
+                      <p class="text-xs text-caution" role="note">Waiting for payment. Send the patient to the cashier; it can be given once the invoice is paid.</p>
                       <button type="button" (click)="refresh(rx)" [disabled]="busy()"
                               class="min-h-[30px] px-3 rounded-control border border-line text-xs font-semibold disabled:opacity-50">Check again</button>
                     </div>
                   }
                   @if (dispensable(i)) {
                     @if (mustWait(i)) {
-                      <p class="text-xs text-[#8A4B00]">You verified this controlled medicine, so another pharmacist dispenses it.</p>
+                      <p class="text-xs text-caution">You verified this controlled medicine, so another pharmacist dispenses it.</p>
                     } @else {
                       <label class="flex items-center gap-2">
                         <input type="checkbox" [(ngModel)]="include[i.id]" [name]="'include-' + i.id" [attr.name]="'include-' + i.id" />

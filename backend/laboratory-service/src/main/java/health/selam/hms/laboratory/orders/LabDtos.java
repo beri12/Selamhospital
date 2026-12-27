@@ -69,5 +69,9 @@ public final class LabDtos {
                               String orderingClinicianName, String barcode, boolean amendment,
                               boolean criticalPending, Instant releasedAt, boolean analyserSent) {}
 
+    /** A line of a doctor's own results to review. The values are read by opening the consultation. */
+    public record ReviewRow(UUID id, UUID patientId, UUID encounterId, String testName, String priority,
+                            Instant releasedAt, boolean critical, boolean abnormal) {}
+
     private LabDtos() {}
 }

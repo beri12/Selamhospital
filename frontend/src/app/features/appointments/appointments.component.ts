@@ -49,10 +49,10 @@ function localToday(): string {
       </div>
 
       @if (error()) {
-        <p role="alert" class="text-sm text-critical bg-[#FBEAE9] border border-[#F0C9C6] rounded-field px-3 py-2">{{ error() }}</p>
+        <p role="alert" class="text-sm text-critical bg-danger-soft border border-danger/30 rounded-field px-3 py-2">{{ error() }}</p>
       }
       @if (notice()) {
-        <p role="status" class="text-sm text-verified bg-[#E8F5EE] border border-[#BFE3CD] rounded-field px-3 py-2">{{ notice() }}</p>
+        <p role="status" class="text-sm text-verified bg-success-soft border border-success/30 rounded-field px-3 py-2">{{ notice() }}</p>
       }
 
       @if (moving(); as m) {
@@ -150,7 +150,7 @@ function localToday(): string {
                     @if (summary(a.patientId); as p) {
                       @if (p.restricted) { <span class="italic text-slate">Restricted record</span> }
                       @else {
-                        <a [routerLink]="['/patients', a.patientId]" class="font-semibold text-brand">{{ p.fullName }}</a>
+                        <a [routerLink]="['/patients', a.patientId]" class="font-semibold text-brand-deep">{{ p.fullName }}</a>
                         <span class="block text-xs text-slate">{{ p.medicalRecordNumber }}</span>
                       }
                     } @else { <span class="text-mute">…</span> }
@@ -255,7 +255,7 @@ export class AppointmentsComponent implements OnInit {
   slotClass(s: Slot): string {
     if (this.chosen()?.start === s.start) return 'bg-brand text-white border-brand';
     if (s.state === 'FREE') return 'bg-white border-line hover:bg-brand-soft';
-    return s.state === 'BOOKED' ? 'bg-[#EEF2F4] border-line text-slate' : 'bg-white border-line text-mute';
+    return s.state === 'BOOKED' ? 'bg-canvas border-line text-slate' : 'bg-white border-line text-mute';
   }
 
   pick(s: Slot): void {

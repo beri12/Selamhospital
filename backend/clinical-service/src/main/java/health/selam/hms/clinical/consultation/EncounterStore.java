@@ -3,6 +3,7 @@ package health.selam.hms.clinical.consultation;
 import health.selam.hms.clinical.consultation.ConsultationDtos.DiagnosisView;
 import health.selam.hms.clinical.consultation.ConsultationDtos.EncounterSummary;
 import health.selam.hms.clinical.consultation.ConsultationDtos.NoteView;
+import health.selam.hms.clinical.consultation.ConsultationDtos.RecentEncounter;
 import health.selam.hms.clinical.domain.EncounterStatus;
 import health.selam.hms.clinical.domain.EncounterType;
 import health.selam.hms.clinical.domain.NoteType;
@@ -124,6 +125,20 @@ public class EncounterStore {
                         EncounterType.valueOf(rs.getString("encounter_type")),
                         EncounterStatus.valueOf(rs.getString("status")), rs.getString("clinician_name"),
                         instant(rs, "started_at"), instant(rs, "signed_at"), rs.getString("primary_dx")));
+    }
+
+    /** A doctor's own consultations: those still to sign first, then the newest. */
+    public List<RecentEncounter> ofClinician(UUID organizationId, UUID facilityId, UUID clinicianId, int limit) {
+        return jdbc.query("""
+                SELECT id, patient_id, encounter_type, status, started_at, signed_at FROM encounters
+                WHERE organization_id = :org AND facility_id = :facility AND clinician_id = :clinician
+                  AND status <> 'CANCELLED'
+                ORDER BY (status = 'IN_PROGRESS') DESC, started_at DESC, id LIMIT :limit""",
+                scope(organizationId, facilityId).addValue("clinician", clinicianId).addValue("limit", limit),
+                (rs, i) -> new RecentEncounter(rs.getObject("id", UUID.class), rs.getObject("patient_id", UUID.class),
+                        EncounterType.valueOf(rs.getString("encounter_type")),
+                        EncounterStatus.valueOf(rs.getString("status")), instant(rs, "started_at"),
+                        instant(rs, "signed_at")));
     }
 
     // Notes

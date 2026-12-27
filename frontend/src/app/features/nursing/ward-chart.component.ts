@@ -30,7 +30,7 @@ interface DoseForm {
     imports: [CommonModule, FormsModule, RouterLink],
     template: `
     <div class="flex flex-col gap-5 max-w-5xl">
-      <a routerLink="/nursing" class="text-sm text-brand underline">Back to the nursing station</a>
+      <a routerLink="/nursing" class="text-sm text-brand-deep underline">Back to the nursing station</a>
       <h1 class="font-display text-2xl font-bold">{{ patientName() }}</h1>
       @if (error()) { <p role="alert" class="text-sm text-critical">{{ error() }}</p> }
       @if (notice()) { <p role="status" class="text-sm font-semibold" [class.text-critical]="alarm()">{{ notice() }}</p> }
@@ -128,9 +128,9 @@ interface DoseForm {
                   by {{ a.recordedByName }}
                   @if (a.status === 'WITNESSED') { · witnessed by {{ a.witnessedByName }} }
                   @if (a.status === 'AWAITING_WITNESS' && !a.errorReason) {
-                    <span class="font-bold text-[#8A4B00]"> · awaiting a second nurse</span>
+                    <span class="font-bold text-caution"> · awaiting a second nurse</span>
                     @if (canAdminister) {
-                      <button type="button" class="ml-2 underline text-brand" (click)="witness(a.id)">Witness</button>
+                      <button type="button" class="ml-2 underline text-brand-deep" (click)="witness(a.id)">Witness</button>
                     }
                   }
                   @if (a.allergyOverride) { <span class="block text-critical">Allergy override: {{ a.allergyOverride }}</span> }
@@ -179,7 +179,7 @@ interface DoseForm {
               } @else {
                 <div class="flex gap-2">
                   <button type="button" (click)="open(m, 'GIVEN')"
-                          class="min-h-[40px] px-3 rounded-field border border-brand text-brand font-bold">Give</button>
+                          class="min-h-[40px] px-3 rounded-field border border-brand text-brand-deep font-bold">Give</button>
                   <button type="button" (click)="open(m, 'NOT_GIVEN')"
                           class="min-h-[40px] px-3 rounded-field border border-line font-bold">Not given</button>
                 </div>

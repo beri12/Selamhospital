@@ -7,6 +7,7 @@ import health.selam.hms.laboratory.orders.LabDtos.EnterResultsRequest;
 import health.selam.hms.laboratory.orders.LabDtos.OrderView;
 import health.selam.hms.laboratory.orders.LabDtos.ReceiveRequest;
 import health.selam.hms.laboratory.orders.LabDtos.RejectRequest;
+import health.selam.hms.laboratory.orders.LabDtos.ReviewRow;
 import health.selam.hms.laboratory.orders.LabDtos.WorklistRow;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -50,6 +51,13 @@ public class LabController {
     public ApiResponse<List<OrderView>> list(@RequestParam(required = false) UUID encounterId,
                                              @RequestParam(required = false) UUID patientId) {
         return ApiResponse.ok(service.list(encounterId, patientId));
+    }
+
+    /** Released results of the caller's own orders that no doctor has reviewed since, most urgent first. */
+    @GetMapping("/orders/to-review")
+    @PreAuthorize("hasAuthority('PERM_order.place')")
+    public ApiResponse<List<ReviewRow>> toReview() {
+        return ApiResponse.ok(service.toReview());
     }
 
     @GetMapping("/orders/{id}")

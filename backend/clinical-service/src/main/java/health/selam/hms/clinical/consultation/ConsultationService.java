@@ -7,6 +7,7 @@ import health.selam.hms.clinical.consultation.ConsultationDtos.DiagnosisRequest;
 import health.selam.hms.clinical.consultation.ConsultationDtos.EncounterSummary;
 import health.selam.hms.clinical.consultation.ConsultationDtos.EncounterView;
 import health.selam.hms.clinical.consultation.ConsultationDtos.NoteView;
+import health.selam.hms.clinical.consultation.ConsultationDtos.RecentEncounter;
 import health.selam.hms.clinical.consultation.ConsultationDtos.SaveNoteRequest;
 import health.selam.hms.clinical.consultation.ConsultationDtos.SignRequest;
 import health.selam.hms.clinical.consultation.ConsultationDtos.StartRequest;
@@ -172,6 +173,12 @@ public class ConsultationService {
         patients.requireVisible(patientId);
         care.require(patientId);
         return store.ofPatient(p.organizationId(), p.facilityId(), patientId, 20);
+    }
+
+    @Transactional(readOnly = true)
+    public List<RecentEncounter> mine() {
+        TenantContext.Principal p = Workplace.require();
+        return store.ofClinician(p.organizationId(), p.facilityId(), p.userId(), 20);
     }
 
     @Transactional(readOnly = true)

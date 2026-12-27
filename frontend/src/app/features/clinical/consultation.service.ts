@@ -4,7 +4,7 @@ import { Observable, map } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { LIVE_ONLY, SHOWS_OWN_ERRORS } from '../../core/http/api.interceptor';
 import { ApiResponse } from '../../shared/models/api.models';
-import { AddDiagnosis, Encounter, EncounterSummary, Note, Section, StartConsultation, Vitals } from './consultation.models';
+import { AddDiagnosis, Encounter, EncounterSummary, Note, RecentConsultation, Section, StartConsultation, Vitals } from './consultation.models';
 
 /**
  * The clinical service's consultation API. Every write is live only: a note
@@ -30,6 +30,11 @@ export class ConsultationService {
     return this.http
       .get<ApiResponse<EncounterSummary[]>>(this.base, { params: new HttpParams().set('patientId', patientId), context: this.context })
       .pipe(map((r) => r.data));
+  }
+
+  /** The signed-in doctor's own: those still to sign first, then the newest. */
+  mine(): Observable<RecentConsultation[]> {
+    return this.http.get<ApiResponse<RecentConsultation[]>>(`${this.base}/mine`, { context: this.context }).pipe(map((r) => r.data));
   }
 
   versions(id: string, section: Section): Observable<Note[]> {

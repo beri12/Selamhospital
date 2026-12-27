@@ -50,7 +50,7 @@ const PRIORITY_STYLE: Record<string, string> = {
       </div>
 
       @if (error()) {
-        <p role="alert" class="text-sm text-critical bg-[#FBEAE9] border border-[#F0C9C6] rounded-field px-3 py-2">{{ error() }}</p>
+        <p role="alert" class="text-sm text-critical bg-danger-soft border border-danger/30 rounded-field px-3 py-2">{{ error() }}</p>
       }
 
       <div class="flex flex-wrap gap-2" role="tablist" aria-label="Steps">
@@ -67,7 +67,7 @@ const PRIORITY_STYLE: Record<string, string> = {
         <div class="flex-[1_1_480px] min-w-0 bg-white border border-line rounded-card overflow-x-auto">
           <table class="w-full min-w-[560px] border-collapse text-sm">
             <thead>
-              <tr class="bg-[#F7FAFB] text-left text-[11px] uppercase tracking-wider text-mute">
+              <tr class="bg-canvas text-left text-[11px] uppercase tracking-wider text-mute">
                 <th scope="col" class="px-4 py-3 border-b border-line">Priority</th>
                 <th scope="col" class="px-4 py-3 border-b border-line">Patient</th>
                 <th scope="col" class="px-4 py-3 border-b border-line">Examination</th>
@@ -77,22 +77,22 @@ const PRIORITY_STYLE: Record<string, string> = {
             <tbody>
               @for (row of rows(); track row.id) {
                 <tr class="cursor-pointer" [class.bg-brand-soft]="selected()?.id === row.id" (click)="open(row.id)">
-                  <td class="px-4 py-3 border-b border-[#EEF3F5]">
+                  <td class="px-4 py-3 border-b border-line">
                     <span class="inline-block px-2 py-0.5 rounded-full text-xs font-bold" [class]="priorityStyle(row.priority)">{{ row.priority }}</span>
                     @if (row.status === 'ARRIVED') { <span class="ml-1 text-xs font-bold text-brand-deep">Arrived</span> }
                     @if (row.draftStarted) { <span class="ml-1 text-xs text-slate">Draft started</span> }
                   </td>
-                  <td class="px-4 py-3 border-b border-[#EEF3F5]">
+                  <td class="px-4 py-3 border-b border-line">
                     <button type="button" class="text-left font-semibold underline-offset-2 hover:underline" (click)="open(row.id); $event.stopPropagation()">
                       {{ patientName(row.patientId) }}
                     </button>
                     <div class="text-xs text-mute tabular-nums">{{ patients().get(row.patientId)?.medicalRecordNumber }}</div>
                   </td>
-                  <td class="px-4 py-3 border-b border-[#EEF3F5]">
+                  <td class="px-4 py-3 border-b border-line">
                     <div>{{ row.procedureName }}</div>
                     <div class="text-xs text-mute">{{ modality(row.modality) }}{{ row.accessionNumber ? ' · ' + row.accessionNumber : '' }}</div>
                   </td>
-                  <td class="px-4 py-3 border-b border-[#EEF3F5] text-slate tabular-nums">
+                  <td class="px-4 py-3 border-b border-line text-slate tabular-nums">
                     {{ when(stage() === 'requested' ? row.orderedAt : row.scheduledAt) }}
                     <div class="text-xs text-mute">{{ stage() === 'requested' ? row.orderedByName : row.room }}</div>
                   </td>
@@ -130,7 +130,7 @@ const PRIORITY_STYLE: Record<string, string> = {
             @if (e.refusedReason) { <p class="text-sm text-critical">{{ e.refusedReason }}</p> }
             @if (e.cancelledReason) { <p class="text-sm text-slate">Cancelled {{ when(e.cancelledAt) }}: {{ e.cancelledReason }}</p> }
             @if (e.contrastPolicy === 'REQUIRED' && !e.contrast.length && !finished(e)) {
-              <p class="text-sm text-[#8A4B00]">This examination uses contrast. Record it before completing the scan.</p>
+              <p class="text-sm text-caution">This examination uses contrast. Record it before completing the scan.</p>
             }
 
             <!-- The scanner's worklist -->
@@ -138,7 +138,7 @@ const PRIORITY_STYLE: Record<string, string> = {
               <p class="text-sm text-brand-deep">On the scanners' worklist under record number {{ e.pacsPatientId }}.</p>
             }
             @if (e.worklistStatus === 'FAILED') {
-              <div class="flex flex-wrap items-center gap-2 text-sm border border-[#F0D2A8] bg-[#FDF2E3] rounded-field p-3">
+              <div class="flex flex-wrap items-center gap-2 text-sm border border-warning/40 bg-warning-soft rounded-field p-3">
                 <span class="grow">{{ e.worklistError }}</span>
                 @if (canPerform && (e.status === 'SCHEDULED' || e.status === 'ARRIVED')) {
                   <button type="button" (click)="resend(e)" [disabled]="busy()"
@@ -273,7 +273,7 @@ const PRIORITY_STYLE: Record<string, string> = {
                     <p class="text-sm text-slate">No images found yet{{ e.imagesCheckedAt ? ' (looked ' + when(e.imagesCheckedAt) + ')' : '' }}.</p>
                   }
                   @if (e.imageIssue) {
-                    <p role="alert" class="text-sm text-critical bg-[#FBEAE9] border border-[#F0C9C6] rounded-field px-3 py-2">{{ e.imageIssue }}</p>
+                    <p role="alert" class="text-sm text-critical bg-danger-soft border border-danger/30 rounded-field px-3 py-2">{{ e.imageIssue }}</p>
                   }
                   <div class="flex flex-wrap items-center gap-2">
                     <button type="button" (click)="lookForImages(e)" [disabled]="busy()"

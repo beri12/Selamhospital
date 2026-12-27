@@ -53,7 +53,7 @@ const PRIORITY_STYLE: Record<string, string> = {
       </div>
 
       @if (error()) {
-        <p role="alert" class="text-sm text-critical bg-[#FBEAE9] border border-[#F0C9C6] rounded-field px-3 py-2">{{ error() }}</p>
+        <p role="alert" class="text-sm text-critical bg-danger-soft border border-danger/30 rounded-field px-3 py-2">{{ error() }}</p>
       }
 
       <div class="flex flex-wrap gap-2" role="tablist" aria-label="Steps">
@@ -82,7 +82,7 @@ const PRIORITY_STYLE: Record<string, string> = {
         <div class="flex-[1_1_480px] min-w-0 bg-white border border-line rounded-card overflow-x-auto">
           <table class="w-full min-w-[560px] border-collapse text-sm">
             <thead>
-              <tr class="bg-[#F7FAFB] text-left text-[11px] uppercase tracking-wider text-mute">
+              <tr class="bg-canvas text-left text-[11px] uppercase tracking-wider text-mute">
                 <th scope="col" class="px-4 py-3 border-b border-line">Priority</th>
                 <th scope="col" class="px-4 py-3 border-b border-line">Patient</th>
                 <th scope="col" class="px-4 py-3 border-b border-line">Test</th>
@@ -92,23 +92,23 @@ const PRIORITY_STYLE: Record<string, string> = {
             <tbody>
               @for (row of rows(); track row.id) {
                 <tr class="cursor-pointer" [class.bg-brand-soft]="selected()?.id === row.id" (click)="open(row.id)">
-                  <td class="px-4 py-3 border-b border-[#EEF3F5]">
+                  <td class="px-4 py-3 border-b border-line">
                     <span class="inline-block px-2 py-0.5 rounded-full text-xs font-bold" [class]="priorityStyle(row.priority)">{{ row.priority }}</span>
                     @if (row.criticalPending) { <span class="ml-1 text-xs font-bold text-critical">Critical</span> }
-                    @if (row.amendment) { <span class="ml-1 text-xs font-bold text-[#8A4B00]">Amendment</span> }
+                    @if (row.amendment) { <span class="ml-1 text-xs font-bold text-caution">Amendment</span> }
                   </td>
-                  <td class="px-4 py-3 border-b border-[#EEF3F5]">
+                  <td class="px-4 py-3 border-b border-line">
                     <button type="button" class="text-left font-semibold underline-offset-2 hover:underline" (click)="open(row.id); $event.stopPropagation()">
                       {{ patientName(row.patientId) }}
                     </button>
                     <div class="text-xs text-mute tabular-nums">{{ patients().get(row.patientId)?.medicalRecordNumber }}</div>
                   </td>
-                  <td class="px-4 py-3 border-b border-[#EEF3F5]">
+                  <td class="px-4 py-3 border-b border-line">
                     <div>{{ row.testName }}</div>
                     <div class="text-xs text-mute">{{ row.specimenType }}{{ row.barcode ? ' · ' + row.barcode : '' }}</div>
                     @if (row.analyserSent) { <div class="text-xs font-semibold text-brand-deep">Analyser results waiting</div> }
                   </td>
-                  <td class="px-4 py-3 border-b border-[#EEF3F5] text-slate tabular-nums">
+                  <td class="px-4 py-3 border-b border-line text-slate tabular-nums">
                     {{ when(stage() === 'released' ? row.releasedAt : row.orderedAt) }}
                     <div class="text-xs text-mute">{{ row.orderingClinicianName }}</div>
                   </td>
@@ -170,7 +170,7 @@ const PRIORITY_STYLE: Record<string, string> = {
                 </thead>
                 <tbody>
                   @for (r of o.results; track r.id) {
-                    <tr class="border-t border-[#EEF3F5]">
+                    <tr class="border-t border-line">
                       <td class="py-2">{{ r.analyteName }}</td>
                       <td class="py-2 tabular-nums font-semibold">
                         {{ r.numericValue ?? r.textValue }} {{ r.unit }}
@@ -192,7 +192,7 @@ const PRIORITY_STYLE: Record<string, string> = {
             }
 
             @if (o.criticalPending && (canProcess || canVerify)) {
-              <form (ngSubmit)="call(o)" class="flex flex-col gap-2 border border-[#F0C9C6] bg-[#FBEAE9] rounded-field p-3">
+              <form (ngSubmit)="call(o)" class="flex flex-col gap-2 border border-danger/30 bg-danger-soft rounded-field p-3">
                 <p class="text-sm font-bold text-critical">Critical value. Telephone the ward or doctor before release.</p>
                 <label class="flex flex-col gap-1">
                   <span class="text-xs text-slate">Who was told</span>
@@ -230,7 +230,7 @@ const PRIORITY_STYLE: Record<string, string> = {
                   <p class="text-xs text-slate">Compare the analyser's values with the instrument before saving. Saving accepts them in your name.</p>
                 }
                 @if (unmappedCodes().length) {
-                  <p class="text-xs text-[#8A4B00]">Also sent, but not set up for this test: {{ unmappedCodes().join(', ') }}</p>
+                  <p class="text-xs text-caution">Also sent, but not set up for this test: {{ unmappedCodes().join(', ') }}</p>
                 }
                 @for (a of t.analytes; track a.code) {
                   <div class="flex flex-col gap-1">
@@ -246,7 +246,7 @@ const PRIORITY_STYLE: Record<string, string> = {
                     }
                   </label>
                   @if (readings().get(a.code); as r) {
-                    <p class="text-xs sm:ml-[184px]" [class]="r.problem ? 'text-[#8A4B00]' : 'text-slate'">
+                    <p class="text-xs sm:ml-[184px]" [class]="r.problem ? 'text-caution' : 'text-slate'">
                       @if (r.problem) {
                         {{ r.analyserName }}, {{ when(r.receivedAt) }}: {{ r.problem }} Check the instrument, then type the result.
                       } @else if (accepted[a.code] === r.id) {

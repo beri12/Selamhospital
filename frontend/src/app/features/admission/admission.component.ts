@@ -20,7 +20,7 @@ import { AdmissionService } from './admission.service';
     imports: [CommonModule, FormsModule, RouterLink],
     template: `
     <div class="flex flex-col gap-5 max-w-4xl">
-      <a routerLink="/wards" class="text-sm text-brand underline">Back to the bed board</a>
+      <a routerLink="/wards" class="text-sm text-brand-deep underline">Back to the bed board</a>
       @if (error()) { <p role="alert" class="text-sm text-critical">{{ error() }}</p> }
       @if (a(); as a) {
         <div class="flex flex-wrap items-baseline gap-3">
@@ -32,7 +32,7 @@ import { AdmissionService } from './admission.service';
           <p>Admitted {{ a.admittedAt | date: 'd MMM y, HH:mm' }} by {{ a.admittedByName }} · attending {{ a.attendingDoctorName }}</p>
           @if (a.current; as c) { <p class="font-semibold">Now in {{ c.wardName }}, bed {{ c.bedLabel }}</p> }
           @if (a.status !== 'DISCHARGED' && (can('observation.record') || can('medication.administer'))) {
-            <a [routerLink]="['/nursing/patients', a.patientId]" class="text-brand underline font-semibold">Observations and medicines</a>
+            <a [routerLink]="['/nursing/patients', a.patientId]" class="text-brand-deep underline font-semibold">Observations and medicines</a>
           }
           <h2 class="font-bold mt-2">Beds</h2>
           <ul class="flex flex-col gap-1">
@@ -59,7 +59,7 @@ import { AdmissionService } from './admission.service';
               <input name="transferReason" [(ngModel)]="transferReason" maxlength="400" class="px-3 py-2 border border-line rounded-field" />
             </label>
             <button type="submit" [disabled]="busy() || !toBed || transferReason.trim().length < 5"
-                    class="min-h-[40px] px-4 rounded-field border border-brand text-brand font-bold disabled:opacity-50">Move</button>
+                    class="min-h-[40px] px-4 rounded-field border border-brand text-brand-deep font-bold disabled:opacity-50">Move</button>
           </form>
         }
 

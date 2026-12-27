@@ -110,6 +110,12 @@ public class AppointmentService {
                 .map(a -> view(w, a, names)).toList();
     }
 
+    /** The caller's own list, so a doctor sees their day without the desk's permission to book. */
+    @Transactional(readOnly = true)
+    public List<AppointmentView> mine(LocalDate date) {
+        return list(date, workplaces.current().userId());
+    }
+
     /** A patient's appointments from today on, at any facility of the organisation. */
     @Transactional(readOnly = true)
     public List<AppointmentView> ofPatient(UUID patientId) {

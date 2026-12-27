@@ -71,6 +71,15 @@ class ConsultationFlowIT extends ClinicalIT {
         assertThat(again.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(data(again).get("id").asText()).isEqualTo(id);
 
+        // It is on the list of the doctor who opened it, still to sign, and on nobody else's.
+        JsonNode mine = data(get("/api/v1/encounters/mine", dawit));
+        assertThat(mine).hasSize(1);
+        assertThat(mine.at("/0/patientId").asText()).isEqualTo(patient.toString());
+        assertThat(mine.at("/0/status").asText()).isEqualTo("IN_PROGRESS");
+        assertThat(data(get("/api/v1/encounters/mine", hanna))).isEmpty();
+        assertThat(data(get("/api/v1/encounters/mine", piassaDoctor))).isEmpty();
+        assertThat(get("/api/v1/encounters/mine", meron).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+
         // Sections are versioned; a save from a stale view is refused rather than lost.
         JsonNode v1 = section(data(saveNote(id, dawit, "HISTORY", "Tight chest since 06:00, no radiation.", null)), "HISTORY");
         assertThat(v1.get("version").asInt()).isEqualTo(1);

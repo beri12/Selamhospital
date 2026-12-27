@@ -130,6 +130,18 @@ export interface WorklistRow {
 }
 
 /** A value typed in, or the analyser reading being accepted; never both. */
+/** A released result waiting for the ordering doctor's review. The values are on the consultation. */
+export interface ReviewRow {
+  id: string;
+  patientId: string;
+  encounterId: string;
+  testName: string;
+  priority: Priority;
+  releasedAt: string;
+  critical: boolean;
+  abnormal: boolean;
+}
+
 export interface ResultValue {
   analyteCode: string;
   analyserReadingId?: string;
@@ -233,7 +245,7 @@ export function critical(flag: Flag | null | undefined): boolean {
 /** Tailwind classes for a flag; critical values are also marked in words, never by colour alone. */
 export function flagStyle(flag: Flag | null | undefined): string {
   if (critical(flag)) return 'bg-[#C0392B] text-white';
-  if (flag === 'LOW' || flag === 'HIGH') return 'bg-[#FDF2E3] text-[#8A4B00] border border-[#F0D2A8]';
+  if (flag === 'LOW' || flag === 'HIGH') return 'bg-warning-soft text-caution border border-warning/40';
   if (flag === 'NORMAL') return 'bg-canvas text-slate';
   return '';
 }

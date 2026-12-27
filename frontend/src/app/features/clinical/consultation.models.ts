@@ -82,3 +82,13 @@ export interface AddDiagnosis {
 }
 
 export type { Vitals };
+
+/** One line of a doctor's own list. It carries no clinical content. */
+export interface RecentConsultation {
+  id: string;
+  patientId: string;
+  encounterType: string;
+  status: 'IN_PROGRESS' | 'SIGNED';
+  startedAt: string;
+  signedAt: string | null;
+}

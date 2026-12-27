@@ -5,7 +5,7 @@ import { environment } from '../../../environments/environment';
 import { LIVE_ONLY, SHOWS_OWN_ERRORS } from '../../core/http/api.interceptor';
 import { ApiResponse } from '../../shared/models/api.models';
 import {
-  Analyser, AnalyserRequest, AnalyserRun, ClinicalOrder, LabOrder, LabTest, OrderReadings, Priority, ResultValue, Stage, TestRequest, WorklistRow
+  Analyser, AnalyserRequest, AnalyserRun, ClinicalOrder, LabOrder, LabTest, OrderReadings, Priority, ResultValue, ReviewRow, Stage, TestRequest, WorklistRow
 } from './laboratory.models';
 
 /**
@@ -73,6 +73,11 @@ export class LaboratoryService {
     return this.http
       .get<ApiResponse<WorklistRow[]>>(`${this.base}/worklist`, { params: new HttpParams().set('stage', stage), context: this.context })
       .pipe(map((r) => r.data));
+  }
+
+  /** Released results of the signed-in doctor's own orders, not yet reviewed. */
+  toReview(): Observable<ReviewRow[]> {
+    return this.http.get<ApiResponse<ReviewRow[]>>(`${this.base}/orders/to-review`, { context: this.context }).pipe(map((r) => r.data));
   }
 
   order(id: string): Observable<LabOrder> {

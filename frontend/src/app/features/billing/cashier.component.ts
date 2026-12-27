@@ -37,7 +37,7 @@ type Tab = 'UNPAID' | 'OPEN' | 'PAID';
       </div>
 
       @if (error()) {
-        <p role="alert" class="text-sm text-critical bg-[#FBEAE9] border border-[#F0C9C6] rounded-field px-3 py-2">{{ error() }}</p>
+        <p role="alert" class="text-sm text-critical bg-danger-soft border border-danger/30 rounded-field px-3 py-2">{{ error() }}</p>
       }
 
       @if (canCollect) {
@@ -153,7 +153,7 @@ type Tab = 'UNPAID' | 'OPEN' | 'PAID';
         <div class="flex-[1_1_440px] min-w-0 bg-white border border-line rounded-card overflow-x-auto">
           <table class="w-full min-w-[520px] border-collapse text-sm">
             <thead>
-              <tr class="bg-[#F7FAFB] text-left text-[11px] uppercase tracking-wider text-mute">
+              <tr class="bg-canvas text-left text-[11px] uppercase tracking-wider text-mute">
                 <th scope="col" class="px-4 py-3 border-b border-line">Patient</th>
                 <th scope="col" class="px-4 py-3 border-b border-line">Invoice</th>
                 <th scope="col" class="px-4 py-3 border-b border-line text-right">Total</th>
@@ -163,21 +163,21 @@ type Tab = 'UNPAID' | 'OPEN' | 'PAID';
             <tbody>
               @for (row of rows(); track row.id) {
                 <tr class="cursor-pointer" [class.bg-brand-soft]="selected()?.id === row.id" (click)="open(row.id)">
-                  <td class="px-4 py-3 border-b border-[#EEF3F5]">
+                  <td class="px-4 py-3 border-b border-line">
                     <button type="button" class="text-left font-semibold underline-offset-2 hover:underline" (click)="open(row.id); $event.stopPropagation()">
                       {{ patientName(row.patientId) }}
                     </button>
                     <div class="text-xs text-mute tabular-nums">{{ patients().get(row.patientId)?.medicalRecordNumber }}</div>
                   </td>
-                  <td class="px-4 py-3 border-b border-[#EEF3F5]">
+                  <td class="px-4 py-3 border-b border-line">
                     <div class="tabular-nums">{{ row.invoiceNumber ?? 'Not issued' }}</div>
                     <div class="text-xs text-mute">
                       {{ row.lines }} {{ row.lines === 1 ? 'charge' : 'charges' }} · {{ statusText[row.status] }}
-                      @if (row.unpricedLines) { <span class="text-[#8A4B00] font-semibold">· {{ row.unpricedLines }} without a price</span> }
+                      @if (row.unpricedLines) { <span class="text-caution font-semibold">· {{ row.unpricedLines }} without a price</span> }
                     </div>
                   </td>
-                  <td class="px-4 py-3 border-b border-[#EEF3F5] text-right tabular-nums">{{ money(row.total) }} <span class="text-xs text-mute">{{ row.currency }}</span></td>
-                  <td class="px-4 py-3 border-b border-[#EEF3F5] text-right tabular-nums font-semibold">{{ money(row.outstanding) }}</td>
+                  <td class="px-4 py-3 border-b border-line text-right tabular-nums">{{ money(row.total) }} <span class="text-xs text-mute">{{ row.currency }}</span></td>
+                  <td class="px-4 py-3 border-b border-line text-right tabular-nums font-semibold">{{ money(row.outstanding) }}</td>
                 </tr>
               } @empty {
                 <tr><td colspan="4" class="px-5 py-12 text-center text-sm text-slate">{{ loading() ? 'Loading…' : emptyText[tab()] }}</td></tr>
@@ -212,7 +212,7 @@ type Tab = 'UNPAID' | 'OPEN' | 'PAID';
                     </td>
                     <td class="py-2 text-right tabular-nums">{{ l.quantity }}</td>
                     @if (l.status === 'UNPRICED') {
-                      <td colspan="2" class="py-2 text-right text-[#8A4B00] font-semibold">No approved price</td>
+                      <td colspan="2" class="py-2 text-right text-caution font-semibold">No approved price</td>
                     } @else {
                       <td class="py-2 text-right tabular-nums">{{ money(l.unitPrice) }}</td>
                       <td class="py-2 text-right tabular-nums">{{ money(l.lineTotal) }}</td>
@@ -232,7 +232,7 @@ type Tab = 'UNPAID' | 'OPEN' | 'PAID';
             </table>
 
             @if (inv.unpricedLines) {
-              <p class="text-sm text-[#8A4B00]">
+              <p class="text-sm text-caution">
                 {{ inv.unpricedLines === 1 ? 'One charge has' : inv.unpricedLines + ' charges have' }} no approved price, so the invoice cannot be issued.
                 Ask for the price to be approved under Services and prices; issuing again picks it up.
               </p>
@@ -262,7 +262,7 @@ type Tab = 'UNPAID' | 'OPEN' | 'PAID';
             }
 
             @if (inv.deferrals.length) {
-              <ul class="flex flex-col gap-1 text-sm text-[#8A4B00]" aria-label="Deferrals">
+              <ul class="flex flex-col gap-1 text-sm text-caution" aria-label="Deferrals">
                 @for (d of inv.deferrals; track d.id) {
                   <li>Medicines released before payment by {{ d.deferredByName }} {{ when(d.deferredAt) }}: {{ d.reason }}</li>
                 }

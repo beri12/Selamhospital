@@ -29,7 +29,7 @@ const CARD_PRINTERS = ['RECEPTIONIST', 'MEDICAL_RECORDS', 'HOSPITAL_ADMIN'];
     imports: [CommonModule, FormsModule, RouterLink, PatientCardComponent],
     template: `
     @if (mergedFrom()) {
-      <div role="status" class="mb-4 bg-[#FBEEE1] border border-[#EBD3B8] rounded-card px-4 py-3 text-sm text-[#8A4A12]">
+      <div role="status" class="mb-4 bg-warning-soft border border-warning/40 rounded-card px-4 py-3 text-sm text-caution">
         The card that was scanned belongs to a record merged into this one. Use this record.
       </div>
     }

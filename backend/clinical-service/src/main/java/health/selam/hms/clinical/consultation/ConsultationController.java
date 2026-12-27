@@ -6,6 +6,7 @@ import health.selam.hms.clinical.consultation.ConsultationDtos.DiagnosisRequest;
 import health.selam.hms.clinical.consultation.ConsultationDtos.EncounterSummary;
 import health.selam.hms.clinical.consultation.ConsultationDtos.EncounterView;
 import health.selam.hms.clinical.consultation.ConsultationDtos.NoteView;
+import health.selam.hms.clinical.consultation.ConsultationDtos.RecentEncounter;
 import health.selam.hms.clinical.consultation.ConsultationDtos.SaveNoteRequest;
 import health.selam.hms.clinical.consultation.ConsultationDtos.SignRequest;
 import health.selam.hms.clinical.consultation.ConsultationDtos.StartRequest;
@@ -62,6 +63,13 @@ public class ConsultationController {
     @Operation(summary = "A patient's consultations at this facility, newest first")
     public ApiResponse<List<EncounterSummary>> ofPatient(@RequestParam UUID patientId) {
         return ApiResponse.ok(service.ofPatient(patientId));
+    }
+
+    @GetMapping("/mine")
+    @PreAuthorize(DOCTOR)
+    @Operation(summary = "The caller's own latest consultations at this facility: open ones first, then newest")
+    public ApiResponse<List<RecentEncounter>> mine() {
+        return ApiResponse.ok(service.mine());
     }
 
     @GetMapping("/{encounterId}")

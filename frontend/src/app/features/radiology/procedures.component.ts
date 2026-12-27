@@ -28,21 +28,21 @@ const CONTRAST_TEXT: Record<string, string> = { NONE: 'No contrast', OPTIONAL: '
         <a routerLink="/radiology" class="text-sm font-semibold underline">Back to the worklist</a>
       </div>
       @if (error()) {
-        <p role="alert" class="text-sm text-critical bg-[#FBEAE9] border border-[#F0C9C6] rounded-field px-3 py-2">{{ error() }}</p>
+        <p role="alert" class="text-sm text-critical bg-danger-soft border border-danger/30 rounded-field px-3 py-2">{{ error() }}</p>
       }
       @if (saved()) { <p role="status" class="text-sm text-brand-deep">{{ saved() }}</p> }
 
       <section class="bg-white border border-line rounded-card overflow-x-auto" aria-label="Examinations">
         <table class="w-full min-w-[600px] text-sm border-collapse">
           <thead>
-            <tr class="bg-[#F7FAFB] text-left text-[11px] uppercase tracking-wider text-mute">
+            <tr class="bg-canvas text-left text-[11px] uppercase tracking-wider text-mute">
               <th scope="col" class="px-4 py-3">Code</th><th scope="col" class="px-4 py-3">Examination</th>
               <th scope="col" class="px-4 py-3">Modality</th><th scope="col" class="px-4 py-3">Contrast</th><th scope="col" class="px-4 py-3"></th>
             </tr>
           </thead>
           <tbody>
             @for (p of procedures(); track p.id) {
-              <tr class="border-t border-[#EEF3F5]" [class.text-mute]="!p.active">
+              <tr class="border-t border-line" [class.text-mute]="!p.active">
                 <td class="px-4 py-2 font-mono font-semibold">{{ p.code }}</td>
                 <td class="px-4 py-2">{{ p.name }}{{ p.active ? '' : ' (not offered)' }}<div class="text-xs text-mute">{{ p.bodyPart }}{{ p.bodyPart ? ' · ' : '' }}{{ p.durationMinutes }} min</div></td>
                 <td class="px-4 py-2">{{ modality(p.modality) }}</td>

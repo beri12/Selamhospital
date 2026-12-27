@@ -119,6 +119,8 @@ SQL change is refused too:
 
 Reading needs `encounter.document` or `encounter.sign`:
 
+- `GET /api/v1/encounters/mine` returns the signed-in doctor's own last 20 at
+  the facility, unsigned first, without clinical content.
 - `GET /api/v1/encounters/{id}` returns the consultation.
 - `GET /api/v1/encounters?patientId=` returns the patient's last 20
   consultations at this facility, with the primary diagnosis.

@@ -26,6 +26,7 @@ import health.selam.hms.laboratory.orders.LabDtos.IncomingOrder;
 import health.selam.hms.laboratory.orders.LabDtos.OrderView;
 import health.selam.hms.laboratory.orders.LabDtos.ResultValue;
 import health.selam.hms.laboratory.orders.LabDtos.ResultView;
+import health.selam.hms.laboratory.orders.LabDtos.ReviewRow;
 import health.selam.hms.laboratory.orders.LabDtos.SampleView;
 import health.selam.hms.laboratory.orders.LabDtos.WorklistRow;
 import health.selam.hms.laboratory.orders.LabStore.OrderRow;
@@ -184,6 +185,20 @@ public class LabService {
             rows.stream().map(OrderRow::patientId).distinct().forEach(patients::requireVisible);
         }
         return views(rows);
+    }
+
+    @Transactional(readOnly = true)
+    @Audited(action = "LAB_ORDER_READ", resourceType = "lab_order")
+    public List<ReviewRow> toReview() {
+        TenantContext.Principal p = Workplace.require();
+        List<OrderRow> rows = store.toReview(p.organizationId(), p.facilityId(), p.userId(), LIST_LIMIT);
+        Map<UUID, List<ResultView>> results = store.results(rows.stream().map(OrderRow::id).toList(), false);
+        return rows.stream().map(o -> {
+            List<String> flags = results.getOrDefault(o.id(), List.of()).stream().map(ResultView::flag).toList();
+            return new ReviewRow(o.id(), o.patientId(), o.encounterId(), o.testName(), o.priority(), o.releasedAt(),
+                    flags.stream().anyMatch(LabRules::critical),
+                    flags.stream().anyMatch(f -> f != null && !f.equals("NORMAL")));
+        }).toList();
     }
 
     /** What analysers sent for the order's current specimen, for the technician to accept or not. */

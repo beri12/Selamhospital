@@ -66,5 +66,12 @@ public final class ConsultationDtos {
                                    String clinicianName, Instant startedAt, Instant signedAt,
                                    String primaryDiagnosis) {}
 
+    /**
+     * One line of a doctor's own list of consultations. It carries no clinical
+     * content: opening the consultation checks the care relationship again.
+     */
+    public record RecentEncounter(UUID id, UUID patientId, EncounterType encounterType, EncounterStatus status,
+                                  Instant startedAt, Instant signedAt) {}
+
     private ConsultationDtos() {}
 }

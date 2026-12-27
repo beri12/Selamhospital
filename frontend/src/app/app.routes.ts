@@ -3,9 +3,8 @@ import { anonymousOnly, permissionGuard, roleGuard, signedIn } from './core/auth
 import { landingRedirect } from './core/auth/landing.guard';
 
 /**
- * Each role lands where its work is, which is what the role map on the design
- * canvas describes. A receptionist opens on registration, a laboratory
- * technician on the sample worklist.
+ * Everyone lands on the dashboard, which shows their own work and starts with a
+ * button to the screen their role works on (core/auth/landing.ts).
  */
 export const routes: Routes = [
   { path: '', pathMatch: 'full', canActivate: [landingRedirect], children: [] },
@@ -20,6 +19,11 @@ export const routes: Routes = [
     canActivate: [roleGuard('RECEPTIONIST', 'HOSPITAL_ADMIN', 'BRANCH_ADMIN', 'ORG_ADMIN', 'SUPER_ADMIN')],
     loadComponent: () =>
       import('./features/reception/registration.component').then((m) => m.RegistrationComponent)
+  },
+  {
+    path: 'patients',
+    canActivate: [permissionGuard('patient.read')],
+    loadComponent: () => import('./features/patients/patients.component').then((m) => m.PatientsComponent)
   },
   {
     path: 'patients/:id',
@@ -48,6 +52,11 @@ export const routes: Routes = [
     path: 'triage',
     canActivate: [permissionGuard('triage.record')],
     loadComponent: () => import('./features/triage/triage.component').then((m) => m.TriageComponent)
+  },
+  {
+    path: 'consultations',
+    canActivate: [permissionGuard('encounter.sign')],
+    loadComponent: () => import('./features/clinical/consultations.component').then((m) => m.ConsultationsComponent)
   },
   {
     path: 'consultation',
@@ -130,6 +139,11 @@ export const routes: Routes = [
     canActivate: [permissionGuard('facility.manage')],
     loadComponent: () =>
       import('./features/organization/organization-admin.component').then((m) => m.OrganizationAdminComponent)
+  },
+  {
+    path: 'staff',
+    canActivate: [permissionGuard('user.read')],
+    loadComponent: () => import('./features/organization/staff.component').then((m) => m.StaffComponent)
   },
   {
     path: 'catalogue',

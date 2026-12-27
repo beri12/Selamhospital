@@ -4,7 +4,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
-import { landingFor } from '../../core/auth/landing';
+import { DASHBOARD } from '../../core/auth/landing';
 
 type Step = 'credentials' | 'code' | 'new-password';
 
@@ -24,7 +24,7 @@ type Step = 'credentials' | 'code' | 'new-password';
       </h1>
 
       @if (error()) {
-        <p role="alert" class="text-sm text-critical bg-[#FBEAE9] border border-[#F0C9C6] rounded-field px-3 py-2">
+        <p role="alert" class="text-sm text-critical bg-danger-soft border border-danger/30 rounded-field px-3 py-2">
           {{ error() }}
         </p>
       }
@@ -142,7 +142,7 @@ export class SignInComponent {
             this.router.navigateByUrl('/account/authenticator');
             return;
           }
-          this.router.navigateByUrl(target && target.startsWith('/') ? target : landingFor(user.roles));
+          this.router.navigateByUrl(target && target.startsWith('/') ? target : DASHBOARD);
         },
         error: (err: HttpErrorResponse) => {
           this.busy.set(false);

@@ -36,7 +36,7 @@ import { LaboratoryService } from './laboratory.service';
               <span class="font-semibold">{{ o.testName }}</span>
               @if (o.priority !== 'ROUTINE') { <span class="text-xs font-bold">{{ o.priority }}</span> }
               <span class="text-slate">· {{ statusText[o.status] }}{{ o.releasedAt ? ' ' + when(o.releasedAt) : '' }}</span>
-              @if (o.amended) { <span class="text-xs font-bold text-[#8A4B00]">Amended</span> }
+              @if (o.amended) { <span class="text-xs font-bold text-caution">Amended</span> }
               @if (o.status === 'RELEASED' && o.pendingEntry) { <span class="text-xs text-slate">· an amendment is being checked</span> }
             </div>
             @if (o.refusedReason) { <p class="text-critical">{{ o.refusedReason }}</p> }
@@ -44,7 +44,7 @@ import { LaboratoryService } from './laboratory.service';
               <table class="w-full border-collapse">
                 <tbody>
                   @for (r of o.results; track r.id) {
-                    <tr class="border-t border-[#EEF3F5]">
+                    <tr class="border-t border-line">
                       <td class="py-1.5 pr-2">{{ r.analyteName }}</td>
                       <td class="py-1.5 pr-2 tabular-nums font-semibold">
                         {{ r.numericValue ?? r.textValue }} {{ r.unit }}

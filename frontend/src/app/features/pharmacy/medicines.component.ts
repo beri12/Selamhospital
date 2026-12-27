@@ -33,7 +33,7 @@ function blank(): MedicineRequest {
         <a routerLink="/pharmacy" class="text-sm font-semibold underline">Dispensing</a>
       </div>
       @if (error()) {
-        <p role="alert" class="text-sm text-critical bg-[#FBEAE9] border border-[#F0C9C6] rounded-field px-3 py-2">{{ error() }}</p>
+        <p role="alert" class="text-sm text-critical bg-danger-soft border border-danger/30 rounded-field px-3 py-2">{{ error() }}</p>
       }
 
       <form (ngSubmit)="save()" class="bg-white border border-line rounded-card p-4 flex flex-col gap-3" aria-label="Medicine">
@@ -94,7 +94,7 @@ function blank(): MedicineRequest {
       <div class="bg-white border border-line rounded-card overflow-x-auto">
         <table class="w-full min-w-[620px] border-collapse text-sm">
           <thead>
-            <tr class="bg-[#F7FAFB] text-left text-[11px] uppercase tracking-wider text-mute">
+            <tr class="bg-canvas text-left text-[11px] uppercase tracking-wider text-mute">
               <th scope="col" class="px-4 py-3 border-b border-line">Code</th>
               <th scope="col" class="px-4 py-3 border-b border-line">Medicine</th>
               <th scope="col" class="px-4 py-3 border-b border-line">Class</th>
@@ -104,14 +104,14 @@ function blank(): MedicineRequest {
           <tbody>
             @for (m of medicines(); track m.id) {
               <tr class="cursor-pointer" (click)="edit(m)" [class.text-mute]="!m.active">
-                <td class="px-4 py-3 border-b border-[#EEF3F5] font-mono">{{ m.code }}</td>
-                <td class="px-4 py-3 border-b border-[#EEF3F5]">
+                <td class="px-4 py-3 border-b border-line font-mono">{{ m.code }}</td>
+                <td class="px-4 py-3 border-b border-line">
                   <button type="button" class="text-left font-semibold underline-offset-2 hover:underline" (click)="edit(m); $event.stopPropagation()">{{ name(m) }}</button>
                   @if (m.brandName) { <span class="text-mute"> ({{ m.brandName }})</span> }
                   @if (m.controlled) { <span class="ml-1 text-xs font-bold">Controlled</span> }
                 </td>
-                <td class="px-4 py-3 border-b border-[#EEF3F5]">{{ m.drugClass ?? '—' }}</td>
-                <td class="px-4 py-3 border-b border-[#EEF3F5]">{{ m.active ? 'Listed' : 'Not prescribed' }}</td>
+                <td class="px-4 py-3 border-b border-line">{{ m.drugClass ?? '—' }}</td>
+                <td class="px-4 py-3 border-b border-line">{{ m.active ? 'Listed' : 'Not prescribed' }}</td>
               </tr>
             } @empty {
               <tr><td colspan="4" class="px-5 py-12 text-center text-sm text-slate">No medicines listed yet.</td></tr>

@@ -117,6 +117,14 @@ public class LabStore {
                         releasedSince == null ? null : Timestamp.from(releasedSince)));
     }
 
+    /** Released results of one doctor's orders, not reviewed since they were released or amended. */
+    public List<OrderRow> toReview(UUID org, UUID facility, UUID clinicianId, int limit) {
+        return orders("o.organization_id = :org AND o.facility_id = :facility AND o.ordering_clinician_id = :by "
+                        + "AND o.released_at IS NOT NULL AND (o.reviewed_at IS NULL OR o.reviewed_at < o.released_at)",
+                "CASE o.priority WHEN 'STAT' THEN 0 WHEN 'URGENT' THEN 1 ELSE 2 END, o.released_at LIMIT " + limit,
+                scope(org, facility).addValue("by", clinicianId));
+    }
+
     public void setStatus(UUID id, String status) {
         jdbc.update("UPDATE lab_orders SET status = :s WHERE id = :id",
                 new MapSqlParameterSource("id", id).addValue("s", status));
