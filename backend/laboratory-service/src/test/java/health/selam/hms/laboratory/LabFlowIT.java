@@ -72,12 +72,12 @@ class LabFlowIT extends LabIT {
                 .containsExactly(stat.toString(), id.toString());
         assertThat(get("/api/v1/lab/worklist?stage=verify", nurse).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
 
-        JsonNode collected = data(post("/api/v1/lab/orders/" + id + "/collect", nurse, null));
-        String barcode = collected.at("/samples/0/barcode").asText();
+        JsonNode collected = data(collect(id, nurse));
+        String barcode = collected.at("/0/barcode").asText();
         assertThat(barcode).startsWith("BOLE2701040001").hasSize(15);
         assertThat(LabRules.barcodeValid(barcode)).isTrue();
-        assertThat(collected.at("/samples/0/collectedByName").asText()).isEqualTo("Tigist Alemu");
-        assertThat(code(post("/api/v1/lab/orders/" + id + "/collect", nurse, null))).isEqualTo("NOT_AWAITING_COLLECTION");
+        assertThat(collected.at("/0/collectedByName").asText()).isEqualTo("Tigist Alemu");
+        assertThat(code(collect(id, nurse))).isEqualTo("NOT_AWAITING_COLLECTION");
 
         // A mistyped number is caught by the check digit, not taken for another specimen.
         String mistyped = barcode.substring(0, 13) + (char) ('0' + (barcode.charAt(13) - '0' + 1) % 10) + barcode.charAt(14);
@@ -234,7 +234,7 @@ class LabFlowIT extends LabIT {
         assertThat(refused.get("refusedReason").asText()).contains("no test with the code NOPE");
         assertThat(data(get("/api/v1/lab/orders/" + inactive, doctor)).get("refusedReason").asText())
                 .isEqualTo("ESR is not offered at present.");
-        assertThat(code(post("/api/v1/lab/orders/" + unknown + "/collect", nurse, null))).isEqualTo("NOT_AWAITING_COLLECTION");
+        assertThat(code(collect(unknown, nurse))).isEqualTo("NOT_AWAITING_COLLECTION");
 
         // The same clinical order delivered twice makes one laboratory order.
         UUID clinical = UUID.randomUUID();
@@ -253,11 +253,11 @@ class LabFlowIT extends LabIT {
         String old1 = rejected.at("/samples/0/barcode").asText();
         assertThat(rejected.at("/samples/0/status").asText()).isEqualTo("REJECTED");
         assertThat(code(post("/api/v1/lab/specimens/receive", tech, Map.of("barcode", old1)))).isEqualTo("SPECIMEN_REJECTED");
-        JsonNode again = data(post("/api/v1/lab/orders/" + id + "/collect", nurse, null));
-        assertThat(again.at("/samples/1/barcode").asText()).startsWith("BOLE2701040002");
+        JsonNode again = data(collect(id, nurse));
+        assertThat(again.at("/0/barcode").asText()).startsWith("BOLE2701040002");
 
         // A patient of unknown sex and age gets no range: the value is stored without a flag.
-        data(post("/api/v1/lab/specimens/receive", tech, Map.of("barcode", again.at("/samples/1/barcode").asText())));
+        data(post("/api/v1/lab/specimens/receive", tech, Map.of("barcode", again.at("/0/barcode").asText())));
         JsonNode unflagged = data(post("/api/v1/lab/orders/" + id + "/results", tech, results("5", "x", null, null)));
         assertThat(unflagged.at("/results/0/flag").isNull()).isTrue();
         assertThat(unflagged.at("/results/0/rangeLabel").isNull()).isTrue();
@@ -270,7 +270,7 @@ class LabFlowIT extends LabIT {
         UUID id = received(PATIENTS.patient("ACTIVE", "FEMALE", 40), "HB");
         assertThat(get("/api/v1/lab/orders/" + id, piassaTech).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
         assertThat(data(get("/api/v1/lab/worklist?stage=enter", piassaTech))).isEmpty();
-        assertThat(code(post("/api/v1/lab/orders/" + id + "/collect", piassaTech, null))).isEqualTo("LAB_ORDER_NOT_FOUND");
+        assertThat(code(collect(id, piassaTech))).isEqualTo("LAB_ORDER_NOT_FOUND");
         assertThat(get("/api/v1/lab/worklist?stage=enter", doctor).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
         assertThat(code(get("/api/v1/lab/worklist?stage=everything", tech))).isEqualTo("UNKNOWN_STAGE");
 

@@ -20,6 +20,13 @@ describe('Code 128', () => {
     expect(symbols[symbols.length - 1]).toBe(106);
   });
 
+  it('packs the digits of a specimen barcode two to a symbol', () => {
+    const symbols = code128Symbols('BOLE27010400015', true);
+    expect(symbols.slice(0, -2)).toEqual([104, 34, 47, 44, 37, 18, 99, 70, 10, 40, 0, 15]);
+    expect(symbols.at(-2)).toBe([34, 47, 44, 37, 18, 99, 70, 10, 40, 0, 15].reduce((s, v, i) => s + v * (i + 1), 104) % 103);
+    expect(code128Symbols('PJJ123C', true)).toEqual(code128Symbols('PJJ123C'));
+  });
+
   it('lays out a card number with quiet zones', () => {
     const text = 'SLM-7K2Q-9MXD-4';
     const widths = code128Widths(text);

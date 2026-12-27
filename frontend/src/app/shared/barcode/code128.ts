@@ -22,28 +22,39 @@ const PATTERNS = [
 ];
 const START_B = 104;
 const STOP = 106;
+const SWITCH_TO_C = 99;
 
 export const CODE128_PATTERNS: readonly string[] = PATTERNS;
 
-/** The symbol values for a text: start B, the characters, the check symbol, stop. */
-export function code128Symbols(text: string): number[] {
+/**
+ * The symbol values for a text: start B, the characters, the check symbol, stop.
+ * Compact packs a trailing run of digits two to a symbol (code set C), for a
+ * small label; every Code 128 reader reads both.
+ */
+export function code128Symbols(text: string, compact = false): number[] {
   if (text.length === 0) {
     throw new Error('Nothing to encode');
   }
-  const values = [...text].map((ch) => {
+  const digits = compact ? /\d*$/.exec(text)![0].length : 0;
+  const packed = digits >= 4 ? digits - (digits % 2) : 0;
+  const pairs = text.slice(text.length - packed).match(/\d\d/g) ?? [];
+  const values = [...text.slice(0, text.length - packed)].map((ch) => {
     const code = ch.charCodeAt(0);
     if (code < 32 || code > 126) {
       throw new Error(`Code 128 B cannot encode ${JSON.stringify(ch)}`);
     }
     return code - 32;
   });
+  if (packed) {
+    values.push(SWITCH_TO_C, ...pairs.map(Number));
+  }
   const check = values.reduce((sum, v, i) => sum + v * (i + 1), START_B) % 103;
   return [START_B, ...values, check, STOP];
 }
 
 /** Bar and space widths, in modules, from the first bar to the last. */
-export function code128Widths(text: string): number[] {
-  return code128Symbols(text).flatMap((s) => [...PATTERNS[s]].map(Number));
+export function code128Widths(text: string, compact = false): number[] {
+  return code128Symbols(text, compact).flatMap((s) => [...PATTERNS[s]].map(Number));
 }
 
 export interface Bars {
@@ -53,8 +64,8 @@ export interface Bars {
   bars: Array<[number, number]>;
 }
 
-export function code128Bars(text: string, quietZone = 10): Bars {
-  const widths = code128Widths(text);
+export function code128Bars(text: string, quietZone = 10, compact = false): Bars {
+  const widths = code128Widths(text, compact);
   const bars: Array<[number, number]> = [];
   let x = quietZone;
   widths.forEach((w, i) => {
@@ -67,7 +78,7 @@ export function code128Bars(text: string, quietZone = 10): Bars {
 }
 
 /** One SVG path with a rectangle per bar, for a viewBox of modules wide by `height` tall. */
-export function code128Path(text: string, height: number, quietZone = 10): { modules: number; d: string } {
-  const { modules, bars } = code128Bars(text, quietZone);
+export function code128Path(text: string, height: number, quietZone = 10, compact = false): { modules: number; d: string } {
+  const { modules, bars } = code128Bars(text, quietZone, compact);
   return { modules, d: bars.map(([x, w]) => `M${x} 0h${w}v${height}h${-w}z`).join('') };
 }

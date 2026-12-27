@@ -1,5 +1,6 @@
 package health.selam.hms.laboratory.orders;
 
+import health.selam.hms.laboratory.collection.CollectionDtos.ProblemView;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.NotBlank;
@@ -29,7 +30,11 @@ public final class LabDtos {
         }
     }
 
-    public record ReceiveRequest(@NotBlank @Size(max = 100) String barcode) {}
+    /** How a specimen looked when the laboratory received it. */
+    public enum SpecimenCondition { GOOD, HAEMOLYSED, CLOTTED, LIPAEMIC, ICTERIC, LOW_VOLUME, LEAKING, OTHER }
+
+    public record ReceiveRequest(@NotBlank @Size(max = 100) String barcode, SpecimenCondition condition,
+                                 @Size(max = 255) String conditionNote) {}
 
     public record RejectRequest(@NotBlank @Size(max = 255) String reason) {}
 
@@ -57,7 +62,9 @@ public final class LabDtos {
 
     public record SampleView(UUID id, String barcode, String specimenType, String status, Instant collectedAt,
                              String collectedByName, Instant receivedAt, String receivedByName,
-                             String rejectionReason, Instant rejectedAt) {}
+                             String rejectionReason, Instant rejectedAt, String identityConfirmedBy,
+                             String identityConfirmedByName, String identityChecks, String condition,
+                             String conditionNote) {}
 
     public record ResultView(UUID id, UUID entryId, String analyteCode, String analyteName, BigDecimal numericValue,
                              String textValue, String unit, BigDecimal referenceLow, BigDecimal referenceHigh,
@@ -72,7 +79,8 @@ public final class LabDtos {
                             Instant releasedAt, boolean amended, boolean awaitingReview, String reviewedByName,
                             Instant reviewedAt, boolean pendingEntry, boolean criticalPending,
                             List<SampleView> samples, List<ResultView> results, String clinicalIndication,
-                            String instructions, String container, String collectionInstructions) {}
+                            String instructions, String container, String collectionInstructions,
+                            List<ProblemView> collectionProblems) {}
 
     public record WorklistRow(UUID id, UUID patientId, UUID encounterId, String testCode, String testName,
                               String specimenType, String priority, String status, Instant orderedAt,

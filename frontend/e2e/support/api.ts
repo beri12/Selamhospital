@@ -91,6 +91,13 @@ export async function registerPatient(token: string, facilityId: string, p: Pati
   return { id: created.id, fullName: `${p.first} ${p.father} ${p.grandfather}` };
 }
 
+/** Collects one laboratory order's specimen, with the identity check answered by name and date of birth. */
+export async function collectSpecimen(token: string, patientId: string, orderId: string, dateOfBirth: string): Promise<string> {
+  const [taken] = await ok<any[]>('POST', '/api/v1/lab/collection', token, { patientId, orderIds: [orderId],
+    identity: { nameConfirmed: true, confirmedBy: 'PATIENT', dateOfBirth } });
+  return taken.barcode;
+}
+
 /**
  * The patient checks in at the clinic with a walk-in ticket, then the doctor
  * opens the consultation for it. The clinical service learns of the ticket

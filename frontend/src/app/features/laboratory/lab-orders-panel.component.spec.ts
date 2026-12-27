@@ -19,7 +19,7 @@ function released(over: Partial<LabOrder> = {}): LabOrder {
     testName: 'Haemoglobin', specimenType: 'EDTA whole blood', priority: 'ROUTINE', status: 'RELEASED',
     refusedReason: null, orderedAt: '2027-01-04T06:00:00Z', orderingClinicianName: 'Dr Dawit Haile',
     releasedAt: '2027-01-04T07:00:00Z', amended: false, awaitingReview: true, reviewedByName: null, reviewedAt: null,
-    pendingEntry: false, criticalPending: false, samples: [], clinicalIndication: null, instructions: null, container: null, collectionInstructions: null,
+    pendingEntry: false, criticalPending: false, samples: [], collectionProblems: [], clinicalIndication: null, instructions: null, container: null, collectionInstructions: null,
     results: [{ id: 'r1', entryId: 'x1', analyteCode: 'HGB', analyteName: 'Haemoglobin', numericValue: 6.5, textValue: null,
       unit: 'g/dL', referenceLow: 13.5, referenceHigh: 17.5, rangeLabel: 'Male, 18 years and over', flag: 'PANIC_LOW',
       status: 'VERIFIED', enteredByName: 'Lemlem', enteredAt: '2027-01-04T06:50:00Z', verifiedByName: 'Yonas',

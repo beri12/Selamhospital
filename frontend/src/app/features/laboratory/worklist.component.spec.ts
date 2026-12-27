@@ -20,7 +20,8 @@ function order(over: Partial<LabOrder> = {}): LabOrder {
     awaitingReview: false, reviewedByName: null, reviewedAt: null, pendingEntry: false, criticalPending: false,
     clinicalIndication: null, instructions: null, container: null, collectionInstructions: null, samples: [{ id: 's1', barcode: 'BOLE27010400015', specimenType: 'EDTA whole blood', status: 'RECEIVED',
       collectedAt: '2027-01-04T06:10:00Z', collectedByName: 'Tigist', receivedAt: '2027-01-04T06:20:00Z',
-      receivedByName: 'Dawit', rejectionReason: null, rejectedAt: null }],
+      receivedByName: 'Dawit', rejectionReason: null, rejectedAt: null, identityConfirmedBy: 'PATIENT', identityConfirmedByName: null, identityChecks: 'CARD',
+      condition: 'GOOD', conditionNote: null }], collectionProblems: [],
     results: [], ...over
   };
 }
@@ -44,7 +45,7 @@ const button = (el: HTMLElement, text: string) =>
 describe('WorklistComponent', () => {
   it('shows a nurse only collection', () => {
     const { backend, el, fixture } = setUp(['lab.collect']);
-    backend.expectOne('/api/v1/lab/worklist?stage=collect').flush({ success: true, data: [] });
+    backend.expectOne('/api/v1/lab/collection').flush({ success: true, data: { waiting: [], collected: [] } });
     fixture.detectChanges();
     expect(tabs(el)).toEqual(['To collect']);
     backend.verify();
@@ -52,14 +53,15 @@ describe('WorklistComponent', () => {
 
   it('receives a scanned specimen and opens it for results', () => {
     const { backend, el, fixture, c } = setUp(['lab.collect', 'lab.process']);
-    backend.expectOne('/api/v1/lab/worklist?stage=collect').flush({ success: true, data: [] });
+    backend.expectOne('/api/v1/lab/collection').flush({ success: true, data: { waiting: [], collected: [] } });
     c.setStage('receive');
     backend.expectOne('/api/v1/lab/worklist?stage=receive').flush({ success: true, data: [] });
     fixture.detectChanges();
     c.barcode = ' BOLE27010400015 ';
+    c.condition = 'HAEMOLYSED';
     c.scan();
     const receive = backend.expectOne('/api/v1/lab/specimens/receive');
-    expect(receive.request.body).toEqual({ barcode: 'BOLE27010400015' });
+    expect(receive.request.body).toEqual({ barcode: 'BOLE27010400015', condition: 'HAEMOLYSED', conditionNote: null });
     receive.flush({ success: true, data: order() });
     backend.expectOne('/api/v1/patients/summaries').flush({ success: true, data: [{ id: 'p1', restricted: false, fullName: 'Yonas Bekele' }] });
     backend.expectOne('/api/v1/lab/orders/l1/analyser-readings').flush({ success: true, data: { readings: [], unmappedCodes: [] } });
@@ -67,6 +69,8 @@ describe('WorklistComponent', () => {
     backend.expectOne('/api/v1/lab/worklist?stage=receive').flush({ success: true, data: [] });
     fixture.detectChanges();
     expect(c.barcode).toBe('');
+    expect(c.condition).toBe('GOOD');
+    expect(el.textContent).toContain('Identity checked by name and card, with the patient');
     expect(el.textContent).toContain('Enter results');
     expect(button(el, 'Save results')!.disabled).toBe(true);
     backend.verify();

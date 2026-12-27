@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { connect } from 'node:net';
 import { join } from 'node:path';
 import { test } from '@playwright/test';
-import { api, consult, eventually, login, ok, registerPatient, unique } from './support/api';
+import { api, collectSpecimen, consult, eventually, login, ok, registerPatient, unique } from './support/api';
 import { expect, go, signIn } from './support/session';
 import { STAFF, world } from './support/world';
 
@@ -50,8 +50,7 @@ test('register an analyser, receive its results, accept, verify and release them
     { orderType: 'LABORATORY', itemCode: 'CBC', itemName: 'Complete blood count', priority: 'ROUTINE', instructions: null });
   const order = await eventually('the order reaches the laboratory', async () =>
     (await api('GET', '/api/v1/lab/orders?encounterId=' + encounter.id, doctorToken)).json!.data[0]);
-  const collected = await ok('POST', `/api/v1/lab/orders/${order.id}/collect`, await login(STAFF.nurse.username), {});
-  const barcode = collected.samples[0].barcode;
+  const barcode = await collectSpecimen(await login(STAFF.nurse.username), patient.id, order.id, '1990-03-08');
   await ok('POST', '/api/v1/lab/specimens/receive', await login(STAFF.labTech.username), { barcode });
 
   // Nobody has registered it yet, so it is refused.

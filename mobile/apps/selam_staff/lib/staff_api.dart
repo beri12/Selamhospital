@@ -168,7 +168,16 @@ class StaffApi {
 
   Future<Named> labWork(String stage) => _named(_list('/api/v1/lab/worklist', <String, dynamic>{'stage': stage}));
   Future<Json> labOrder(String id) => _one('/api/v1/lab/orders/$id');
-  Future<void> collect(String id) => _do('/api/v1/lab/orders/$id/collect');
+  /// Records one order's specimen after the identity check, which the
+  /// laboratory service compares with the patient's record.
+  Future<void> collect(String id, String patientId, Map<String, dynamic> identity) => _do(
+        '/api/v1/lab/collection',
+        <String, dynamic>{'patientId': patientId, 'orderIds': <String>[id], 'identity': identity},
+      );
+  Future<void> collectionProblem(String id, String reason, String? note) => _do(
+        '/api/v1/lab/collection/problems',
+        <String, dynamic>{'orderIds': <String>[id], 'reason': reason, 'note': note},
+      );
   Future<void> receive(String barcode) =>
       _do('/api/v1/lab/specimens/receive', <String, dynamic>{'barcode': barcode});
   Future<void> criticalCall(String id, String calledTo) =>

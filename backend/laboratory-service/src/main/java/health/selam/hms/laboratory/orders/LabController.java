@@ -72,16 +72,10 @@ public class LabController {
         return ApiResponse.ok(service.analyserReadings(id));
     }
 
-    @PostMapping("/orders/{id}/collect")
-    @PreAuthorize("hasAuthority('PERM_lab.collect')")
-    public ApiResponse<OrderView> collect(@PathVariable UUID id) {
-        return ApiResponse.ok(service.collect(id), "Specimen collected");
-    }
-
     @PostMapping("/specimens/receive")
     @PreAuthorize(PROCESS)
     public ApiResponse<OrderView> receive(@Valid @RequestBody ReceiveRequest request) {
-        return ApiResponse.ok(service.receiveSpecimen(request.barcode()), "Specimen received");
+        return ApiResponse.ok(service.receiveSpecimen(request), "Specimen received");
     }
 
     @PostMapping("/orders/{id}/reject-specimen")

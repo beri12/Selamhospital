@@ -81,8 +81,14 @@ public class PatientDirectory {
 
     /** As requireActive, with the name, date of birth and the MRN at the given facility. */
     public PatientDemographics requireActiveDemographics(UUID patientId, UUID facilityId) {
+        PatientDemographics who = requireVisibleDemographics(patientId, facilityId);
+        refuseUnlessActive(who.status());
+        return who;
+    }
+
+    /** As requireVisible, with the name, date of birth and the MRN at the given facility. */
+    public PatientDemographics requireVisibleDemographics(UUID patientId, UUID facilityId) {
         JsonNode data = fetch(patientId);
-        refuseUnlessActive(data.path("status").asText(null));
         String mrn = mrn(data, facilityId);
         String dob = data.path("dateOfBirth").asText(null);
         return new PatientDemographics(patientId, data.path("status").asText(null), data.path("firstName").asText(null),
@@ -93,6 +99,33 @@ public class PatientDirectory {
     /** The medical record number at the given facility of a patient this user may open, whatever the record's state. */
     public Optional<String> visibleMrn(UUID patientId, UUID facilityId) {
         return Optional.ofNullable(mrn(fetch(patientId), facilityId));
+    }
+
+    /** The patient a card or record number belongs to; for a merged record, the surviving one. */
+    public UUID lookup(String identifier) {
+        JsonNode found;
+        try {
+            found = http.get().uri("/api/v1/patients/lookup?identifier={i}", identifier)
+                    .header("Authorization", "Bearer " + bearer())
+                    .retrieve().body(JsonNode.class);
+        } catch (RestClientResponseException e) {
+            HttpStatus status = HttpStatus.resolve(e.getStatusCode().value());
+            if (status == HttpStatus.NOT_FOUND || status == HttpStatus.BAD_REQUEST) {
+                throw new DomainException("CARD_NOT_RECOGNISED",
+                        "No patient has that card number. Scan it again, or check what was typed.",
+                        HttpStatus.BAD_REQUEST);
+            }
+            if (status == HttpStatus.FORBIDDEN) {
+                throw new AccessDeniedDomainException("This card belongs to a patient of another branch.");
+            }
+            throw unavailable(e);
+        } catch (ResourceAccessException e) {
+            throw unavailable(e);
+        }
+        if (found == null || !found.path("data").hasNonNull("id")) {
+            throw unavailable(new IllegalStateException("Empty answer from the patient service"));
+        }
+        return UUID.fromString(found.path("data").path("id").asText());
     }
 
     private static String mrn(JsonNode data, UUID facilityId) {

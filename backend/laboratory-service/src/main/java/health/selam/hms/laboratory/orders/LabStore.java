@@ -153,14 +153,19 @@ public class LabStore {
                 RETURNING last_value""", new MapSqlParameterSource("f", facility).addValue("d", day), Integer.class);
     }
 
-    public void insertSample(UUID id, OrderRow o, String barcode, UUID by, String byName, Instant at) {
+    public void insertSample(UUID id, OrderRow o, String barcode, UUID by, String byName, Instant at,
+                             String confirmedBy, String confirmedByName, String identityChecks) {
         jdbc.update("""
                 INSERT INTO lab_samples (id, lab_order_id, organization_id, facility_id, barcode, sample_type,
-                    collected_at, collected_by, collected_by_name, status)
-                VALUES (:id, :order, :org, :facility, :barcode, :type, :at, :by, :name, 'COLLECTED')""",
+                    collected_at, collected_by, collected_by_name, status, identity_confirmed_by,
+                    identity_confirmed_by_name, identity_checks)
+                VALUES (:id, :order, :org, :facility, :barcode, :type, :at, :by, :name, 'COLLECTED', :confirmedBy,
+                    :confirmedByName, :checks)""",
                 new MapSqlParameterSource("id", id).addValue("order", o.id()).addValue("org", o.organizationId())
                         .addValue("facility", o.facilityId()).addValue("barcode", barcode)
                         .addValue("type", o.specimenType()).addValue("at", Timestamp.from(at)).addValue("by", by)
+                        .addValue("confirmedBy", confirmedBy).addValue("confirmedByName", confirmedByName)
+                        .addValue("checks", identityChecks)
                         .addValue("name", byName));
     }
 
@@ -179,11 +184,12 @@ public class LabStore {
                 new MapSqlParameterSource("order", orderId), (rs, i) -> sample(rs)).stream().findFirst();
     }
 
-    public void receiveSample(UUID id, UUID by, String byName, Instant at) {
+    public void receiveSample(UUID id, UUID by, String byName, Instant at, String condition, String note) {
         jdbc.update("""
                 UPDATE lab_samples SET status = 'RECEIVED', received_at = :at, received_by = :by,
-                    received_by_name = :name WHERE id = :id""",
-                new MapSqlParameterSource("id", id).addValue("at", Timestamp.from(at)).addValue("by", by)
+                    received_by_name = :name, condition = :condition, condition_note = :note WHERE id = :id""",
+                new MapSqlParameterSource("id", id).addValue("condition", condition).addValue("note", note)
+                        .addValue("at", Timestamp.from(at)).addValue("by", by)
                         .addValue("name", byName));
     }
 
@@ -207,7 +213,9 @@ public class LabStore {
                                     rs.getString("sample_type"), rs.getString("status"), instant(rs, "collected_at"),
                                     rs.getString("collected_by_name"), instant(rs, "received_at"),
                                     rs.getString("received_by_name"), rs.getString("rejection_reason"),
-                                    instant(rs, "rejected_at")));
+                                    instant(rs, "rejected_at"), rs.getString("identity_confirmed_by"),
+                                    rs.getString("identity_confirmed_by_name"), rs.getString("identity_checks"),
+                                    rs.getString("condition"), rs.getString("condition_note")));
                 });
         return out;
     }

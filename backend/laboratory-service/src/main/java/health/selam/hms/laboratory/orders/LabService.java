@@ -5,8 +5,6 @@ import health.selam.hms.common.error.AccessDeniedDomainException;
 import health.selam.hms.common.error.ConflictException;
 import health.selam.hms.common.error.DomainException;
 import health.selam.hms.common.error.NotFoundException;
-import health.selam.hms.common.facility.FacilityReference;
-import health.selam.hms.common.facility.FacilityReferences;
 import health.selam.hms.common.outbox.OutboxRecorder;
 import health.selam.hms.common.patient.PatientDirectory;
 import health.selam.hms.common.patient.PatientDirectory.PatientFacts;
@@ -21,14 +19,18 @@ import health.selam.hms.laboratory.catalogue.CatalogueDtos.AnalyteView;
 import health.selam.hms.laboratory.catalogue.CatalogueDtos.TestView;
 import health.selam.hms.laboratory.catalogue.CatalogueStore;
 import health.selam.hms.laboratory.catalogue.CatalogueStore.Collecting;
+import health.selam.hms.laboratory.collection.CollectionDtos.ProblemView;
+import health.selam.hms.laboratory.collection.CollectionStore;
 import health.selam.hms.laboratory.orders.LabDtos.CriticalCallRequest;
 import health.selam.hms.laboratory.orders.LabDtos.EnterResultsRequest;
 import health.selam.hms.laboratory.orders.LabDtos.IncomingOrder;
 import health.selam.hms.laboratory.orders.LabDtos.OrderView;
+import health.selam.hms.laboratory.orders.LabDtos.ReceiveRequest;
 import health.selam.hms.laboratory.orders.LabDtos.ResultValue;
 import health.selam.hms.laboratory.orders.LabDtos.ResultView;
 import health.selam.hms.laboratory.orders.LabDtos.ReviewRow;
 import health.selam.hms.laboratory.orders.LabDtos.SampleView;
+import health.selam.hms.laboratory.orders.LabDtos.SpecimenCondition;
 import health.selam.hms.laboratory.orders.LabDtos.WorklistRow;
 import health.selam.hms.laboratory.orders.LabStore.OrderRow;
 import health.selam.hms.laboratory.orders.LabStore.ResultRow;
@@ -37,10 +39,6 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.time.LocalDate;
-import java.time.ZoneId;
-import java.time.ZoneOffset;
-import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -48,7 +46,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import org.slf4j.Logger;
@@ -71,7 +68,6 @@ public class LabService {
 
     public static final String AGGREGATE = "laboratory";
     private static final Logger log = LoggerFactory.getLogger(LabService.class);
-    private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("yyMMdd");
     private static final BigDecimal LARGEST = new BigDecimal("9999999999.9999");
     private static final int LIST_LIMIT = 200;
 
@@ -79,20 +75,20 @@ public class LabService {
     private final CatalogueStore catalogue;
     private final AnalyserService analysers;
     private final AnalyserStore analyserStore;
+    private final CollectionStore collection;
     private final PatientDirectory patients;
-    private final FacilityReferences facilities;
     private final OutboxRecorder outbox;
     private final Clock clock;
 
     public LabService(LabStore store, CatalogueStore catalogue, AnalyserService analysers,
-                      AnalyserStore analyserStore, PatientDirectory patients, FacilityReferences facilities,
+                      AnalyserStore analyserStore, CollectionStore collection, PatientDirectory patients,
                       OutboxRecorder outbox, Clock clock) {
         this.store = store;
         this.catalogue = catalogue;
         this.analysers = analysers;
         this.analyserStore = analyserStore;
+        this.collection = collection;
         this.patients = patients;
-        this.facilities = facilities;
         this.outbox = outbox;
         this.clock = clock;
     }
@@ -220,32 +216,10 @@ public class LabService {
     // Specimens
 
     @Transactional
-    @Audited(action = "LAB_SPECIMEN_COLLECT", resourceType = "lab_order")
-    public OrderView collect(UUID id) {
-        TenantContext.Principal p = Workplace.require();
-        OrderRow o = store.lock(p.organizationId(), p.facilityId(), id).orElseThrow(LabService::notFound);
-        if (!o.status().equals("AWAITING_COLLECTION")) {
-            throw new ConflictException("NOT_AWAITING_COLLECTION", o.status().equals("REFUSED")
-                    ? "The laboratory cannot do this order: " + o.refusedReason()
-                    : "A specimen has already been collected for this order.");
-        }
-        patients.requireActive(o.patientId());
-        FacilityReference f = facilities.requireOpen(p.organizationId(), p.facilityId(),
-                "Specimens cannot be collected there.");
-        ZoneId zone = f.timeZone() == null ? ZoneOffset.UTC : ZoneId.of(f.timeZone());
-        Instant at = now();
-        LocalDate day = at.atZone(zone).toLocalDate();
-        String barcode = LabRules.barcode(f.code(), DAY.format(day), store.nextBarcodeSequence(f.facilityId(), day));
-        store.insertSample(UUID.randomUUID(), o, barcode, p.userId(), Workplace.signedInName(), at);
-        store.setStatus(o.id(), "COLLECTED");
-        return reread(p, id);
-    }
-
-    @Transactional
     @Audited(action = "LAB_SPECIMEN_RECEIVE", resourceType = "lab_order")
-    public OrderView receiveSpecimen(String scanned) {
+    public OrderView receiveSpecimen(ReceiveRequest r) {
         TenantContext.Principal p = Workplace.require();
-        String barcode = scanned.strip().toUpperCase();
+        String barcode = r.barcode().strip().toUpperCase();
         if (!LabRules.barcodeValid(barcode)) {
             throw new DomainException("BARCODE_MISTYPED", "That barcode's check digit does not match. "
                     + "Scan it again, or check the number on the label.", HttpStatus.BAD_REQUEST);
@@ -260,7 +234,12 @@ public class LabService {
         if (sample.status().equals("RECEIVED")) {
             throw new ConflictException("SPECIMEN_ALREADY_RECEIVED", "This specimen has already been received.");
         }
-        store.receiveSample(sample.id(), p.userId(), Workplace.signedInName(), now());
+        String note = blankToNull(r.conditionNote());
+        if (r.condition() == SpecimenCondition.OTHER && note == null) {
+            throw invalid("CONDITION_NOTE_REQUIRED", "Write what is wrong with the specimen.");
+        }
+        store.receiveSample(sample.id(), p.userId(), Workplace.signedInName(), now(),
+                r.condition() == null ? null : r.condition().name(), note);
         store.setStatus(o.id(), "RECEIVED");
         return reread(p, o.id());
     }
@@ -469,6 +448,7 @@ public class LabService {
         List<UUID> ids = rows.stream().map(OrderRow::id).toList();
         Map<UUID, List<SampleView>> samples = store.samples(ids);
         Map<UUID, List<ResultView>> results = store.results(ids, true);
+        Map<UUID, List<ProblemView>> problems = collection.problems(ids);
         Map<UUID, Collecting> collecting = catalogue.collecting(rows.stream().map(OrderRow::testId)
                 .filter(Objects::nonNull).toList());
         return rows.stream().map(o -> {
@@ -483,7 +463,7 @@ public class LabService {
                     o.awaitingReview(), o.reviewedByName(), o.reviewedAt(), !pending.isEmpty(),
                     pending.stream().anyMatch(x -> LabRules.critical(x.flag()) && x.criticalCalledAt() == null),
                     samples.getOrDefault(o.id(), List.of()), shown, o.clinicalIndication(), o.instructions(),
-                    how.container(), how.instructions());
+                    how.container(), how.instructions(), problems.getOrDefault(o.id(), List.of()));
         }).toList();
     }
 

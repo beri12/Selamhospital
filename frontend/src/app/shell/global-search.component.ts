@@ -37,7 +37,7 @@ const CARD = /^SLM-?[0-9A-Z]{4,}(-?[0-9A-Z]+)*$/i;
       <label class="sr-only" for="global-search">{{ readsPatients ? 'Search, or scan or type a card number' : 'Search' }}</label>
       <selam-icon name="search" [size]="17" class="absolute left-3.5 top-1/2 -translate-y-1/2 text-mute pointer-events-none" />
       <input #field id="global-search" name="search" type="text" autocomplete="off" spellcheck="false" role="combobox" aria-autocomplete="list"
-             [attr.aria-expanded]="open()" aria-controls="search-results" [attr.aria-activedescendant]="open() && active() >= 0 ? 'hit-' + active() : null"
+             [attr.aria-expanded]="open()" aria-controls="search-results" [attr.aria-activedescendant]="open() && current() >= 0 ? 'hit-' + current() : null"
              [ngModel]="term()" (ngModelChange)="type($event)" (focus)="focus()" (keydown)="keys($event)"
              [placeholder]="readsPatients ? 'Search patients, tests, results or scan a card' : readsTests ? 'Search tests and modules' : 'Search'"
              class="w-full min-h-[42px] pl-10 pr-16 rounded-xl border border-line text-[13px] placeholder:text-mute hover:border-brand/40" />
@@ -58,10 +58,10 @@ const CARD = /^SLM-?[0-9A-Z]{4,}(-?[0-9A-Z]+)*$/i;
             @if (g.hits.length) {
               <li role="presentation" class="px-4 pt-2 pb-1 text-[11px] font-semibold uppercase tracking-wide text-mute">{{ g.name }}</li>
               @for (h of g.hits; track h.key) {
-                <li role="option" [id]="'hit-' + indexOf(h)" [attr.aria-selected]="indexOf(h) === active()" tabindex="-1"
+                <li role="option" [id]="'hit-' + indexOf(h)" [attr.aria-selected]="indexOf(h) === current()" tabindex="-1"
                     (mousedown)="$event.preventDefault()" (click)="go(h)" (mousemove)="active.set(indexOf(h))"
                     class="mx-1.5 px-2.5 py-2 rounded-control flex items-center gap-3 cursor-pointer"
-                    [class.bg-brand-soft]="indexOf(h) === active()">
+                    [class.bg-brand-soft]="indexOf(h) === current()">
                   <span class="w-8 h-8 rounded-lg bg-brand-soft text-brand-deep flex items-center justify-center shrink-0"><selam-icon [name]="h.icon" [size]="16" /></span>
                   <span class="min-w-0 flex flex-col leading-tight">
                     <span class="text-[13px] font-semibold text-ink truncate">{{ h.title }}</span>
@@ -99,6 +99,8 @@ export class GlobalSearchComponent {
   readonly term = signal('');
   readonly focused = signal(false);
   readonly active = signal(-1);
+  /** What Enter opens: the place moved to, or the first result. */
+  readonly current = computed(() => Math.min(Math.max(this.active(), 0), this.hits().length - 1));
   readonly searching = signal(false);
   readonly failed = signal(false);
   readonly refused = signal<string | null>(null);
@@ -230,7 +232,8 @@ export class GlobalSearchComponent {
       this.openCard(term);
       return;
     }
-    const hit = this.hits()[this.active()];
+    // A result can arrive after the typing, from a list loaded meanwhile. The first one shown is the one Enter opens.
+    const hit = this.hits()[this.current()];
     if (hit) this.go(hit);
     else if (this.readsPatients) {
       this.reset();

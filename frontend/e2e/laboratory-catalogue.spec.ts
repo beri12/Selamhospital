@@ -23,6 +23,7 @@ test('review starter tests, offer them, and order a panel and a single test toge
   }
   for (const name of ['Electrolytes', 'Potassium', 'C-reactive protein (CRP)']) {
     await pathologist.getByRole('button', { name: `Change ${name}`, exact: true }).click();
+    await expect(pathologist.locator('input[name=name]')).toHaveValue(name);
     await pathologist.getByRole('checkbox', { name: 'Offered', exact: true }).check();
     if (name === 'Potassium') {
       await pathologist.locator('input[name=loincCode]').fill('2823-4');

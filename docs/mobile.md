@@ -92,7 +92,7 @@ again.
 | Inpatients | `encounter.document` or `observation.record` | the whole doctor application | orders |
 | Queue | `queue.manage`, `queue.call` or `triage.record` | call, call next, in the room, finished, left | triage |
 | Appointments | `appointment.manage` or `queue.manage` | today's list, check-in | booking |
-| Laboratory | `lab.collect`, `lab.process` or `lab.verify` | collect, receive by barcode, record a critical call, verify | entering results |
+| Laboratory | `lab.collect`, `lab.process` or `lab.verify` | collect after the identity check, record why not, receive by barcode, record a critical call, verify | entering results, printing labels |
 | Radiology | `imaging.perform` or `imaging.report` | arrived, start, finished, read signed reports | booking, contrast, reporting |
 | Pharmacy | `pharmacy.dispense` | verify or reject each medicine | dispensing |
 | Stock | `stock.manage` or `pharmacy.dispense` | batches, expiry, recalls | receipts, counts |

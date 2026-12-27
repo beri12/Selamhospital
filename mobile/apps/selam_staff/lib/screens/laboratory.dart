@@ -5,6 +5,7 @@ import 'package:selam_ui/selam_ui.dart';
 import '../services.dart';
 import '../staff_api.dart';
 import '../widgets.dart';
+import 'plans.dart' show isoDay;
 
 const List<(String, String, List<String>)> _stages = <(String, String, List<String>)>[
   ('collect', 'To collect', <String>['lab.collect']),
@@ -120,22 +121,40 @@ class _Order extends StatelessWidget {
             lines: <String>[
               joined(<String?>[words(o.text('status')), o.text('specimenType')]),
               joined(<String?>['Ordered ${wardTime(o.time('orderedAt')!)}', o.text('orderingClinicianName')]),
+              if (waiting && o.text('container') != null) 'Use: ${o.text('container')}',
+              if (waiting && o.text('collectionInstructions') != null) o.text('collectionInstructions')!,
+              if (o.text('clinicalIndication') != null) 'For: ${o.text('clinicalIndication')}',
+              if (o.text('instructions') != null) 'Doctor\'s note: ${o.text('instructions')}',
               for (final Json t in tubes) 'Barcode ${t.text('barcode')}',
             ],
             chips: <Widget?>[priorityChip(o)],
           ),
+          if (waiting && o.list('samples').isNotEmpty)
+            SelamNotice(
+              tone: StatusTone.critical,
+              text: 'Collect again. The last specimen was rejected: ${o.list('samples').last.text('rejectionReason')}',
+            ),
+          if (waiting && o.list('collectionProblems').isNotEmpty)
+            SelamNotice(
+              tone: StatusTone.caution,
+              text: 'Not collected before: ${joined(<String?>[
+                collectionProblems[o.list('collectionProblems').last.text('reason')],
+                o.list('collectionProblems').last.text('note'),
+              ])}',
+            ),
+          if (o.text('status') == 'COLLECTED' && me.hasPermission('lab.collect'))
+            const SelamNotice(
+              tone: StatusTone.info,
+              text: 'Label the tube before you leave the patient. Labels are printed at a workstation, '
+                  'under Laboratory, On the way to the laboratory.',
+            ),
           if (waiting && me.hasPermission('lab.collect'))
-            StepButton(
-              label: 'Specimen collected',
-              run: () async {
-                if (!await confirm(context, 'Specimen collected?',
-                    'You checked that this patient is $patient, and took the specimen now.', 'Collected',)) {
-                  return false;
-                }
-                await s.api.collect(id);
-                return true;
+            FilledButton(
+              onPressed: () async {
+                await openPage(context, 'Collect', CollectForm(order: o, patient: patient));
+                await reload();
               },
-              done: reload,
+              child: const Text('Collect the specimen'),
             ),
           for (final Json r in results)
             WorkCard(
@@ -190,6 +209,177 @@ class _Order extends StatelessWidget {
       },
     );
   }
+}
+
+const Map<String, String> collectionProblems = <String, String>{
+  'ABSENT': 'Patient not there',
+  'DECLINED': 'Patient declined',
+  'NOT_PREPARED': 'Not fasting or not prepared',
+  'DIFFICULT': 'Could not draw enough',
+  'NO_SUPPLIES': 'No tube or supplies',
+  'OTHER': 'Other',
+};
+
+/// Who the patient is, before their specimen is recorded. The name is always
+/// said aloud; the card number or date of birth is compared by the service, so
+/// the date on the record is never shown here.
+class CollectForm extends StatefulWidget {
+  const CollectForm({required this.order, required this.patient, super.key});
+
+  final Json order;
+  final String patient;
+
+  @override
+  State<CollectForm> createState() => _CollectFormState();
+}
+
+class _CollectFormState extends State<CollectForm> {
+  final TextEditingController _card = TextEditingController();
+  final TextEditingController _witness = TextEditingController();
+  bool _name = false;
+  String _by = 'PATIENT';
+  DateTime? _born;
+  bool _busy = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _card.dispose();
+    _witness.dispose();
+    super.dispose();
+  }
+
+  bool get _ready =>
+      _name &&
+      (_card.text.trim().isNotEmpty || _born != null) &&
+      (_by == 'PATIENT' || _witness.text.trim().isNotEmpty);
+
+  Future<void> _send(Future<void> Function(StaffApi api) step) async {
+    final StaffApi api = Staff.of(context).api;
+    final NavigatorState navigator = Navigator.of(context);
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await step(api);
+      if (mounted) navigator.pop();
+    } on Object catch (e) {
+      if (mounted) setState(() => _error = unconfirmed(e, 'the laboratory list'));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _problem() async {
+    final String? reason = await showDialog<String>(
+      context: context,
+      builder: (BuildContext context) => SimpleDialog(
+        title: const Text('Why was it not collected?'),
+        children: <Widget>[
+          for (final MapEntry<String, String> p in collectionProblems.entries)
+            SimpleDialogOption(onPressed: () => Navigator.of(context).pop(p.key), child: Text(p.value)),
+        ],
+      ),
+    );
+    if (reason == null || !mounted) return;
+    final String? note =
+        await askText(context, collectionProblems[reason]!, 'Note', 'Save', required: reason == 'OTHER');
+    if (note == null || !mounted) return;
+    await _send((StaffApi api) => api.collectionProblem(
+          widget.order.id,
+          reason,
+          note.trim().isEmpty ? null : note.trim(),
+        ),);
+  }
+
+  @override
+  Widget build(BuildContext context) => ListView(
+        padding: const EdgeInsets.all(SelamSpacing.md),
+        children: <Widget>[
+          for (final Widget w in <Widget>[
+            const Text('Ask for the full name and date of birth. Do not read them out.'),
+            Wrap(
+              spacing: SelamSpacing.sm,
+              children: <Widget>[
+                for (final (String key, String label) in const <(String, String)>[
+                  ('PATIENT', 'The patient answers'),
+                  ('RELATIVE', 'A relative'),
+                  ('STAFF', 'Staff who know them'),
+                ])
+                  ChoiceChip(
+                    label: Text(label),
+                    selected: _by == key,
+                    onSelected: (_) => setState(() => _by = key),
+                  ),
+              ],
+            ),
+            if (_by != 'PATIENT')
+              TextField(
+                controller: _witness,
+                maxLength: 160,
+                decoration: const InputDecoration(labelText: 'Their name'),
+                onChanged: (_) => setState(() {}),
+              ),
+            CheckboxListTile(
+              contentPadding: EdgeInsets.zero,
+              controlAffinity: ListTileControlAffinity.leading,
+              title: Text('The name they said is ${widget.patient}'),
+              value: _name,
+              onChanged: (bool? v) => setState(() => _name = v ?? false),
+            ),
+            ChoiceField(
+              label: 'Date of birth they gave',
+              value: _born == null ? null : '${_born!.day}/${_born!.month}/${_born!.year}',
+              hint: 'Enter the date',
+              onClear: _born == null ? null : () => setState(() => _born = null),
+              onTap: () async {
+                final DateTime now = DateTime.now();
+                final DateTime? day = await showDatePicker(
+                  context: context,
+                  initialEntryMode: DatePickerEntryMode.input,
+                  initialDate: _born,
+                  firstDate: DateTime(now.year - 130),
+                  lastDate: now,
+                );
+                if (day != null && mounted) setState(() => _born = day);
+              },
+            ),
+            TextField(
+              controller: _card,
+              maxLength: 64,
+              autocorrect: false,
+              textCapitalization: TextCapitalization.characters,
+              decoration: const InputDecoration(
+                labelText: 'Number on the patient\'s card',
+                helperText: 'The card or the date of birth is needed as well as the name.',
+                helperMaxLines: 2,
+                counterText: '',
+              ),
+              onChanged: (_) => setState(() {}),
+            ),
+            if (_error != null) SelamNotice(tone: StatusTone.critical, text: _error!),
+            FilledButton(
+              onPressed: _busy || !_ready
+                  ? null
+                  : () => _send((StaffApi api) => api.collect(
+                        widget.order.id,
+                        widget.order.text('patientId')!,
+                        <String, dynamic>{
+                          'nameConfirmed': _name,
+                          'confirmedBy': _by,
+                          'confirmedByName': _by == 'PATIENT' ? null : _witness.text.trim(),
+                          'cardNumber': _card.text.trim().isEmpty ? null : _card.text.trim(),
+                          'dateOfBirth': _born == null ? null : isoDay(_born!),
+                        },
+                      ),),
+              child: const Text('Specimen collected'),
+            ),
+            OutlinedButton(onPressed: _busy ? null : _problem, child: const Text('Could not collect')),
+          ])
+            Padding(padding: const EdgeInsets.only(bottom: SelamSpacing.md), child: w),
+        ],
+      );
 }
 
 String _value(Json r) => <String>[

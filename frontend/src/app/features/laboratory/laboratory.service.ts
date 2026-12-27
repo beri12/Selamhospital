@@ -6,8 +6,8 @@ import { environment } from '../../../environments/environment';
 import { LIVE_ONLY, SHOWS_OWN_ERRORS } from '../../core/http/api.interceptor';
 import { ApiResponse } from '../../shared/models/api.models';
 import {
-  Analyser, AnalyserRequest, AnalyserRun, ClinicalOrder, LabOrder, LabTest, OrderReadings, Priority, ResultValue, ReviewRow, Stage, StarterTest, TestHit, TestRequest,
-  TestSearchResult, WorklistRow
+  Analyser, AnalyserRequest, AnalyserRun, ClinicalOrder, CollectedSpecimen, CollectionLists, IdentityCheck, LabOrder, LabTest, OrderReadings, Priority,
+  ProblemReason, ResultValue, ReviewRow, SpecimenCondition, Stage, StarterTest, TestHit, TestRequest, TestSearchResult, TubeLabel, WorklistRow
 } from './laboratory.models';
 
 /**
@@ -124,12 +124,34 @@ export class LaboratoryService {
       .pipe(map((r) => r.data));
   }
 
-  collect(id: string): Observable<LabOrder> {
-    return this.write(`orders/${id}/collect`, {});
+  // Collection
+
+  collection(): Observable<CollectionLists> {
+    return this.http.get<ApiResponse<CollectionLists>>(`${this.base}/collection`, { context: this.context }).pipe(map((r) => r.data));
   }
 
-  receive(barcode: string): Observable<LabOrder> {
-    return this.write('specimens/receive', { barcode });
+  /** Specimens of one patient, after the identity check: all are recorded, or none. */
+  collect(patientId: string, orderIds: string[], identity: IdentityCheck): Observable<CollectedSpecimen[]> {
+    return this.http
+      .post<ApiResponse<CollectedSpecimen[]>>(`${this.base}/collection`, { patientId, orderIds, identity }, { context: this.live })
+      .pipe(map((r) => r.data));
+  }
+
+  collectionProblem(orderIds: string[], reason: ProblemReason, note: string | null): Observable<void> {
+    return this.http
+      .post<ApiResponse<void>>(`${this.base}/collection/problems`, { orderIds, reason, note }, { context: this.live })
+      .pipe(map(() => undefined));
+  }
+
+  /** What to print on tubes. A label printed before needs a reason. */
+  labels(sampleIds: string[], reason: string | null): Observable<TubeLabel[]> {
+    return this.http
+      .post<ApiResponse<TubeLabel[]>>(`${this.base}/labels`, { sampleIds, reason }, { context: this.live })
+      .pipe(map((r) => r.data));
+  }
+
+  receive(barcode: string, condition: SpecimenCondition, conditionNote: string | null): Observable<LabOrder> {
+    return this.write('specimens/receive', { barcode, condition, conditionNote });
   }
 
   rejectSpecimen(id: string, reason: string): Observable<LabOrder> {

@@ -5,7 +5,7 @@ import { AuthService } from '../../core/auth/auth.service';
 import { dayAndTime } from '../appointments/appointment.models';
 import { refusal } from '../appointments/appointment.service';
 import {
-  ClinicalOrder, FLAG_TEXT, LabOrder, Priority, Result, STATUS_TEXT, TestHit, covers, flagStyle, rangeText
+  ClinicalOrder, FLAG_TEXT, LabOrder, PROBLEM_TEXT, Priority, Result, STATUS_TEXT, TestHit, covers, flagStyle, rangeText
 } from './laboratory.models';
 import { LaboratoryService } from './laboratory.service';
 import { TestSearchComponent } from './test-search.component';
@@ -42,6 +42,12 @@ import { TestSearchComponent } from './test-search.component';
             </div>
             @if (o.clinicalIndication) { <p class="text-xs text-slate">For: {{ o.clinicalIndication }}</p> }
             @if (o.refusedReason) { <p class="text-critical">{{ o.refusedReason }}</p> }
+            @if (o.status === 'AWAITING_COLLECTION') {
+              @if (rejected(o); as why) { <p class="text-xs font-semibold text-caution">The specimen was rejected and will be collected again: {{ why }}</p> }
+              @if (o.collectionProblems.at(-1); as p) {
+                <p class="text-xs font-semibold text-caution">Not collected {{ when(p.recordedAt) }}: {{ problemText[p.reason] }}{{ p.note ? '. ' + p.note : '' }}</p>
+              }
+            }
             @if (o.results.length) {
               <table class="w-full border-collapse">
                 <tbody>
@@ -137,6 +143,7 @@ export class LabOrdersPanelComponent implements OnChanges, OnDestroy {
 
   readonly canOrder = this.auth.hasPermission('order.place');
   readonly statusText = STATUS_TEXT;
+  readonly problemText = PROBLEM_TEXT;
   readonly flagText = FLAG_TEXT;
   readonly flagStyle = flagStyle;
   readonly orders = signal<LabOrder[]>([]);
@@ -221,6 +228,10 @@ export class LabOrdersPanelComponent implements OnChanges, OnDestroy {
       next: (updated) => { this.busy.set(false); this.orders.update((list) => list.map((x) => (x.id === updated.id ? updated : x))); },
       error: (e) => { this.busy.set(false); this.error.set(refusal(e)); }
     });
+  }
+
+  rejected(o: LabOrder): string | null {
+    return o.samples.at(-1)?.rejectionReason ?? null;
   }
 
   range(r: Result): string {

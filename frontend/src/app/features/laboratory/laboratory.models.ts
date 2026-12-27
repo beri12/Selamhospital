@@ -107,6 +107,93 @@ export function turnaround(minutes: number): string {
   return `${shown} ${unit}${shown === 1 ? '' : 's'}`;
 }
 
+export const PRIORITY_NAME: Record<string, string> = { STAT: 'Stat', URGENT: 'Urgent', ROUTINE: 'Routine' };
+export const PRIORITY_STYLE: Record<string, string> = {
+  STAT: 'bg-[#C0392B] text-white', URGENT: 'bg-[#E67E22] text-white', ROUTINE: 'bg-canvas text-slate'
+};
+
+export type ConfirmedBy = 'PATIENT' | 'RELATIVE' | 'STAFF';
+export type ProblemReason = 'ABSENT' | 'DECLINED' | 'NOT_PREPARED' | 'DIFFICULT' | 'NO_SUPPLIES' | 'OTHER';
+export type SpecimenCondition = 'GOOD' | 'HAEMOLYSED' | 'CLOTTED' | 'LIPAEMIC' | 'ICTERIC' | 'LOW_VOLUME' | 'LEAKING' | 'OTHER';
+
+export const PROBLEM_TEXT: Record<ProblemReason, string> = {
+  ABSENT: 'Patient not there', DECLINED: 'Patient declined', NOT_PREPARED: 'Not fasting or not prepared',
+  DIFFICULT: 'Could not draw enough', NO_SUPPLIES: 'No tube or supplies', OTHER: 'Other'
+};
+export const CONDITION_TEXT: Record<SpecimenCondition, string> = {
+  GOOD: 'Good', HAEMOLYSED: 'Haemolysed', CLOTTED: 'Clotted', LIPAEMIC: 'Lipaemic', ICTERIC: 'Icteric',
+  LOW_VOLUME: 'Too little', LEAKING: 'Leaking', OTHER: 'Other'
+};
+
+/** Who said the patient's name, and what else was compared with the record. */
+export interface IdentityCheck {
+  nameConfirmed: boolean;
+  confirmedBy: ConfirmedBy;
+  confirmedByName: string | null;
+  cardNumber: string | null;
+  dateOfBirth: string | null;
+}
+
+export interface CollectionProblem {
+  reason: ProblemReason;
+  note: string | null;
+  recordedByName: string | null;
+  recordedAt: string;
+}
+
+export interface WaitingSpecimen {
+  id: string;
+  patientId: string;
+  testName: string;
+  specimenType: string;
+  container: string | null;
+  collectionInstructions: string | null;
+  priority: Priority;
+  orderedAt: string;
+  orderingClinicianName: string | null;
+  clinicalIndication: string | null;
+  instructions: string | null;
+  rejectionReason: string | null;
+  rejectedAt: string | null;
+  problem: CollectionProblem | null;
+}
+
+export interface CollectedSpecimen {
+  sampleId: string;
+  orderId: string;
+  patientId: string;
+  testName: string;
+  specimenType: string;
+  barcode: string;
+  collectedAt: string;
+  collectedByName: string | null;
+  labelsPrinted: number;
+}
+
+export interface CollectionLists { waiting: WaitingSpecimen[]; collected: CollectedSpecimen[] }
+
+export interface TubeLabel {
+  sampleId: string;
+  barcode: string;
+  patientName: string;
+  dateOfBirth: string | null;
+  sex: string | null;
+  mrn: string | null;
+  testName: string;
+  specimenType: string;
+  priority: Priority;
+  collectedAt: string;
+  printNumber: number;
+}
+
+/** "Name and card, said by the patient". Null for a specimen taken before the check was recorded. */
+export function identityText(s: Sample): string | null {
+  if (!s.identityConfirmedBy) return null;
+  const checked = ['name', ...(s.identityChecks ?? '').split(',').map((c) => (c === 'CARD' ? 'card' : 'date of birth'))];
+  const by = s.identityConfirmedBy === 'PATIENT' ? 'the patient' : s.identityConfirmedByName;
+  return `Identity checked by ${checked.slice(0, -1).join(', ')} and ${checked.at(-1)}, with ${by}`;
+}
+
 export interface Sample {
   id: string;
   barcode: string;
@@ -118,6 +205,11 @@ export interface Sample {
   receivedByName: string | null;
   rejectionReason: string | null;
   rejectedAt: string | null;
+  identityConfirmedBy: ConfirmedBy | null;
+  identityConfirmedByName: string | null;
+  identityChecks: string | null;
+  condition: SpecimenCondition | null;
+  conditionNote: string | null;
 }
 
 export interface Result {
@@ -167,6 +259,7 @@ export interface LabOrder {
   pendingEntry: boolean;
   criticalPending: boolean;
   samples: Sample[];
+  collectionProblems: CollectionProblem[];
   results: Result[];
   clinicalIndication: string | null;
   instructions: string | null;

@@ -87,6 +87,41 @@ a panel takes the place of the single tests it already measures. The service
 refuses the same test twice in one request, but does not itself know which panel
 contains which test. The indication and note now reach the laboratory.
 
+## Collecting specimens
+
+The **To collect** step lists patients, most urgent first, with every specimen
+each one needs, its container and how to take it. It can be narrowed to one
+specimen, and a scanned patient card opens that patient. It refreshes each
+minute.
+
+1. **Identity.** The patient says their full name, and the collector confirms
+   it matches. If the patient cannot answer, a relative or a member of staff who
+   knows them does, and is named. A second identifier is also needed: the
+   patient's card or record number, or the date of birth they give. The service
+   compares these with the record and refuses a mismatch (`IDENTITY_MISMATCH`).
+   A scanned card alone is never enough. The screen does not show the date of
+   birth on the record. A record with no card and no date of birth needs one
+   recorded before a specimen can be taken.
+2. **Collection.** The ticked tests are recorded together, or none
+   (`POST /api/v1/lab/collection`). Each test gets its own barcode and tube.
+3. **Labels** (50 by 25 mm, Code 128) are printed before leaving the patient.
+   Each printing is kept, and printing one again needs a reason
+   (`POST /api/v1/lab/labels`). Choose the label printer in the browser's print
+   window, with margins off and scale 100%.
+
+If a specimen cannot be taken, the reason is recorded
+(`POST /api/v1/lab/collection/problems`). The order keeps waiting, and the
+doctor sees the reason in the consultation. A rejected specimen returns to the
+list marked **Collect again**, with the laboratory's reason.
+
+On receipt the technician records the specimen's **condition**. Anything other
+than good stays visible beside the results; rejecting it is still a separate
+step. Who confirmed the identity, and how, is kept with the specimen and cannot
+be changed (migration V6).
+
+The earlier `POST /api/v1/lab/orders/{id}/collect` is gone, because it recorded
+a specimen without checking who it came from.
+
 ## From order to release
 
 1. **Ordered.** The doctor orders from the consultation. The clinical service
@@ -94,7 +129,7 @@ contains which test. The indication and note now reach the laboratory.
    laboratory `OrderPlaced` (version 2), once even if the event arrives
    twice. A code the laboratory does not have, or a test not offered, makes
    an order marked **refused**, with the reason, which the doctor sees.
-2. **Collected.** `POST /api/v1/lab/orders/{id}/collect`. A barcode is issued:
+2. **Collected**, after the identity check above. A barcode is issued:
    the facility code, the date in the facility's time zone, a four-digit number
    for the day from a counter in the database, and a check digit, such as
    `BOLE2701040001` followed by its check digit. Barcodes are unique per facility.
@@ -216,6 +251,8 @@ order shows as amended, and the doctor is asked to review it again.
 
 ## Not done yet
 
+- One tube shared by several tests. Each test has its own barcode and tube.
+- Printing labels from the phone, and scanning a card with its camera. The card number is typed there.
 - Sending orders to analysers, and quality control (V1's quality-control table
   is kept but unused). See the limits above.
 - Printing the barcode label. The barcode is shown on screen.

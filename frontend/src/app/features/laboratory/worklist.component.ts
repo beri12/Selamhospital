@@ -7,8 +7,10 @@ import { FacilityDirectory } from '../../core/organization/facility-directory.se
 import { PatientSummary, dayAndTime } from '../appointments/appointment.models';
 import { AppointmentService, refusal } from '../appointments/appointment.service';
 import {
-  AnalyserReading, FLAG_TEXT, LabOrder, LabTest, Result, STATUS_TEXT, Stage, WorklistRow, critical, flagStyle, rangeText
+  AnalyserReading, CONDITION_TEXT, FLAG_TEXT, LabOrder, LabTest, PRIORITY_STYLE, Result, STATUS_TEXT, SpecimenCondition, Stage, WorklistRow, critical,
+  flagStyle, identityText, rangeText
 } from './laboratory.models';
+import { CollectionComponent } from './collection.component';
 import { LaboratoryService } from './laboratory.service';
 
 interface StageDef { key: Stage; label: string; permissions: string[] }
@@ -21,10 +23,6 @@ const STAGES: StageDef[] = [
   { key: 'released', label: 'Released', permissions: ['lab.process', 'lab.verify'] }
 ];
 
-const PRIORITY_STYLE: Record<string, string> = {
-  STAT: 'bg-[#C0392B] text-white', URGENT: 'bg-[#E67E22] text-white', ROUTINE: 'bg-canvas text-slate'
-};
-
 /**
  * The laboratory's day: specimens to collect, to receive by scanning, results
  * to enter and to verify. Each step shows only to those who may do it, and the
@@ -34,13 +32,13 @@ const PRIORITY_STYLE: Record<string, string> = {
 @Component({
     changeDetection: ChangeDetectionStrategy.Eager,
     selector: 'selam-lab-worklist',
-    imports: [CommonModule, FormsModule, RouterLink],
+    imports: [CommonModule, FormsModule, RouterLink, CollectionComponent],
     template: `
     <div class="flex flex-col gap-5">
       <div class="flex flex-wrap gap-4 items-end justify-between">
         <div>
           <h1 class="font-display text-3xl font-bold tracking-tight mb-1">Laboratory</h1>
-          <p class="text-sm text-mute">{{ rows().length }} {{ rows().length === 1 ? 'order' : 'orders' }} at this step, most urgent first</p>
+          <p class="text-sm text-mute">@if (stage() === 'collect') { Specimens to collect, most urgent first } @else { {{ rows().length }} {{ rows().length === 1 ? 'order' : 'orders' }} at this step, most urgent first }</p>
         </div>
         <div class="flex gap-4">
           @if (canProcess || canVerify || canManageTests) {
@@ -66,6 +64,9 @@ const PRIORITY_STYLE: Record<string, string> = {
         }
       </div>
 
+      @if (stage() === 'collect') {
+        <selam-collection />
+      } @else {
       @if (stage() === 'receive') {
         <form (ngSubmit)="scan()" class="flex flex-wrap items-center gap-2">
           <label class="flex items-center gap-2 min-h-[44px] px-3.5 border-2 border-brand rounded-control bg-brand-soft min-w-[300px]">
@@ -73,7 +74,17 @@ const PRIORITY_STYLE: Record<string, string> = {
             <input #scanner type="text" name="barcode" placeholder="Scan the specimen barcode" autocomplete="off"
                    [(ngModel)]="barcode" class="flex-1 min-w-0 bg-transparent text-sm text-brand-deep outline-none font-mono" />
           </label>
-          <button type="submit" [disabled]="busy() || !barcode.trim()"
+          <label class="flex items-center gap-2 text-sm">
+            <span class="text-slate">Condition</span>
+            <select name="condition" [(ngModel)]="condition" class="min-h-[44px] px-2 border border-line rounded-control text-sm bg-white">
+              @for (c of conditions; track c) { <option [value]="c">{{ conditionText[c] }}</option> }
+            </select>
+          </label>
+          @if (condition !== 'GOOD') {
+            <input name="conditionNote" [(ngModel)]="conditionNote" maxlength="255" aria-label="Note on the condition"
+                   [placeholder]="condition === 'OTHER' ? 'What is wrong' : 'Note (optional)'" class="min-h-[44px] px-3 border border-line rounded-control text-sm" />
+          }
+          <button type="submit" [disabled]="busy() || !barcode.trim() || (condition === 'OTHER' && !conditionNote.trim())"
                   class="min-h-[44px] px-4 rounded-control bg-brand text-white text-sm font-bold disabled:opacity-50">Receive</button>
         </form>
       }
@@ -140,30 +151,23 @@ const PRIORITY_STYLE: Record<string, string> = {
                   <li [class.text-mute]="s.status === 'REJECTED'">
                     <span class="font-mono font-semibold">{{ s.barcode }}</span>
                     · {{ s.status === 'REJECTED' ? 'rejected: ' + s.rejectionReason : s.status === 'RECEIVED' ? 'received ' + when(s.receivedAt) : 'collected ' + when(s.collectedAt) + (s.collectedByName ? ' by ' + s.collectedByName : '') }}
+                    @if (s.condition && s.condition !== 'GOOD') { <span class="font-bold text-caution">· {{ conditionText[s.condition] }}{{ s.conditionNote ? ': ' + s.conditionNote : '' }}</span> }
+                    @if (identity(s); as i) { <div class="text-xs text-slate">{{ i }}</div> }
                   </li>
                 }
               </ul>
             }
 
-            @if (o.status === 'AWAITING_COLLECTION' && canCollect) {
-              @if (o.container || o.collectionInstructions) {
-                <div class="text-sm bg-canvas rounded-field p-3" aria-label="How to collect">
-                  @if (o.container) { <p class="font-semibold">{{ o.container }}</p> }
-                  @if (o.collectionInstructions) { <p class="text-slate">{{ o.collectionInstructions }}</p> }
-                </div>
-              }
-              <button type="button" (click)="collect(o)" [disabled]="busy()"
-                      class="self-start min-h-[40px] px-4 rounded-control bg-brand text-white text-sm font-bold disabled:opacity-50">
-                Collect specimen ({{ o.specimenType }})
-              </button>
-            }
             @if ((o.status === 'COLLECTED' || o.status === 'RECEIVED') && canProcess) {
               <form (ngSubmit)="reject(o)" class="flex flex-wrap items-end gap-2">
                 <label class="flex flex-col gap-1 grow">
                   <span class="text-xs text-slate">Reject the specimen, with the reason</span>
-                  <input [(ngModel)]="rejectReason" name="rejectReason" maxlength="255" placeholder="Haemolysed, clotted, unlabelled…"
+                  <input [(ngModel)]="rejectReason" name="rejectReason" maxlength="255" placeholder="Haemolysed, clotted, unlabelled…" list="rejectReasons"
                          class="min-h-[36px] px-3 border border-line rounded-field text-sm" />
                 </label>
+                <datalist id="rejectReasons">
+                  @for (r of rejectReasons; track r) { <option [value]="r"></option> }
+                </datalist>
                 <button type="submit" [disabled]="busy() || !rejectReason.trim()"
                         class="min-h-[36px] px-4 rounded-control border border-line text-xs font-bold disabled:opacity-50">Reject</button>
               </form>
@@ -283,6 +287,7 @@ const PRIORITY_STYLE: Record<string, string> = {
           </section>
         }
       </div>
+      }
     </div>
   `
 })
@@ -294,7 +299,6 @@ export class WorklistComponent implements OnInit {
 
   @ViewChild('scanner') scanner?: ElementRef<HTMLInputElement>;
 
-  readonly canCollect = this.auth.hasPermission('lab.collect');
   readonly canProcess = this.auth.hasPermission('lab.process');
   readonly canVerify = this.auth.hasPermission('lab.verify');
   readonly canManageTests = this.auth.hasPermission('lab.catalogue.manage');
@@ -320,7 +324,15 @@ export class WorklistComponent implements OnInit {
     return id ? this.directory.byId().get(id)?.timeZone : undefined;
   });
 
+  readonly conditionText = CONDITION_TEXT;
+  readonly conditions = Object.keys(CONDITION_TEXT) as SpecimenCondition[];
+  readonly rejectReasons = ['Haemolysed', 'Clotted', 'Too little', 'Unlabelled', 'Label does not match the request', 'Wrong container', 'Leaking', 'Too old'];
+  readonly identity = identityText;
+
   barcode = '';
+  /** Set for one specimen and back to good after it, so the next scan never inherits a fault. */
+  condition: SpecimenCondition = 'GOOD';
+  conditionNote = '';
   rejectReason = '';
   calledTo = '';
   readBack = false;
@@ -341,6 +353,8 @@ export class WorklistComponent implements OnInit {
   }
 
   load(): void {
+    // The collection screen loads its own list.
+    if (this.stage() === 'collect') return;
     this.loading.set(true);
     this.lab.worklist(this.stage()).subscribe({
       next: (rows) => {
@@ -359,12 +373,9 @@ export class WorklistComponent implements OnInit {
 
   scan(): void {
     const code = this.barcode.trim();
-    this.act(this.lab.receive(code), () => { this.barcode = ''; this.scanner?.nativeElement.focus(); },
+    this.act(this.lab.receive(code, this.condition, this.condition === 'GOOD' ? null : this.conditionNote.trim() || null),
+      () => { this.barcode = ''; this.condition = 'GOOD'; this.conditionNote = ''; this.scanner?.nativeElement.focus(); },
       () => { this.barcode = ''; this.scanner?.nativeElement.focus(); });
-  }
-
-  collect(o: LabOrder): void {
-    this.act(this.lab.collect(o.id));
   }
 
   reject(o: LabOrder): void {
