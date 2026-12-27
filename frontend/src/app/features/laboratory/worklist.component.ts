@@ -130,6 +130,8 @@ const PRIORITY_STYLE: Record<string, string> = {
             <p class="text-sm text-slate">
               {{ patientName(o.patientId) }} · ordered {{ when(o.orderedAt) }}{{ o.orderingClinicianName ? ' by ' + o.orderingClinicianName : '' }}
             </p>
+            @if (o.clinicalIndication) { <p class="text-sm"><span class="text-slate">Why it was asked for:</span> {{ o.clinicalIndication }}</p> }
+            @if (o.instructions) { <p class="text-sm"><span class="text-slate">Note from the doctor:</span> {{ o.instructions }}</p> }
             @if (o.refusedReason) { <p class="text-sm text-critical">{{ o.refusedReason }}</p> }
 
             @if (o.samples.length) {
@@ -144,6 +146,12 @@ const PRIORITY_STYLE: Record<string, string> = {
             }
 
             @if (o.status === 'AWAITING_COLLECTION' && canCollect) {
+              @if (o.container || o.collectionInstructions) {
+                <div class="text-sm bg-canvas rounded-field p-3" aria-label="How to collect">
+                  @if (o.container) { <p class="font-semibold">{{ o.container }}</p> }
+                  @if (o.collectionInstructions) { <p class="text-slate">{{ o.collectionInstructions }}</p> }
+                </div>
+              }
               <button type="button" (click)="collect(o)" [disabled]="busy()"
                       class="self-start min-h-[40px] px-4 rounded-control bg-brand text-white text-sm font-bold disabled:opacity-50">
                 Collect specimen ({{ o.specimenType }})

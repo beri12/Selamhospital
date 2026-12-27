@@ -1,0 +1,124 @@
+# Tests a laboratory can start its catalogue from: code | name | department | specimen | container | minutes |
+# synonyms (;) | what it measures (;) | collection | description
+# A measure is code~name~unit~decimals, or code~name for a result in words. "=unit~decimals" is one number with the
+# test's own code and name, and "=" one result in words. The same thing measured in two tests has the same code in both.
+# No reference ranges and no LOINC codes: the laboratory enters and signs off its own.
+CBC|Complete blood count (CBC)|Hematology|Whole blood (EDTA)|EDTA tube, lavender top|60|Full blood count;FBC;Blood count;Hemogram|WBC~White blood cell count~10^9/L~1;RBC~Red blood cell count~10^12/L~2;HGB~Hemoglobin~g/dL~1;HCT~Hematocrit~%~1;MCV~MCV~fL~1;MCH~MCH~pg~1;MCHC~MCHC~g/dL~1;RDW~RDW~%~1;PLT~Platelet count~10^9/L~0;MPV~MPV~fL~1;NEUT-P~Neutrophils~%~1;LYMPH-P~Lymphocytes~%~1;MONO-P~Monocytes~%~1;EOS-P~Eosinophils~%~1;BASO-P~Basophils~%~1;NEUT-A~Neutrophils, absolute~10^9/L~2;LYMPH-A~Lymphocytes, absolute~10^9/L~2;MONO-A~Monocytes, absolute~10^9/L~2;EOS-A~Eosinophils, absolute~10^9/L~2;BASO-A~Basophils, absolute~10^9/L~2|Mix gently straight after collection.|Red cells, white cells with differential, and platelets
+RBC|Red blood cell count|Hematology|Whole blood (EDTA)|EDTA tube, lavender top|60|RBC count;Erythrocyte count|=10^12/L~2|Mix gently straight after collection.|Number of red cells
+WBC|White blood cell count|Hematology|Whole blood (EDTA)|EDTA tube, lavender top|60|WBC count;Leukocyte count;TLC|=10^9/L~1|Mix gently straight after collection.|Number of white cells
+HGB|Hemoglobin|Hematology|Whole blood (EDTA)|EDTA tube, lavender top|60|Hb;Hgb|=g/dL~1|Mix gently straight after collection.|Oxygen-carrying protein of the red cells
+HCT|Hematocrit|Hematology|Whole blood (EDTA)|EDTA tube, lavender top|60|PCV;Packed cell volume|=%~1|Mix gently straight after collection.|Share of the blood that is red cells
+INDICES|Red cell indices|Hematology|Whole blood (EDTA)|EDTA tube, lavender top|60|MCV;MCH;MCHC;RDW|MCV~MCV~fL~1;MCH~MCH~pg~1;MCHC~MCHC~g/dL~1;RDW~RDW~%~1|Mix gently straight after collection.|Size and hemoglobin content of the red cells
+PLT|Platelet count|Hematology|Whole blood (EDTA)|EDTA tube, lavender top|60|Platelets;Thrombocyte count|=10^9/L~0|Mix gently straight after collection.|Number of platelets
+DIFF|Differential white cell count|Hematology|Whole blood (EDTA)|EDTA tube, lavender top|60|Differential count;DLC;Neutrophils;Lymphocytes|NEUT-P~Neutrophils~%~1;LYMPH-P~Lymphocytes~%~1;MONO-P~Monocytes~%~1;EOS-P~Eosinophils~%~1;BASO-P~Basophils~%~1;NEUT-A~Neutrophils, absolute~10^9/L~2;LYMPH-A~Lymphocytes, absolute~10^9/L~2;MONO-A~Monocytes, absolute~10^9/L~2;EOS-A~Eosinophils, absolute~10^9/L~2;BASO-A~Basophils, absolute~10^9/L~2|Mix gently straight after collection.|White cells by type
+ESR|Erythrocyte sedimentation rate (ESR)|Hematology|Whole blood (EDTA)|EDTA tube, lavender top|120|Sed rate|=mm/h~0|Mix gently straight after collection.|Non-specific sign of inflammation
+RETIC|Reticulocyte count|Hematology|Whole blood (EDTA)|EDTA tube, lavender top|120|Retic count|=%~1|Mix gently straight after collection.|Young red cells
+FILM|Peripheral blood film|Hematology|Whole blood (EDTA)|EDTA tube, lavender top|240|Blood smear;PBF;Peripheral smear;Peripheral morphology|=|Send to the laboratory promptly.|Red cells, white cells and platelets seen under the microscope
+COAG|Coagulation profile|Hematology|Plasma (citrate)|Citrate tube, light blue top|120|Clotting screen;Coagulation screen|PT~Prothrombin time~s~1;INR~INR~~2;APTT~aPTT~s~1|Fill the tube to its line. Note any anticoagulant.|PT, INR and aPTT
+PT|Prothrombin time and INR|Hematology|Plasma (citrate)|Citrate tube, light blue top|120|PT;INR;Pro time|PT~Prothrombin time~s~1;INR~INR~~2|Fill the tube to its line. Note any anticoagulant.|Extrinsic clotting pathway; warfarin monitoring
+APTT|Activated partial thromboplastin time (aPTT)|Hematology|Plasma (citrate)|Citrate tube, light blue top|120|PTT;aPTT|=s~1|Fill the tube to its line. Note any anticoagulant.|Intrinsic clotting pathway
+FIB|Fibrinogen|Hematology|Plasma (citrate)|Citrate tube, light blue top|180||=g/L~2|Fill the tube to its line.|Clotting factor I
+DDIMER|D-dimer|Hematology|Plasma (citrate)|Citrate tube, light blue top|120|Fibrin degradation|=mg/L FEU~2|Fill the tube to its line.|Fibrin breakdown product
+IRON|Iron studies|Hematology|Serum|Serum separator tube, gold top|240|Serum iron;TIBC;Transferrin saturation|FE~Iron~umol/L~1;TIBC~Total iron binding capacity~umol/L~1;TSAT~Transferrin saturation~%~0|Morning collection is preferred.|Iron, binding capacity and saturation
+FERR|Ferritin|Hematology|Serum|Serum separator tube, gold top|240|Iron stores|=ug/L~0||Iron stores
+B12|Vitamin B12|Hematology|Serum|Serum separator tube, gold top|1440|Cobalamin|=pmol/L~0||Vitamin B12 level
+FOL|Folate|Hematology|Serum|Serum separator tube, gold top|1440|Folic acid;Vitamin B9|=nmol/L~1|Protect from light.|Folate level
+ABORH|Blood group, ABO and Rh(D)|Blood group and transfusion|Whole blood (EDTA)|EDTA tube, lavender top, labelled at the bedside|60|Blood group;Blood type;ABO;Rh factor;Rhesus|ABO~ABO group;RHD~Rh(D) type|Ask the patient to state their name and check it against the wristband. Label the tube at the bedside.|ABO group and Rh(D) type
+ABSC|Antibody screen|Blood group and transfusion|Whole blood (EDTA)|EDTA tube, lavender top, labelled at the bedside|120|Red cell antibody screen;Indirect Coombs;Indirect antiglobulin test;IAT|=|Ask the patient to state their name and check it against the wristband. Label the tube at the bedside.|Unexpected red cell antibodies
+DAT|Direct Coombs test|Blood group and transfusion|Whole blood (EDTA)|EDTA tube, lavender top|120|Direct antiglobulin test;DAT;DCT|=||Antibody or complement on the red cells
+FBS|Fasting blood sugar|Biochemistry|Plasma (fluoride)|Fluoride tube, grey top|60|Fasting glucose;FBG;FPG;Blood sugar|=mg/dL~0|After at least 8 hours with nothing but water.|Glucose after an overnight fast
+RBS|Random blood sugar|Biochemistry|Plasma (fluoride)|Fluoride tube, grey top|60|Random glucose;RBG;Blood sugar;Blood glucose|=mg/dL~0|Write down the time of the last meal.|Glucose at any time
+PPBS|Postprandial blood sugar|Biochemistry|Plasma (fluoride)|Fluoride tube, grey top|60|2 hour glucose;Post meal glucose;Blood sugar|=mg/dL~0|Two hours after the start of a meal.|Glucose after a meal
+HBA1C|HbA1c|Biochemistry|Whole blood (EDTA)|EDTA tube, lavender top|240|Glycated hemoglobin;Glycosylated hemoglobin;A1c|=%~1|No fasting needed.|Average glucose over about three months
+RFT|Kidney function tests|Biochemistry|Serum|Serum separator tube, gold top|120|Renal function test;RFT;KFT;Renal profile|CREA~Creatinine~mg/dL~2;UREA~Urea~mg/dL~0|| Creatinine and urea
+CREA|Creatinine|Biochemistry|Serum|Serum separator tube, gold top|120|Serum creatinine|=mg/dL~2||Kidney function
+UREA|Urea|Biochemistry|Serum|Serum separator tube, gold top|120|Blood urea|=mg/dL~0||Kidney function and hydration
+BUN|Blood urea nitrogen (BUN)|Biochemistry|Serum|Serum separator tube, gold top|120|Urea nitrogen|=mg/dL~0||Nitrogen part of urea
+URIC|Uric acid|Biochemistry|Serum|Serum separator tube, gold top|120|Urate;Gout|=mg/dL~1||Urate level
+LYTES|Electrolytes|Biochemistry|Serum|Serum separator tube, gold top|90|Electrolyte panel;Na K Cl;Serum electrolytes|NA~Sodium~mmol/L~0;K~Potassium~mmol/L~1;CL~Chloride~mmol/L~0|Avoid a tight tourniquet and fist clenching.|Sodium, potassium and chloride
+NA|Sodium|Biochemistry|Serum|Serum separator tube, gold top|90|Na|=mmol/L~0||Sodium level
+K|Potassium|Biochemistry|Serum|Serum separator tube, gold top|90|K|=mmol/L~1|Avoid a tight tourniquet and fist clenching.|Potassium level
+CL|Chloride|Biochemistry|Serum|Serum separator tube, gold top|90|Cl|=mmol/L~0||Chloride level
+CA|Calcium, total|Biochemistry|Serum|Serum separator tube, gold top|120|Ca;Serum calcium|=mg/dL~1||Total calcium
+MG|Magnesium|Biochemistry|Serum|Serum separator tube, gold top|120|Mg|=mg/dL~1||Magnesium level
+PHOS|Phosphate|Biochemistry|Serum|Serum separator tube, gold top|120|Phosphorus;PO4|=mg/dL~1||Phosphate level
+LFT|Liver function tests|Biochemistry|Serum|Serum separator tube, gold top|180|LFT;Liver profile;Hepatic panel|TP~Total protein~g/dL~1;ALB~Albumin~g/dL~1;GLOB~Globulin~g/dL~1;TBIL~Total bilirubin~mg/dL~1;DBIL~Direct bilirubin~mg/dL~1;ALT~ALT~U/L~0;AST~AST~U/L~0;ALP~ALP~U/L~0;GGT~GGT~U/L~0|Protect from light.|Proteins, bilirubin and liver enzymes
+TP|Total protein|Biochemistry|Serum|Serum separator tube, gold top|180|Serum protein|=g/dL~1||Protein in the blood
+ALB|Albumin|Biochemistry|Serum|Serum separator tube, gold top|180|Serum albumin|=g/dL~1||Main protein made by the liver
+BIL|Bilirubin, total and direct|Biochemistry|Serum|Serum separator tube, gold top|180|Jaundice;Conjugated bilirubin|TBIL~Total bilirubin~mg/dL~1;DBIL~Direct bilirubin~mg/dL~1|Protect from light.|Bile pigment
+ALT|Alanine aminotransferase (ALT)|Biochemistry|Serum|Serum separator tube, gold top|180|SGPT;Liver enzyme|=U/L~0||Liver enzyme
+AST|Aspartate aminotransferase (AST)|Biochemistry|Serum|Serum separator tube, gold top|180|SGOT;Liver enzyme|=U/L~0||Liver and muscle enzyme
+ALP|Alkaline phosphatase (ALP)|Biochemistry|Serum|Serum separator tube, gold top|180|Alk phos|=U/L~0||Bile duct and bone enzyme
+GGT|Gamma-glutamyl transferase (GGT)|Biochemistry|Serum|Serum separator tube, gold top|180|Gamma GT|=U/L~0||Bile duct enzyme
+LDH|Lactate dehydrogenase (LDH)|Biochemistry|Serum|Serum separator tube, gold top|180|LD|=U/L~0|Avoid hemolysis.|Marker of tissue damage
+AMY|Amylase|Biochemistry|Serum|Serum separator tube, gold top|120|Pancreatic enzyme|=U/L~0||Pancreas enzyme
+LIP|Lipase|Biochemistry|Serum|Serum separator tube, gold top|120|Pancreatic enzyme|=U/L~0||Pancreas enzyme
+LIPID|Lipid profile|Biochemistry|Serum|Serum separator tube, gold top|180|Lipids;Cholesterol panel;Fasting lipids|CHOL~Total cholesterol~mg/dL~0;HDL~HDL cholesterol~mg/dL~0;LDL~LDL cholesterol~mg/dL~0;TRIG~Triglycerides~mg/dL~0|Follow the laboratory's fasting advice.|Cholesterol and triglycerides
+CHOL|Total cholesterol|Biochemistry|Serum|Serum separator tube, gold top|180||=mg/dL~0||Total cholesterol
+HDL|HDL cholesterol|Biochemistry|Serum|Serum separator tube, gold top|180|High density lipoprotein|=mg/dL~0||HDL cholesterol
+LDL|LDL cholesterol|Biochemistry|Serum|Serum separator tube, gold top|180|Low density lipoprotein|=mg/dL~0||LDL cholesterol
+TRIG|Triglycerides|Biochemistry|Serum|Serum separator tube, gold top|180|TG|=mg/dL~0|Follow the laboratory's fasting advice.|Triglycerides
+CK|Creatine kinase (CK)|Biochemistry|Serum|Serum separator tube, gold top|120|CPK|=U/L~0||Muscle enzyme
+CKMB|CK-MB|Biochemistry|Serum|Serum separator tube, gold top|90|Creatine kinase MB|=ng/mL~1|Write down when the pain began.|Heart muscle enzyme
+TROP|Troponin|Biochemistry|Serum|Serum separator tube, gold top|60|Troponin I;Troponin T;Cardiac marker|=ng/L~0|Write down when the pain began and the time of collection.|Heart muscle injury
+CRP|C-reactive protein (CRP)|Biochemistry|Serum|Serum separator tube, gold top|120|Inflammation marker|=mg/L~1||Marker of inflammation
+PCT|Procalcitonin|Biochemistry|Serum|Serum separator tube, gold top|120|Sepsis marker|=ng/mL~2||Marker of bacterial infection
+UA|Urine routine examination|Urinalysis|Urine, random|Clean urine cup|60|Urinalysis;UA;R/E;Urine routine;Urine dipstick|U-COL~Color;U-APP~Appearance;U-SG~Specific gravity~~3;U-PH~pH~~1;U-PRO~Protein;U-GLU~Glucose;U-KET~Ketones;U-BLD~Blood, dipstick;U-BIL~Bilirubin;U-URO~Urobilinogen;U-NIT~Nitrite;U-LEU~Leukocyte esterase;U-RBC~Red blood cells, microscopy;U-WBC~White blood cells, microscopy;U-EPI~Epithelial cells;U-BAC~Bacteria;U-YST~Yeast;U-CAST~Casts;U-CRY~Crystals;U-MUC~Mucus;U-PAR~Parasites|Midstream urine. Send within one hour, or keep it cold.|Physical, chemical and microscopic examination
+UDIP|Urine chemical examination|Urinalysis|Urine, random|Clean urine cup|30|Dipstick;Urine strip|U-SG~Specific gravity~~3;U-PH~pH~~1;U-PRO~Protein;U-GLU~Glucose;U-KET~Ketones;U-BLD~Blood, dipstick;U-BIL~Bilirubin;U-URO~Urobilinogen;U-NIT~Nitrite;U-LEU~Leukocyte esterase|Midstream urine.|Dipstick only
+UMIC|Urine microscopy|Urinalysis|Urine, random|Clean urine cup|60|Urine sediment;Casts;Crystals|U-RBC~Red blood cells, microscopy;U-WBC~White blood cells, microscopy;U-EPI~Epithelial cells;U-BAC~Bacteria;U-YST~Yeast;U-CAST~Casts;U-CRY~Crystals;U-MUC~Mucus;U-PAR~Parasites|Midstream urine. Send within one hour.|Cells, casts, crystals and organisms
+UACR|Urine albumin-to-creatinine ratio|Urinalysis|Urine, random|Clean urine cup|240|ACR;Microalbumin;Urine albumin;Urine microalbumin|U-ALB~Urine albumin~mg/L~1;U-CREA~Urine creatinine~mg/dL~0;ACR~Albumin-to-creatinine ratio~mg/g~0|First morning urine is preferred.|Early kidney damage
+UPCR|Urine protein-to-creatinine ratio|Urinalysis|Urine, random|Clean urine cup|240|PCR ratio;Urine protein;Proteinuria|U-TP~Urine protein~mg/dL~0;U-CREA~Urine creatinine~mg/dL~0;PCRATIO~Protein-to-creatinine ratio~mg/g~0|First morning urine is preferred.|Protein loss in the urine
+U24P|24-hour urine protein|Urinalysis|Urine, 24-hour|24-hour urine container|1440|24 hour protein|U24-VOL~Volume~mL~0;U24-PRO~Protein, 24 hours~mg/24 h~0|Discard the first morning urine, then collect all urine for 24 hours, including the next morning's first.|Protein lost in a day
+UPT|Urine pregnancy test|Urinalysis|Urine, random|Clean urine cup|30|Pregnancy test;Urine hCG;UPT|=|First morning urine is preferred.|hCG in the urine
+BCULT|Blood culture|Microbiology|Blood for culture|Aerobic and anaerobic culture bottles|7200|Blood C/S;Septicemia|ORG~Organism;SENS~Antibiotic sensitivity|Collect before antibiotics if that does not delay treatment. Clean the skin and the bottle tops.|Organisms in the blood
+UCULT|Urine culture|Microbiology|Urine, midstream|Sterile urine container|2880|Urine C/S;Urine sensitivity;MSU|COUNT~Colony count;ORG~Organism;SENS~Antibiotic sensitivity|Clean-catch midstream urine, before antibiotics. Send within one hour, or keep it cold.|Organisms in the urine
+STCULT|Stool culture|Microbiology|Stool|Sterile stool container|4320|Stool C/S|ORG~Organism;SENS~Antibiotic sensitivity|Send within one hour, or use transport medium.|Bacteria causing diarrhea
+SPCULT|Sputum culture|Microbiology|Sputum|Sterile sputum container|4320|Sputum C/S|ORG~Organism;SENS~Antibiotic sensitivity|Early morning sputum from a deep cough, not saliva.|Organisms in the airways
+WCULT|Wound culture|Microbiology|Wound swab|Swab in transport medium|4320|Pus culture;Wound C/S|ORG~Organism;SENS~Antibiotic sensitivity|Clean the wound surface first, then swab its base. Name the site.|Organisms in a wound
+THCULT|Throat swab culture|Microbiology|Throat swab|Swab in transport medium|2880|Throat culture;Strep throat|ORG~Organism;SENS~Antibiotic sensitivity|Swab both tonsils and the back of the throat.|Organisms in the throat
+CSFCULT|CSF culture|Microbiology|Cerebrospinal fluid|Sterile tube|4320|Cerebrospinal fluid culture;Meningitis|ORG~Organism;SENS~Antibiotic sensitivity|Take to the laboratory at once. Do not refrigerate.|Organisms in the spinal fluid
+GRAM|Gram stain|Microbiology|Specimen for microscopy|Sterile container|60||=|Name the site of the specimen.|Bacteria seen under the microscope
+AFB|Acid-fast bacilli smear|Microbiology|Sputum|Sterile sputum container|1440|AFB;TB smear;Ziehl-Neelsen;Tuberculosis|=|Early morning sputum from a deep cough. Collect in the open air or a ventilated room.|Mycobacteria seen under the microscope
+HBSAG|Hepatitis B surface antigen|Serology|Serum|Serum separator tube, gold top|120|HBsAg;Hep B|=||Current hepatitis B infection
+HCVAB|Hepatitis C antibody|Serology|Serum|Serum separator tube, gold top|120|Anti-HCV;Hep C|=|A reactive result needs a confirmatory test.|Exposure to hepatitis C
+VDRL|VDRL|Serology|Serum|Serum separator tube, gold top|180|Syphilis|=|A reactive result needs a confirmatory test.|Screening for syphilis
+RPR|Rapid plasma reagin (RPR)|Serology|Serum|Serum separator tube, gold top|120|Syphilis|=|A reactive result needs a confirmatory test.|Screening for syphilis
+TPHA|TPHA|Serology|Serum|Serum separator tube, gold top|240|Syphilis confirmation;Treponema pallidum|=||Confirmation of syphilis
+WIDAL|Widal test|Serology|Serum|Serum separator tube, gold top|180|Typhoid|TO~Salmonella Typhi O;TH~Salmonella Typhi H||Antibodies to Salmonella
+RF|Rheumatoid factor|Immunology|Serum|Serum separator tube, gold top|240|RA factor;Rheumatoid arthritis|=IU/mL~0||Rheumatoid arthritis
+ANA|Antinuclear antibody (ANA)|Immunology|Serum|Serum separator tube, gold top|2880|Lupus;SLE|=||Screening for autoimmune disease
+DSDNA|Anti-dsDNA|Immunology|Serum|Serum separator tube, gold top|2880|Lupus;SLE;Double stranded DNA|=IU/mL~0||Lupus
+ASO|Antistreptolysin O (ASO)|Immunology|Serum|Serum separator tube, gold top|240|ASO titer;Rheumatic fever|=IU/mL~0||Recent streptococcal infection
+HPAB|H. pylori antibody|Serology|Serum|Serum separator tube, gold top|180|Helicobacter pylori|=||Exposure to H. pylori
+DENGUE|Dengue NS1, IgM and IgG|Serology|Serum|Serum separator tube, gold top|120|Dengue fever|DEN-NS1~NS1 antigen;DEN-IGM~IgM;DEN-IGG~IgG|Write down the day of the fever.|Dengue infection
+MALBF|Malaria blood film|Parasitology|Whole blood (EDTA)|EDTA tube, lavender top|60|Malaria;BF;Blood film for malaria;Hemoparasites|MAL-SP~Species;MAL-DEN~Parasite density|Send at once.|Malaria parasites under the microscope
+MALRDT|Malaria rapid test|Parasitology|Whole blood (EDTA)|EDTA tube, lavender top|30|Malaria;RDT;Malaria antigen|=|Send at once.|Malaria antigen
+TFT|Thyroid function tests|Hormones|Serum|Serum separator tube, gold top|1440|TFT;Thyroid profile|TSH~TSH~mIU/L~2;FT3~Free T3~pmol/L~1;FT4~Free T4~pmol/L~1|Write down thyroid medicines.|TSH, free T3 and free T4
+TSH|Thyroid stimulating hormone (TSH)|Hormones|Serum|Serum separator tube, gold top|1440|Thyroid|TSH~TSH~mIU/L~2||Thyroid control
+FT3|Free T3|Hormones|Serum|Serum separator tube, gold top|1440|Free triiodothyronine;Thyroid|=pmol/L~1||Active thyroid hormone
+FT4|Free T4|Hormones|Serum|Serum separator tube, gold top|1440|Free thyroxine;Thyroid|=pmol/L~1||Thyroid hormone
+T3|Total T3|Hormones|Serum|Serum separator tube, gold top|1440|Triiodothyronine;Thyroid|=nmol/L~1||Thyroid hormone
+T4|Total T4|Hormones|Serum|Serum separator tube, gold top|1440|Thyroxine;Thyroid|=nmol/L~0||Thyroid hormone
+FSH|Follicle stimulating hormone (FSH)|Hormones|Serum|Serum separator tube, gold top|1440|Fertility|=IU/L~1|Write down the day of the cycle.|Ovary and testis control
+LH|Luteinizing hormone (LH)|Hormones|Serum|Serum separator tube, gold top|1440|Fertility|=IU/L~1|Write down the day of the cycle.|Ovulation
+PRL|Prolactin|Hormones|Serum|Serum separator tube, gold top|1440|PRL|=mIU/L~0|Rest before collection.|Pituitary hormone
+E2|Estradiol|Hormones|Serum|Serum separator tube, gold top|1440|E2;Estrogen|=pmol/L~0|Write down the day of the cycle.|Main estrogen
+PROG|Progesterone|Hormones|Serum|Serum separator tube, gold top|1440||=nmol/L~1|Write down the day of the cycle.|Ovulation and early pregnancy
+TESTO|Testosterone|Hormones|Serum|Serum separator tube, gold top|1440||=nmol/L~1|Collect in the morning.|Male hormone
+CORT|Cortisol|Hormones|Serum|Serum separator tube, gold top|1440|Adrenal|=nmol/L~0|Write down the time of collection.|Adrenal hormone
+INS|Insulin|Hormones|Serum|Serum separator tube, gold top|1440|Fasting insulin|=mIU/L~1|After an overnight fast.|Insulin level
+CPEP|C-peptide|Hormones|Serum|Serum separator tube, gold top|1440||=nmol/L~2|After an overnight fast.|The body's own insulin production
+BHCG|Beta-hCG|Hormones|Serum|Serum separator tube, gold top|240|Pregnancy test;Serum hCG;Quantitative hCG|=IU/L~0||Pregnancy hormone in the blood
+STOOL|Stool routine examination|Stool examination|Stool|Clean stool container|60|Stool exam;Stool R/E;Ova and cysts;Ova and parasites;Giardia;Entamoeba histolytica|S-COL~Color;S-CON~Consistency;S-MUC~Mucus;S-BLD~Visible blood;S-RBC~Red blood cells;S-PUS~Pus cells;S-OVA~Ova, cysts and parasites|Send within 30 minutes if loose. Keep free of urine.|Appearance, cells, ova, cysts and parasites
+SMIC|Stool microscopy|Stool examination|Stool|Clean stool container|60|Ova and cysts;Parasite examination;Giardia;Entamoeba histolytica|S-RBC~Red blood cells;S-PUS~Pus cells;S-OVA~Ova, cysts and parasites|Send within 30 minutes if loose. Keep free of urine.|Cells, ova, cysts and parasites
+FOB|Stool occult blood|Stool examination|Stool|Clean stool container|60|FOBT;Fecal occult blood|=|Follow the kit's advice on food and medicines.|Hidden blood in the stool
+HPSA|H. pylori stool antigen|Stool examination|Stool|Clean stool container|120|Helicobacter pylori|=|Write down recent antibiotics and acid medicines.|Current H. pylori infection
+HISTO|Histopathology|Pathology|Tissue|Container with 10% formalin|10080|Biopsy;Tissue examination|HI-GROSS~Gross description;HI-MICRO~Microscopy;HI-DX~Diagnosis|Cover the tissue with formalin. Name the site.|Tissue examined under the microscope
+CYTO|Cytology|Pathology|Cells or fluid|Container from the laboratory|4320|Pap smear;Fluid cytology|CY-ADEQ~Adequacy;CY-DX~Interpretation|Name the site. Ask the laboratory about the fixative.|Cells examined under the microscope
+FNA|Fine needle aspiration cytology|Pathology|Aspirate|Slides, fixed as the laboratory advises|4320|FNAC;Needle aspiration|CY-ADEQ~Adequacy;CY-DX~Interpretation|Name the site. Label each slide.|Cells drawn from a lump
+PSA|Prostate specific antigen (PSA)|Tumor markers|Serum|Serum separator tube, gold top|1440|Prostate|=ng/mL~2|Collect before a prostate examination.|Prostate marker
+AFP|Alpha-fetoprotein (AFP)|Tumor markers|Serum|Serum separator tube, gold top|1440||=ng/mL~1||Liver and germ cell marker
+CEA|Carcinoembryonic antigen (CEA)|Tumor markers|Serum|Serum separator tube, gold top|1440||=ng/mL~1|Write down whether the patient smokes.|Bowel cancer follow-up
+CA125|CA-125|Tumor markers|Serum|Serum separator tube, gold top|1440|Ovarian cancer|=U/mL~0||Ovarian cancer follow-up
+CA199|CA 19-9|Tumor markers|Serum|Serum separator tube, gold top|1440|Pancreatic cancer|=U/mL~0||Pancreatic cancer follow-up
+VITD|Vitamin D (25-OH)|Special tests|Serum|Serum separator tube, gold top|1440|25 hydroxy vitamin D;Calcidiol|=nmol/L~0||Vitamin D stores

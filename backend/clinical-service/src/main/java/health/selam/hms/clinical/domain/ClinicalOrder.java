@@ -82,6 +82,9 @@ public class ClinicalOrder {
     @Column(name = "quantity", precision = 14, scale = 3)
     private BigDecimal quantity;
 
+    @Column(name = "clinical_indication", length = 500)
+    private String clinicalIndication;
+
     /** Not stored: the formulary's unit, for the response. */
     @jakarta.persistence.Transient
     private String unitOfIssue;
@@ -119,6 +122,15 @@ public class ClinicalOrder {
         this.durationDays = durationDays;
         this.quantity = quantity;
         this.unitOfIssue = unitOfIssue;
+    }
+
+    /** Why it is asked for, for whoever carries it out. */
+    public void indicatedBy(String indication) {
+        this.clinicalIndication = indication;
+    }
+
+    public String getClinicalIndication() {
+        return clinicalIndication;
     }
 
     public void recordSafetyOverride(String reason) {

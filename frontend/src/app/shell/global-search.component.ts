@@ -8,6 +8,8 @@ import { AuthService } from '../core/auth/auth.service';
 import { IconName, NAV, opens } from '../core/navigation';
 import { WorkService } from '../core/work/work.service';
 import { clockTime, words } from '../features/appointments/appointment.models';
+import { TestHit } from '../features/laboratory/laboratory.models';
+import { LaboratoryService } from '../features/laboratory/laboratory.service';
 import { PatientCardService } from '../features/patients/patient-card.service';
 import { PatientService } from '../features/reception/patient.service';
 import { Patient } from '../shared/models/api.models';
@@ -19,7 +21,7 @@ interface Hit { key: string; icon: IconName; title: string; detail: string; path
 const CARD = /^SLM-?[0-9A-Z]{4,}(-?[0-9A-Z]+)*$/i;
 
 /**
- * One field for everything: patients from the patient service, today's
+ * One field for everything: patients from the patient service, the laboratory's tests, today's
  * appointments and the results waiting for this person, and the modules. A desk
  * scanner types a card number and presses Enter, so the same field opens a
  * scanned card; a misread number is refused by its check character, never
@@ -37,7 +39,7 @@ const CARD = /^SLM-?[0-9A-Z]{4,}(-?[0-9A-Z]+)*$/i;
       <input #field id="global-search" name="search" type="text" autocomplete="off" spellcheck="false" role="combobox" aria-autocomplete="list"
              [attr.aria-expanded]="open()" aria-controls="search-results" [attr.aria-activedescendant]="open() && active() >= 0 ? 'hit-' + active() : null"
              [ngModel]="term()" (ngModelChange)="type($event)" (focus)="focus()" (keydown)="keys($event)"
-             [placeholder]="readsPatients ? 'Search patients, appointments, results or scan a card' : 'Search'"
+             [placeholder]="readsPatients ? 'Search patients, tests, results or scan a card' : readsTests ? 'Search tests and modules' : 'Search'"
              class="w-full min-h-[42px] pl-10 pr-16 rounded-xl border border-line text-[13px] placeholder:text-mute hover:border-brand/40" />
       <kbd class="absolute right-3 top-1/2 -translate-y-1/2 px-1.5 py-0.5 rounded-md bg-canvas border border-line text-[10.5px] font-sans font-semibold text-mute hidden sm:block"
            aria-hidden="true">{{ mac ? '⌘ K' : 'Ctrl K' }}</kbd>
@@ -87,6 +89,7 @@ export class GlobalSearchComponent {
   private readonly patients = inject(PatientService);
   private readonly cards = inject(PatientCardService);
   private readonly work = inject(WorkService);
+  private readonly lab = inject(LaboratoryService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly field = viewChild.required<ElementRef<HTMLInputElement>>('field');
   private readonly terms = new Subject<string>();
@@ -100,6 +103,9 @@ export class GlobalSearchComponent {
   readonly failed = signal(false);
   readonly refused = signal<string | null>(null);
   private readonly found = signal<Patient[]>([]);
+  private readonly tests = signal<TestHit[]>([]);
+  readonly readsTests = ['order.place', 'encounter.document', 'lab.process', 'lab.verify', 'lab.catalogue.manage']
+    .some((p) => this.auth.hasPermission(p));
   private busy = false;
 
   readonly open = computed(() => this.focused() && this.term().trim().length >= 2);
@@ -114,6 +120,12 @@ export class GlobalSearchComponent {
         name: 'Patients', hits: this.found().map((p) => ({
           key: `p-${p.id}`, icon: 'user' as const, title: p.fullName, path: `/patients/${p.id}`,
           detail: [mrn(p), words(p.sex), p.ageYears != null ? `${p.ageYears} y` : null].filter(Boolean).join(' · ')
+        }))
+      },
+      {
+        name: 'Laboratory tests', hits: this.tests().slice(0, 5).map((t) => ({
+          key: `t-${t.id}`, icon: 'flask' as const, title: t.name, path: '/laboratory/examinations', params: { q: t.code },
+          detail: [t.department, t.specimenType, t.container].filter(Boolean).join(' · ')
         }))
       },
       {
@@ -154,12 +166,23 @@ export class GlobalSearchComponent {
       // Someone already moving through the list keeps their place in it.
       if (this.active() <= 0) this.active.set(this.hits().length ? 0 : -1);
     });
+    // Tests are searched beside the patients, so neither waits for the other.
+    this.terms.pipe(
+      debounceTime(250),
+      switchMap((term) => term.length < 2 || !this.readsTests || CARD.test(term) ? of([])
+        : this.work.quietly(this.lab.searchTests(term, null)).pipe(map((r) => r.tests), catchError(() => of([])))),
+      takeUntilDestroyed()
+    ).subscribe((tests) => {
+      this.tests.set(tests);
+      if (this.active() <= 0) this.active.set(this.hits().length ? 0 : -1);
+    });
   }
 
   type(value: string): void {
     this.term.set(value);
     this.refused.set(null);
     this.found.set([]);
+    this.tests.set([]);
     this.focused.set(true);
     this.active.set(this.hits().length ? 0 : -1);
     const term = value.trim();
@@ -243,6 +266,7 @@ export class GlobalSearchComponent {
   private reset(): void {
     this.term.set('');
     this.found.set([]);
+    this.tests.set([]);
     this.refused.set(null);
     this.focused.set(false);
     this.terms.next('');

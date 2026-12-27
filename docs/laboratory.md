@@ -41,6 +41,52 @@ age in whole years: "from", and "under" (not including).
 - Every change goes out as `LabTestChanged` on the compacted topic
   `selam.lab-test`, which the clinical service uses to check orders.
 
+## Starting the catalogue
+
+**Add from the list of common tests** (`GET/POST /api/v1/lab/tests/starter`)
+copies common tests from `catalogue/starter-tests.psv` into the laboratory's
+own catalogue. A copy is **not offered** until someone opens it, checks it and
+ticks Offered. Its specimen, container, unit, decimals and turnaround are
+suggestions, and it has no ranges and no LOINC codes. Tests already in the
+catalogue are left as they are.
+
+HIV tests, crossmatching, antibody identification, transfusion reactions and
+genetic tests are left out on purpose: consent, confirmation and the second
+identity check they need are not built.
+
+A test and each thing it measures can carry a **LOINC code**, which the
+laboratory looks up itself. A wrong check digit is refused (`LOINC_MISTYPED`);
+nothing checks that a valid code is the right one.
+
+**Give the same analyte code to the same measurement in every test.** That is
+how a panel is known to contain a single test: hemoglobin is `HGB` both alone
+and in the blood count.
+
+## Finding a test
+
+`GET /api/v1/lab/tests/search?q=&department=` finds offered tests by name,
+code, LOINC code, other names, what they measure, department and specimen.
+Case, punctuation and British or American spelling do not matter. Finding a
+panel by its name also lists the single tests inside it.
+
+- Similar spellings are offered only when nothing matches as typed, and the
+  screen says so.
+- With nothing typed, it lists the person's favourites and the tests they
+  ordered most in the last 180 days. Recent searches are kept in the browser's
+  memory only.
+- The index is `lab_test_terms`, with PostgreSQL's `pg_trgm`, which migration
+  V5 creates. The database user must own the database, as in the supplied setup.
+- It is in the consultation, on **Laboratory tests**, and in the search field at
+  the top of every workstation page. The mobile apps do not have it yet.
+
+## Ordering several tests
+
+`POST /api/v1/encounters/{id}/orders/laboratory` orders up to 30 tests with one
+priority, clinical indication and note. All are placed, or none. On the screen,
+a panel takes the place of the single tests it already measures. The service
+refuses the same test twice in one request, but does not itself know which panel
+contains which test. The indication and note now reach the laboratory.
+
 ## From order to release
 
 1. **Ordered.** The doctor orders from the consultation. The clinical service
@@ -173,7 +219,10 @@ order shows as amended, and the doctor is asked to review it again.
 - Sending orders to analysers, and quality control (V1's quality-control table
   is kept but unused). See the limits above.
 - Printing the barcode label. The barcode is shown on screen.
-- Panels of tests. (Each test is charged when ordered; see `docs/billing.md`.)
+- Prices in the test search. (Each test is charged when ordered; see `docs/billing.md`.)
+- Cancelling or changing an order, choosing another ordering doctor, and an expected collection date.
+- Importing a catalogue from a file, SNOMED CT, checked UCUM units, and FHIR.
+- Structured organisms and sensitivities; cultures are reported in words.
 - The clinical order's own status does not follow the laboratory's.
 - Turnaround alerts, and notifying the doctor when results are released.
 - Reference ranges by pregnancy or by age in days for newborns.

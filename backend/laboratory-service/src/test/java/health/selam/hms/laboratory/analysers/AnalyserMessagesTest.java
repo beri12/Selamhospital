@@ -17,7 +17,7 @@ import org.junit.jupiter.api.Test;
 class AnalyserMessagesTest {
 
     private static final ZoneId ADDIS = ZoneId.of("Africa/Addis_Ababa");
-    private static final AnalyteView HGB = new AnalyteView("HGB", "Haemoglobin", "NUMERIC", "g/dL", 1, List.of());
+    private static final AnalyteView HGB = new AnalyteView("HGB", "Haemoglobin", "NUMERIC", "g/dL", 1, List.of(), null);
 
     @Test
     @DisplayName("ORU^R01: barcode from OBR or SPM, values as sent, pictures left out")
@@ -100,7 +100,7 @@ class AnalyserMessagesTest {
         assertThat(AnalyserRules.check("11,2", "g/dL", true, HGB, null).problem()).isNotNull();
         assertThat(AnalyserRules.check("11.2", "g/dL", false, HGB, null).problem()).contains("not final");
         assertThat(AnalyserRules.check(null, "g/dL", true, HGB, null).problem()).contains("no value");
-        AnalyteView film = new AnalyteView("FILM", "Film", "TEXT", null, null, List.of());
+        AnalyteView film = new AnalyteView("FILM", "Film", "TEXT", null, null, List.of(), null);
         assertThat(AnalyserRules.check("Normal", null, true, film, null).text()).isEqualTo("Normal");
     }
 }

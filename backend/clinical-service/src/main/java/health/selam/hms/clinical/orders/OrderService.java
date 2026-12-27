@@ -28,6 +28,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -81,6 +82,23 @@ public class OrderService {
     @Transactional
     @Audited(action = "ORDER_PLACE", resourceType = "encounter")
     public OrderDtos.OrderResponse place(UUID encounterId, OrderDtos.PlaceOrderRequest request) {
+        return placeIn(openEncounter(encounterId), request, null);
+    }
+
+    /** One order for each test, with the same priority, indication and note. If one cannot be placed, none is. */
+    @Transactional
+    @Audited(action = "ORDER_PLACE", resourceType = "encounter")
+    public List<OrderDtos.OrderResponse> placeLaboratory(UUID encounterId, OrderDtos.LabOrdersRequest request) {
+        if (new HashSet<>(request.testCodes()).size() != request.testCodes().size()) {
+            throw new DomainException("TEST_REPEATED", "The same test is in the request twice.", HttpStatus.BAD_REQUEST);
+        }
+        EncounterRow encounter = openEncounter(encounterId);
+        return request.testCodes().stream().map(code -> placeIn(encounter,
+                new OrderDtos.PlaceOrderRequest(OrderType.LABORATORY, code, code, blankToNull(request.instructions()),
+                        request.priority(), null), blankToNull(request.clinicalIndication()))).toList();
+    }
+
+    private EncounterRow openEncounter(UUID encounterId) {
         TenantContext.Principal p = Workplace.require();
         EncounterRow encounter = encounters.lock(p.organizationId(), p.facilityId(), encounterId)
                 .orElseThrow(OrderService::notFound);
@@ -88,6 +106,13 @@ public class OrderService {
         if (!encounter.open()) {
             throw new ConflictException("ENCOUNTER_CLOSED", "Orders are placed from an open consultation only.");
         }
+        return encounter;
+    }
+
+    private OrderDtos.OrderResponse placeIn(EncounterRow encounter, OrderDtos.PlaceOrderRequest request,
+                                            String indication) {
+        TenantContext.Principal p = Workplace.require();
+        UUID encounterId = encounter.id();
 
         String itemName = request.itemName().strip();
         if (request.orderType() == OrderType.LABORATORY) {
@@ -150,6 +175,7 @@ public class OrderService {
             order.recordSafetyOverride(request.safetyOverrideReason());
             log.warn("Safety override on order {} by {}", order.getId(), p.userId());
         }
+        order.indicatedBy(indication);
         orders.save(order);
 
         Map<String, Object> event = new LinkedHashMap<>();
@@ -173,6 +199,10 @@ public class OrderService {
         }
         if (order.getOrderType() == OrderType.IMAGING) {
             // The clinical question the radiologist reports against.
+            event.put("instructions", blankToNull(order.getInstructions()));
+        }
+        if (order.getOrderType() == OrderType.LABORATORY) {
+            event.put("clinicalIndication", order.getClinicalIndication());
             event.put("instructions", blankToNull(order.getInstructions()));
         }
         event.put("priority", order.getPriority().name());

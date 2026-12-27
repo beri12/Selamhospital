@@ -27,7 +27,8 @@ public class LabStore {
                            UUID encounterId, UUID testId, String testCode, String testName, String specimenType,
                            String priority, String status, String refusedReason, Instant orderedAt,
                            UUID orderingClinicianId, String orderingClinicianName, Instant releasedAt,
-                           UUID reviewedBy, String reviewedByName, Instant reviewedAt) {
+                           UUID reviewedBy, String reviewedByName, Instant reviewedAt, String clinicalIndication,
+                           String instructions) {
 
         public boolean awaitingReview() {
             return releasedAt != null && (reviewedAt == null || reviewedAt.isBefore(releasedAt));
@@ -61,9 +62,9 @@ public class LabStore {
         return jdbc.update("""
                 INSERT INTO lab_orders (id, organization_id, facility_id, patient_id, encounter_id, clinical_order_id,
                     ordering_clinician_id, ordering_clinician_name, panel_code, panel_name, test_id, specimen_type,
-                    priority, status, refused_reason, ordered_at)
+                    priority, status, refused_reason, ordered_at, clinical_indication, instructions)
                 VALUES (:id, :org, :facility, :patient, :encounter, :clinical, :by, :byName, :code, :name, :test,
-                    :specimen, :priority, :status, :refused, :at)
+                    :specimen, :priority, :status, :refused, :at, :indication, :instructions)
                 ON CONFLICT (clinical_order_id) WHERE clinical_order_id IS NOT NULL DO NOTHING""",
                 new MapSqlParameterSource("id", id).addValue("org", in.organizationId())
                         .addValue("facility", in.facilityId()).addValue("patient", in.patientId())
@@ -72,6 +73,7 @@ public class LabStore {
                         .addValue("code", testCode).addValue("name", testName).addValue("test", testId)
                         .addValue("specimen", specimenType).addValue("priority", in.priority())
                         .addValue("status", status).addValue("refused", refusedReason)
+                        .addValue("indication", in.clinicalIndication()).addValue("instructions", in.instructions())
                         .addValue("at", Timestamp.from(in.orderedAt()))) == 1;
     }
 
@@ -314,7 +316,8 @@ public class LabStore {
                 rs.getString("refused_reason"), instant(rs, "ordered_at"),
                 rs.getObject("ordering_clinician_id", UUID.class), rs.getString("ordering_clinician_name"),
                 instant(rs, "released_at"), rs.getObject("reviewed_by", UUID.class),
-                rs.getString("reviewed_by_name"), instant(rs, "reviewed_at"));
+                rs.getString("reviewed_by_name"), instant(rs, "reviewed_at"), rs.getString("clinical_indication"),
+                rs.getString("instructions"));
     }
 
     private static SampleRow sample(ResultSet rs) throws SQLException {

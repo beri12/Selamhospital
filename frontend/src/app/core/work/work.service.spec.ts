@@ -122,6 +122,6 @@ describe('NAV', () => {
 
   it('shows only the modules the permissions open', () => {
     expect(seen(['pharmacy.dispense'])).toEqual(['/home', '/messages', '/tasks', '/pharmacy', '/account/authenticator']);
-    expect(seen(DOCTOR)).toEqual(['/home', '/messages', '/tasks', '/queue', '/consultations', '/treatment-plans', '/account/authenticator']);
+    expect(seen(DOCTOR)).toEqual(['/home', '/messages', '/tasks', '/queue', '/consultations', '/treatment-plans', '/laboratory/examinations', '/account/authenticator']);
   });
 });

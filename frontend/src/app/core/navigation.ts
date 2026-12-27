@@ -40,6 +40,8 @@ export const NAV: NavItem[] = [
     permissions: ['encounter.sign'] },
   { path: '/laboratory', label: 'Laboratory', description: 'Collect, result and verify tests', icon: 'flask',
     permissions: ['lab.collect', 'lab.process', 'lab.verify'] },
+  { path: '/laboratory/examinations', label: 'Laboratory tests', description: 'What each test needs and how long it takes',
+    icon: 'search', permissions: ['order.place', 'encounter.document', 'lab.process', 'lab.verify', 'lab.catalogue.manage'] },
   { path: '/radiology', label: 'Radiology', description: 'Book, scan and report imaging', icon: 'scan',
     permissions: ['imaging.perform', 'imaging.report'], group: 'Imaging' },
   { path: '/radiology/procedures', label: 'Imaging examinations', description: 'The examinations doctors can order',
@@ -71,7 +73,7 @@ export const NAV: NavItem[] = [
 ];
 
 /** Paths that have other modules below them, so they are active only on an exact match. */
-export const EXACT = ['/pharmacy', '/radiology'];
+export const EXACT = ['/pharmacy', '/radiology', '/laboratory'];
 
 /** Whether the person holds one of the module's roles or permissions. */
 export function opens(item: NavItem, auth: { hasRole(...r: string[]): boolean; hasPermission(p: string): boolean }): boolean {

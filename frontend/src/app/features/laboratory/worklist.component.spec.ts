@@ -18,7 +18,7 @@ function order(over: Partial<LabOrder> = {}): LabOrder {
     testName: 'Haemoglobin', specimenType: 'EDTA whole blood', priority: 'STAT', status: 'RECEIVED', refusedReason: null,
     orderedAt: '2027-01-04T06:00:00Z', orderingClinicianName: 'Dr Dawit', releasedAt: null, amended: false,
     awaitingReview: false, reviewedByName: null, reviewedAt: null, pendingEntry: false, criticalPending: false,
-    samples: [{ id: 's1', barcode: 'BOLE27010400015', specimenType: 'EDTA whole blood', status: 'RECEIVED',
+    clinicalIndication: null, instructions: null, container: null, collectionInstructions: null, samples: [{ id: 's1', barcode: 'BOLE27010400015', specimenType: 'EDTA whole blood', status: 'RECEIVED',
       collectedAt: '2027-01-04T06:10:00Z', collectedByName: 'Tigist', receivedAt: '2027-01-04T06:20:00Z',
       receivedByName: 'Dawit', rejectionReason: null, rejectedAt: null }],
     results: [], ...over

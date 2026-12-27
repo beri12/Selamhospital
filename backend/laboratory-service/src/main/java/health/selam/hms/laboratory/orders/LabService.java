@@ -20,6 +20,7 @@ import health.selam.hms.laboratory.analysers.AnalyserStore;
 import health.selam.hms.laboratory.catalogue.CatalogueDtos.AnalyteView;
 import health.selam.hms.laboratory.catalogue.CatalogueDtos.TestView;
 import health.selam.hms.laboratory.catalogue.CatalogueStore;
+import health.selam.hms.laboratory.catalogue.CatalogueStore.Collecting;
 import health.selam.hms.laboratory.orders.LabDtos.CriticalCallRequest;
 import health.selam.hms.laboratory.orders.LabDtos.EnterResultsRequest;
 import health.selam.hms.laboratory.orders.LabDtos.IncomingOrder;
@@ -47,6 +48,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import org.slf4j.Logger;
@@ -467,7 +469,11 @@ public class LabService {
         List<UUID> ids = rows.stream().map(OrderRow::id).toList();
         Map<UUID, List<SampleView>> samples = store.samples(ids);
         Map<UUID, List<ResultView>> results = store.results(ids, true);
+        Map<UUID, Collecting> collecting = catalogue.collecting(rows.stream().map(OrderRow::testId)
+                .filter(Objects::nonNull).toList());
         return rows.stream().map(o -> {
+            Collecting how = o.testId() == null ? Collecting.UNKNOWN
+                    : collecting.getOrDefault(o.testId(), Collecting.UNKNOWN);
             List<ResultView> all = results.getOrDefault(o.id(), List.of());
             List<ResultView> pending = all.stream().filter(x -> x.status().equals("ENTERED")).toList();
             List<ResultView> shown = labStaff ? all : all.stream().filter(x -> x.status().equals("VERIFIED")).toList();
@@ -476,7 +482,8 @@ public class LabService {
                     o.orderedAt(), o.orderingClinicianName(), o.releasedAt(), store.amended(o.id()),
                     o.awaitingReview(), o.reviewedByName(), o.reviewedAt(), !pending.isEmpty(),
                     pending.stream().anyMatch(x -> LabRules.critical(x.flag()) && x.criticalCalledAt() == null),
-                    samples.getOrDefault(o.id(), List.of()), shown);
+                    samples.getOrDefault(o.id(), List.of()), shown, o.clinicalIndication(), o.instructions(),
+                    how.container(), how.instructions());
         }).toList();
     }
 

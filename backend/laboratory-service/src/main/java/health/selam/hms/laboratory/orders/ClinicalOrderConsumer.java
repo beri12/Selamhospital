@@ -51,6 +51,7 @@ public class ClinicalOrderConsumer {
         }
         lab.receive(new IncomingOrder(e.uuid("orderId"), e.uuid("encounterId"), e.uuid("organizationId"),
                 e.uuid("facilityId"), e.uuid("patientId"), e.text("itemCode", 60), priority, e.uuid("orderedBy"),
-                e.optionalText("orderedByName", 160), orderedAt));
+                e.optionalText("orderedByName", 160), orderedAt, e.optionalText("clinicalIndication", 500),
+                e.optionalText("instructions", 500)));
     }
 }

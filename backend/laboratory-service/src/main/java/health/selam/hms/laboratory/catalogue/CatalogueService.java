@@ -105,11 +105,13 @@ public class CatalogueService {
 
     /** What the bean constraints cannot see: duplicates, ranges that contradict themselves or each other. */
     static void check(TestRequest r) {
+        loinc(r.loincCode(), r.name());
         Set<String> codes = new HashSet<>();
         for (AnalyteRequest a : r.analytes()) {
             if (!codes.add(a.code())) {
                 throw invalid("ANALYTE_DUPLICATE", "The analyte code " + a.code() + " appears twice.");
             }
+            loinc(a.loincCode(), a.name());
             List<RangeRequest> ranges = a.ranges() == null ? List.of() : a.ranges();
             if ("TEXT".equals(a.resultType()) && !ranges.isEmpty()) {
                 throw invalid("RANGE_ON_TEXT", a.name() + " is a text result and cannot have numeric ranges.");
@@ -136,6 +138,14 @@ public class CatalogueService {
                 }
                 seen.add(range);
             }
+        }
+    }
+
+    /** A LOINC code ends in a check digit, so one typed wrongly is caught. That it is the right code is a person's call. */
+    private static void loinc(String code, String name) {
+        if (code != null && !code.isBlank() && !LabRules.loinc(code.strip())) {
+            throw invalid("LOINC_MISTYPED", "The LOINC code for " + name + " is not a valid one: " + code.strip()
+                    + ". Its last digit does not check.");
         }
     }
 

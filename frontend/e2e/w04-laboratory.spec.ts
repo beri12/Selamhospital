@@ -16,15 +16,18 @@ test('order, collect, result, verify and review a blood count', async ({ browser
   await go(doctor, '/consultation/' + encounter.id);
   const panel = doctor.getByRole('region', { name: 'Laboratory' });
   await expect(panel).toBeVisible();
-  await doctor.locator('select[name=labTest]').selectOption({ label: 'Complete blood count (EDTA whole blood)' });
-  await doctor.locator('select[name=labPriority]').selectOption('ROUTINE');
-  await panel.getByRole('button', { name: 'Order test' }).click();
+  await panel.getByRole('button', { name: 'Order tests' }).click();
+  await panel.getByRole('searchbox', { name: 'Search tests' }).fill('CBC');
+  await panel.getByRole('button', { name: 'Add Complete blood count' }).click();
+  await panel.locator('input[name=labIndication]').fill('Tired for a month');
+  await panel.getByRole('button', { name: 'Order test', exact: true }).click();
   await expect(panel.getByText('To collect')).toBeVisible({ timeout: 30_000 });
 
   // The nurse collects the specimen; the laboratory issues its barcode.
   const nurse = await signIn(browser, STAFF.nurse.username);
   await go(nurse, '/laboratory');
   await nurse.getByRole('button', { name: patient.fullName }).click();
+  await expect(nurse.getByText('Tired for a month')).toBeVisible();
   await nurse.getByRole('button', { name: /Collect specimen/ }).click();
   const barcode = (await nurse.locator('ul[aria-label=Specimens] .font-mono').first().innerText()).trim();
   expect(barcode).toMatch(/^BOLE/);

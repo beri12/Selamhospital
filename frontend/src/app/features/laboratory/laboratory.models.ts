@@ -22,9 +22,21 @@ export interface AnalyteDef {
   unit: string | null;
   decimals: number | null;
   ranges: RangeDef[];
+  /** International code of what is measured, as the laboratory mapped it. */
+  loincCode?: string | null;
 }
 
-export interface LabTest {
+/** What a doctor and a collector need to know about a test, and its other names. */
+export interface TestDetails {
+  description: string | null;
+  container: string | null;
+  collectionInstructions: string | null;
+  method: string | null;
+  loincCode: string | null;
+  synonyms: string[];
+}
+
+export interface LabTest extends TestDetails {
   id: string;
   code: string;
   name: string;
@@ -36,7 +48,7 @@ export interface LabTest {
   analytes: AnalyteDef[];
 }
 
-export interface TestRequest {
+export interface TestRequest extends TestDetails {
   code: string;
   name: string;
   specimenType: string;
@@ -45,6 +57,54 @@ export interface TestRequest {
   active: boolean;
   analytes: AnalyteDef[];
   version: number | null;
+}
+
+/** A test found by a search, with why it was found. */
+export interface TestHit {
+  id: string;
+  code: string;
+  name: string;
+  description: string | null;
+  department: string;
+  specimenType: string;
+  container: string | null;
+  collectionInstructions: string | null;
+  turnaroundMinutes: number;
+  matched: string | null;
+  partOf: string | null;
+  favourite: boolean;
+  orderedByYou: number;
+  measures: Array<{ code: string; name: string }>;
+}
+
+export interface TestSearchResult {
+  tests: TestHit[];
+  /** Nothing matched as typed; these are the nearest names. */
+  approximate: boolean;
+  departments: string[];
+}
+
+export interface StarterTest {
+  code: string;
+  name: string;
+  department: string;
+  specimenType: string;
+  listed: boolean;
+}
+
+/** Whether ordering {@code panel} already gives everything {@code test} measures, from the same specimen. */
+export function covers(panel: TestHit, test: TestHit): boolean {
+  const measured = new Set(panel.measures.map((m) => m.code));
+  return panel.id !== test.id && panel.specimenType === test.specimenType && test.measures.length > 0
+    && test.measures.every((m) => measured.has(m.code));
+}
+
+/** "30 min", "2 hours", "3 days". */
+export function turnaround(minutes: number): string {
+  if (minutes < 60) return `${minutes} min`;
+  const [n, unit] = minutes < 1440 ? [minutes / 60, 'hour'] : [minutes / 1440, 'day'];
+  const shown = Math.round(n * 10) / 10;
+  return `${shown} ${unit}${shown === 1 ? '' : 's'}`;
 }
 
 export interface Sample {
@@ -108,6 +168,10 @@ export interface LabOrder {
   criticalPending: boolean;
   samples: Sample[];
   results: Result[];
+  clinicalIndication: string | null;
+  instructions: string | null;
+  container: string | null;
+  collectionInstructions: string | null;
 }
 
 export interface WorklistRow {

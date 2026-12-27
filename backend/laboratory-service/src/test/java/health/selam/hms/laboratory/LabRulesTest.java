@@ -63,4 +63,13 @@ class LabRulesTest {
         assertThat(LabRules.barcodeValid(mistyped)).as("two digits swapped").isFalse();
         assertThat(LabRules.barcodeValid("bole2701040007" + code.charAt(14))).isFalse();
     }
+
+    @Test
+    @DisplayName("A LOINC code is accepted only with the right check digit")
+    void loinc() {
+        assertThat(LabRules.loinc("718-7")).isTrue();
+        assertThat(LabRules.loinc("2345-7")).isTrue();
+        assertThat(LabRules.loinc("178-7")).isFalse();
+        assertThat(LabRules.loinc("718")).isFalse();
+    }
 }

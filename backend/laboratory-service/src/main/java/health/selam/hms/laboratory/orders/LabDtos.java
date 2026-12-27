@@ -18,7 +18,16 @@ public final class LabDtos {
     /** An order as it arrives from the clinical service. */
     public record IncomingOrder(UUID clinicalOrderId, UUID encounterId, UUID organizationId, UUID facilityId,
                                 UUID patientId, String itemCode, String priority, UUID orderedBy,
-                                String orderedByName, Instant orderedAt) {}
+                                String orderedByName, Instant orderedAt, String clinicalIndication,
+                                String instructions) {
+
+        public IncomingOrder(UUID clinicalOrderId, UUID encounterId, UUID organizationId, UUID facilityId,
+                             UUID patientId, String itemCode, String priority, UUID orderedBy, String orderedByName,
+                             Instant orderedAt) {
+            this(clinicalOrderId, encounterId, organizationId, facilityId, patientId, itemCode, priority, orderedBy,
+                    orderedByName, orderedAt, null, null);
+        }
+    }
 
     public record ReceiveRequest(@NotBlank @Size(max = 100) String barcode) {}
 
@@ -62,7 +71,8 @@ public final class LabDtos {
                             String refusedReason, Instant orderedAt, String orderingClinicianName,
                             Instant releasedAt, boolean amended, boolean awaitingReview, String reviewedByName,
                             Instant reviewedAt, boolean pendingEntry, boolean criticalPending,
-                            List<SampleView> samples, List<ResultView> results) {}
+                            List<SampleView> samples, List<ResultView> results, String clinicalIndication,
+                            String instructions, String container, String collectionInstructions) {}
 
     public record WorklistRow(UUID id, UUID patientId, UUID encounterId, String testCode, String testName,
                               String specimenType, String priority, String status, Instant orderedAt,

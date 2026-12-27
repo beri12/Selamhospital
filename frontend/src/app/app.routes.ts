@@ -100,6 +100,11 @@ export const routes: Routes = [
       import('./features/laboratory/worklist.component').then((m) => m.WorklistComponent)
   },
   {
+    path: 'laboratory/examinations',
+    canActivate: [permissionGuard('order.place', 'encounter.document', 'lab.process', 'lab.verify', 'lab.catalogue.manage')],
+    loadComponent: () => import('./features/laboratory/examinations.component').then((m) => m.ExaminationsComponent)
+  },
+  {
     path: 'laboratory/tests',
     canActivate: [permissionGuard('lab.catalogue.manage')],
     loadComponent: () => import('./features/laboratory/lab-tests.component').then((m) => m.LabTestsComponent)
