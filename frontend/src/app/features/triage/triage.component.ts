@@ -50,7 +50,7 @@ const LEVEL_STYLE: Record<TriageLevel, string> = {
         </section>
 
         @if (error()) {
-          <p role="alert" class="text-sm text-critical bg-[#FBEAE9] border border-[#F0C9C6] rounded-field px-3 py-2">{{ error() }}</p>
+          <p role="alert" class="text-sm text-critical bg-danger-soft border border-danger/30 rounded-field px-3 py-2">{{ error() }}</p>
         }
 
         @if (saved(); as s) {

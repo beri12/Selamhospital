@@ -30,7 +30,7 @@ import { PharmacyService } from './pharmacy.service';
       </div>
 
       @if (error()) {
-        <p role="alert" class="text-sm text-critical bg-[#FBEAE9] border border-[#F0C9C6] rounded-field px-3 py-2">{{ error() }}</p>
+        <p role="alert" class="text-sm text-critical bg-danger-soft border border-danger/30 rounded-field px-3 py-2">{{ error() }}</p>
       }
       @if (notice()) { <p role="status" class="text-sm text-brand-deep">{{ notice() }}</p> }
 
@@ -67,7 +67,7 @@ import { PharmacyService } from './pharmacy.service';
       <div class="bg-white border border-line rounded-card overflow-x-auto">
         <table class="w-full min-w-[720px] border-collapse text-sm">
           <thead>
-            <tr class="bg-[#F7FAFB] text-left text-[11px] uppercase tracking-wider text-mute">
+            <tr class="bg-canvas text-left text-[11px] uppercase tracking-wider text-mute">
               <th scope="col" class="px-4 py-3 border-b border-line">Medicine</th>
               <th scope="col" class="px-4 py-3 border-b border-line">Batch</th>
               <th scope="col" class="px-4 py-3 border-b border-line">Expiry</th>
@@ -78,26 +78,26 @@ import { PharmacyService } from './pharmacy.service';
           <tbody>
             @for (l of lines(); track l.stockId) {
               <tr [attr.aria-label]="l.medicineName + ' ' + l.batchNumber">
-                <td class="px-4 py-3 border-b border-[#EEF3F5]">
+                <td class="px-4 py-3 border-b border-line">
                   {{ l.medicineName }} @if (l.controlled) { <span class="text-xs font-bold">Controlled</span> }
                 </td>
-                <td class="px-4 py-3 border-b border-[#EEF3F5] font-mono">{{ l.batchNumber }}
+                <td class="px-4 py-3 border-b border-line font-mono">{{ l.batchNumber }}
                   @if (l.batchStatus !== 'ACTIVE') { <span class="ml-1 text-xs font-bold text-critical font-sans">{{ l.batchStatus }}</span> }
                 </td>
-                <td class="px-4 py-3 border-b border-[#EEF3F5] tabular-nums">{{ l.expiryDate }}
+                <td class="px-4 py-3 border-b border-line tabular-nums">{{ l.expiryDate }}
                   @if (l.expired) { <span class="ml-1 text-xs font-bold text-critical">Expired</span> }
-                  @else if (l.expiringSoon) { <span class="ml-1 text-xs font-bold text-[#8A4B00]">Expires soon</span> }
+                  @else if (l.expiringSoon) { <span class="ml-1 text-xs font-bold text-caution">Expires soon</span> }
                 </td>
-                <td class="px-4 py-3 border-b border-[#EEF3F5] text-right tabular-nums font-semibold">{{ l.available }} <span class="text-xs text-mute font-normal">{{ l.unitOfIssue.toLowerCase() }}</span></td>
+                <td class="px-4 py-3 border-b border-line text-right tabular-nums font-semibold">{{ l.available }} <span class="text-xs text-mute font-normal">{{ l.unitOfIssue.toLowerCase() }}</span></td>
                 @if (canManage) {
-                  <td class="px-4 py-3 border-b border-[#EEF3F5] text-right">
+                  <td class="px-4 py-3 border-b border-line text-right">
                     <button type="button" (click)="editing.set(editing() === l.stockId ? null : l.stockId)" class="text-xs font-semibold underline">Correct or recall</button>
                   </td>
                 }
               </tr>
               @if (editing() === l.stockId) {
                 <tr>
-                  <td [attr.colspan]="canManage ? 5 : 4" class="px-4 py-3 border-b border-line bg-[#F7FAFB]">
+                  <td [attr.colspan]="canManage ? 5 : 4" class="px-4 py-3 border-b border-line bg-canvas">
                     <div class="flex flex-wrap items-end gap-3">
                       <label class="flex flex-col gap-1">
                         <span class="text-xs text-slate">Add (+) or remove (−)</span>

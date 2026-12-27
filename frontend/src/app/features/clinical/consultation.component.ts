@@ -12,6 +12,7 @@ import { LabOrdersPanelComponent } from '../laboratory/lab-orders-panel.componen
 import { ImagingPanelComponent } from '../radiology/imaging-panel.component';
 import { PrescriptionsPanelComponent } from '../pharmacy/prescriptions-panel.component';
 import { AdmissionRequestComponent } from '../admission/admission-request.component';
+import { PlansPanelComponent } from '../plans/plans-panel.component';
 import { FLAG_TEXT, VITAL_FIELDS, Vital, Vitals } from '../triage/triage.models';
 import {
   CodingSystem, Diagnosis, DiagnosisRank, Encounter, EncounterSummary, Note, SECTIONS, Section
@@ -43,7 +44,7 @@ interface SectionState {
 @Component({
     changeDetection: ChangeDetectionStrategy.Eager,
     selector: 'selam-consultation',
-    imports: [CommonModule, FormsModule, RouterLink, LabOrdersPanelComponent, ImagingPanelComponent, PrescriptionsPanelComponent, BreakGlassComponent, AdmissionRequestComponent],
+    imports: [CommonModule, FormsModule, RouterLink, LabOrdersPanelComponent, ImagingPanelComponent, PrescriptionsPanelComponent, PlansPanelComponent, BreakGlassComponent, AdmissionRequestComponent],
     template: `
     <div class="flex flex-col gap-5 max-w-5xl">
       <div class="flex flex-wrap items-center gap-3">
@@ -54,7 +55,7 @@ interface SectionState {
       @if (careBlocked(); as patientId) {
         <selam-break-glass [patientId]="patientId" (opened)="retry()" />
       } @else if (error()) {
-        <p role="alert" class="text-sm text-critical bg-[#FBEAE9] border border-[#F0C9C6] rounded-field px-3 py-2">{{ error() }}</p>
+        <p role="alert" class="text-sm text-critical bg-danger-soft border border-danger/30 rounded-field px-3 py-2">{{ error() }}</p>
       }
 
       @if (encounter(); as e) {
@@ -73,7 +74,7 @@ interface SectionState {
         </section>
 
         @if (e.status === 'CANCELLED') {
-          <p role="status" class="text-sm bg-[#FFF6E5] border border-[#F2D9A6] rounded-field px-3 py-2">
+          <p role="status" class="text-sm bg-warning-soft border border-warning/40 rounded-field px-3 py-2">
             Cancelled {{ when(e.cancelledAt!) }}: {{ e.cancelReason }}. What was written is kept below.
           </p>
         }
@@ -107,7 +108,7 @@ interface SectionState {
                             [attr.aria-label]="s.label" [placeholder]="s.hint"
                             class="px-3 py-2 border border-line rounded-field text-sm leading-relaxed"></textarea>
                   @if (state[s.key].theirs; as theirs) {
-                    <div class="text-sm bg-[#FFF6E5] border border-[#F2D9A6] rounded-field px-3 py-2 flex flex-col gap-1">
+                    <div class="text-sm bg-warning-soft border border-warning/40 rounded-field px-3 py-2 flex flex-col gap-1">
                       <span class="font-semibold">{{ theirs.authorName || 'Someone' }} saved this section at {{ when(theirs.writtenAt) }}. Their text:</span>
                       <p class="whitespace-pre-wrap">{{ theirs.content }}</p>
                       <span class="text-xs">Your text is kept in the box. Merge what you need, then save again.</span>
@@ -120,7 +121,7 @@ interface SectionState {
                       Save {{ s.label.toLowerCase() }}
                     </button>
                     @if (dirty(e, s.key)) { <span class="text-xs text-caution">Not saved</span> }
-                    @if (state[s.key].message) { <span role="status" class="text-xs text-brand">{{ state[s.key].message }}</span> }
+                    @if (state[s.key].message) { <span role="status" class="text-xs text-brand-deep">{{ state[s.key].message }}</span> }
                     @if (state[s.key].error) { <span role="alert" class="text-xs text-critical">{{ state[s.key].error }}</span> }
                   </div>
                 } @else {
@@ -204,6 +205,7 @@ interface SectionState {
         <selam-lab-orders [encounterId]="e.id" [open]="open(e)" [zone]="zone()" />
         <selam-imaging-orders [encounterId]="e.id" [open]="open(e)" [zone]="zone()" />
         <selam-prescriptions [encounterId]="e.id" [open]="open(e)" [zone]="zone()" />
+        <selam-treatment-plans [patientId]="e.patientId" [encounterId]="e.id" />
         @if (canAskAdmission) { <selam-admission-request [patientId]="e.patientId" [encounterId]="e.id" [open]="open(e)" /> }
 
         <!-- Signing and cancelling -->

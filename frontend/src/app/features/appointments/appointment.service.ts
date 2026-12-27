@@ -41,6 +41,11 @@ export class AppointmentService {
     return this.get('/appointments', params);
   }
 
+  /** The signed-in doctor's own list. */
+  mine(date: string): Observable<Appointment[]> {
+    return this.get('/appointments/mine', new HttpParams().set('date', date));
+  }
+
   ofPatient(patientId: string): Observable<Appointment[]> {
     return this.get('/appointments', new HttpParams().set('patientId', patientId));
   }

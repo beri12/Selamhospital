@@ -5,13 +5,14 @@ import { AuthService } from '../../core/auth/auth.service';
 import { dayAndTime } from '../appointments/appointment.models';
 import { refusal } from '../appointments/appointment.service';
 import {
-  ClinicalOrder, FLAG_TEXT, LabOrder, LabTest, Priority, Result, STATUS_TEXT, flagStyle, rangeText
+  ClinicalOrder, FLAG_TEXT, LabOrder, PROBLEM_TEXT, Priority, Result, STATUS_TEXT, TestHit, covers, flagStyle, rangeText
 } from './laboratory.models';
 import { LaboratoryService } from './laboratory.service';
+import { TestSearchComponent } from './test-search.component';
 
 /**
- * Laboratory tests in a consultation: the doctor orders from the laboratory's
- * own list, follows each order, reads the released results with their flags,
+ * Laboratory tests in a consultation: the doctor searches the
+ * laboratory's own list and orders several tests in one request, follows each order, reads the released results with their flags,
  * and records having seen them. Results the laboratory has not verified are
  * not shown here. An order reaches the laboratory a moment after it is
  * placed; until then it shows as being sent.
@@ -19,7 +20,7 @@ import { LaboratoryService } from './laboratory.service';
 @Component({
     changeDetection: ChangeDetectionStrategy.Eager,
     selector: 'selam-lab-orders',
-    imports: [CommonModule, FormsModule],
+    imports: [CommonModule, FormsModule, TestSearchComponent],
     template: `
     <section class="bg-white border border-line rounded-card p-4 flex flex-col gap-3" aria-label="Laboratory">
       <h2 class="text-sm font-bold">Laboratory</h2>
@@ -36,15 +37,22 @@ import { LaboratoryService } from './laboratory.service';
               <span class="font-semibold">{{ o.testName }}</span>
               @if (o.priority !== 'ROUTINE') { <span class="text-xs font-bold">{{ o.priority }}</span> }
               <span class="text-slate">· {{ statusText[o.status] }}{{ o.releasedAt ? ' ' + when(o.releasedAt) : '' }}</span>
-              @if (o.amended) { <span class="text-xs font-bold text-[#8A4B00]">Amended</span> }
+              @if (o.amended) { <span class="text-xs font-bold text-caution">Amended</span> }
               @if (o.status === 'RELEASED' && o.pendingEntry) { <span class="text-xs text-slate">· an amendment is being checked</span> }
             </div>
+            @if (o.clinicalIndication) { <p class="text-xs text-slate">For: {{ o.clinicalIndication }}</p> }
             @if (o.refusedReason) { <p class="text-critical">{{ o.refusedReason }}</p> }
+            @if (o.status === 'AWAITING_COLLECTION') {
+              @if (rejected(o); as why) { <p class="text-xs font-semibold text-caution">The specimen was rejected and will be collected again: {{ why }}</p> }
+              @if (o.collectionProblems.at(-1); as p) {
+                <p class="text-xs font-semibold text-caution">Not collected {{ when(p.recordedAt) }}: {{ problemText[p.reason] }}{{ p.note ? '. ' + p.note : '' }}</p>
+              }
+            }
             @if (o.results.length) {
               <table class="w-full border-collapse">
                 <tbody>
                   @for (r of o.results; track r.id) {
-                    <tr class="border-t border-[#EEF3F5]">
+                    <tr class="border-t border-line">
                       <td class="py-1.5 pr-2">{{ r.analyteName }}</td>
                       <td class="py-1.5 pr-2 tabular-nums font-semibold">
                         {{ r.numericValue ?? r.textValue }} {{ r.unit }}
@@ -78,28 +86,48 @@ import { LaboratoryService } from './laboratory.service';
       </ul>
 
       @if (open && canOrder) {
-        <form (ngSubmit)="place()" class="flex flex-wrap items-end gap-3 border-t border-line pt-3">
-          <label class="flex flex-col gap-1 grow">
-            <span class="text-xs text-slate">Test</span>
-            <select [(ngModel)]="testId" name="labTest" class="min-h-[36px] px-2 border border-line rounded-field text-sm bg-white">
-              <option [ngValue]="null">Choose a test</option>
-              @for (t of tests(); track t.id) { <option [ngValue]="t.id">{{ t.name }} ({{ t.specimenType }})</option> }
-            </select>
-          </label>
-          <label class="flex flex-col gap-1">
-            <span class="text-xs text-slate">Priority</span>
-            <select [(ngModel)]="priority" name="labPriority" class="min-h-[36px] px-2 border border-line rounded-field text-sm bg-white">
-              <option value="ROUTINE">Routine</option><option value="URGENT">Urgent</option><option value="STAT">Stat</option>
-            </select>
-          </label>
-          <label class="flex flex-col gap-1 grow">
-            <span class="text-xs text-slate">Note for the laboratory (optional)</span>
-            <input [(ngModel)]="instructions" name="labNote" maxlength="500" class="min-h-[36px] px-3 border border-line rounded-field text-sm" />
-          </label>
-          <button type="submit" [disabled]="busy() || !testId"
-                  class="min-h-[36px] px-4 rounded-control border border-line text-xs font-bold disabled:opacity-50">Order test</button>
-        </form>
-        @if (tests().length === 0) { <p class="text-xs text-slate">The laboratory has not listed any tests yet.</p> }
+        <div class="flex flex-col gap-3 border-t border-line pt-3">
+          @if (!choosing()) {
+            <button type="button" (click)="choosing.set(true)" class="self-start min-h-[36px] px-4 rounded-control border border-line text-xs font-bold">Order tests</button>
+          } @else {
+            <h3 class="text-sm font-bold">Order tests</h3>
+            <selam-test-search [adding]="true" maxHeight="340px" [note]="note" [addable]="addable" (added)="add($event)" />
+            @if (chosen().length) {
+              <form (ngSubmit)="place()" class="flex flex-col gap-3 border border-line rounded-field p-3" aria-label="Laboratory request">
+                <h4 class="text-sm font-bold">In this request</h4>
+                <ul class="flex flex-col gap-1.5" aria-label="Chosen tests">
+                  @for (t of chosen(); track t.id) {
+                    <li class="flex items-center gap-2 text-sm">
+                      <span class="grow"><span class="font-semibold">{{ t.name }}</span>&ngsp;<span class="text-slate">· {{ t.container ?? t.specimenType }}</span></span>
+                      <button type="button" (click)="drop(t)" [attr.aria-label]="'Remove ' + t.name" class="min-h-[30px] px-2 text-xs font-semibold underline">Remove</button>
+                    </li>
+                  }
+                </ul>
+                @if (swapped()) { <p role="status" class="text-xs text-slate">{{ swapped() }}</p> }
+                <div class="flex flex-wrap items-end gap-3">
+                  <label class="flex flex-col gap-1">
+                    <span class="text-xs text-slate">Priority</span>
+                    <select [(ngModel)]="priority" name="labPriority" class="min-h-[36px] px-2 border border-line rounded-field text-sm bg-white">
+                      <option value="ROUTINE">Routine</option><option value="URGENT">Urgent</option><option value="STAT">Stat</option>
+                    </select>
+                  </label>
+                  <label class="flex flex-col gap-1 grow basis-56">
+                    <span class="text-xs text-slate">Clinical indication</span>
+                    <input [(ngModel)]="indication" name="labIndication" maxlength="500" placeholder="Why the tests are needed"
+                           class="min-h-[36px] px-3 border border-line rounded-field text-sm" />
+                  </label>
+                  <label class="flex flex-col gap-1 grow basis-56">
+                    <span class="text-xs text-slate">Note for the laboratory (optional)</span>
+                    <input [(ngModel)]="instructions" name="labNote" maxlength="500" class="min-h-[36px] px-3 border border-line rounded-field text-sm" />
+                  </label>
+                </div>
+                <button type="submit" [disabled]="busy()" class="self-start min-h-[40px] px-4 rounded-control bg-brand text-white text-sm font-bold disabled:opacity-50">
+                  {{ chosen().length === 1 ? 'Order test' : 'Order ' + chosen().length + ' tests' }}
+                </button>
+              </form>
+            }
+          }
+        </div>
       }
     </section>
   `
@@ -115,16 +143,20 @@ export class LabOrdersPanelComponent implements OnChanges, OnDestroy {
 
   readonly canOrder = this.auth.hasPermission('order.place');
   readonly statusText = STATUS_TEXT;
+  readonly problemText = PROBLEM_TEXT;
   readonly flagText = FLAG_TEXT;
   readonly flagStyle = flagStyle;
   readonly orders = signal<LabOrder[]>([]);
   readonly sending = signal<ClinicalOrder[]>([]);
-  readonly tests = signal<LabTest[]>([]);
+  readonly choosing = signal(false);
+  readonly chosen = signal<TestHit[]>([]);
+  /** Says which single tests a panel took the place of. */
+  readonly swapped = signal<string | null>(null);
   readonly busy = signal(false);
   readonly error = signal<string | null>(null);
 
-  testId: string | null = null;
   priority: Priority = 'ROUTINE';
+  indication = '';
   instructions = '';
   private loadedFor: string | null = null;
   private timer: ReturnType<typeof setTimeout> | null = null;
@@ -134,9 +166,8 @@ export class LabOrdersPanelComponent implements OnChanges, OnDestroy {
     if (this.encounterId && this.loadedFor !== this.encounterId) {
       this.loadedFor = this.encounterId;
       this.refresh();
-      if (this.canOrder && this.tests().length === 0) {
-        this.lab.tests(true).subscribe({ next: (t) => this.tests.set(t), error: () => undefined });
-      }
+      // Tests chosen for one patient must never be ordered for the next.
+      this.clear();
     }
   }
 
@@ -144,22 +175,51 @@ export class LabOrdersPanelComponent implements OnChanges, OnDestroy {
     if (this.timer) clearTimeout(this.timer);
   }
 
+  readonly note = (t: TestHit): string | null => {
+    if (this.chosen().some((c) => c.id === t.id)) return 'In this request';
+    const panel = this.chosen().find((c) => covers(c, t));
+    if (panel) return `Already in this request, as part of ${panel.name}`;
+    const earlier = this.orders().some((o) => o.testCode === t.code && o.status !== 'REFUSED') || this.sending().some((c) => c.itemCode === t.code);
+    return earlier ? 'Already ordered in this consultation' : null;
+  };
+
+  readonly addable = (t: TestHit): boolean => !this.chosen().some((c) => c.id === t.id || covers(c, t));
+
+  /** A panel takes the place of the single tests it already measures, so nothing is tested or charged twice. */
+  add(t: TestHit): void {
+    if (!this.addable(t)) return;
+    const inside = this.chosen().filter((c) => covers(t, c));
+    this.chosen.update((list) => [...list.filter((c) => !inside.includes(c)), t]);
+    this.swapped.set(inside.length ? `${t.name} already measures ${inside.map((c) => c.name).join(', ')}, so ${inside.length === 1 ? 'it was' : 'they were'} taken off.` : null);
+  }
+
+  drop(t: TestHit): void {
+    this.chosen.update((list) => list.filter((c) => c.id !== t.id));
+    this.swapped.set(null);
+  }
+
   place(): void {
-    const test = this.tests().find((t) => t.id === this.testId);
-    if (!test) return;
+    if (this.busy() || !this.chosen().length) return;
     this.busy.set(true);
     this.error.set(null);
-    this.lab.placeOrder(this.encounterId, test, this.priority, this.instructions.trim() || null).subscribe({
+    this.lab.placeOrders(this.encounterId, this.chosen(), this.priority, this.indication.trim() || null, this.instructions.trim() || null).subscribe({
       next: () => {
         this.busy.set(false);
-        this.testId = null;
-        this.priority = 'ROUTINE';
-        this.instructions = '';
+        this.clear();
         this.tries = 0;
         this.refresh();
       },
       error: (e) => { this.busy.set(false); this.error.set(refusal(e)); }
     });
+  }
+
+  private clear(): void {
+    this.choosing.set(false);
+    this.chosen.set([]);
+    this.swapped.set(null);
+    this.priority = 'ROUTINE';
+    this.indication = '';
+    this.instructions = '';
   }
 
   review(o: LabOrder): void {
@@ -168,6 +228,10 @@ export class LabOrdersPanelComponent implements OnChanges, OnDestroy {
       next: (updated) => { this.busy.set(false); this.orders.update((list) => list.map((x) => (x.id === updated.id ? updated : x))); },
       error: (e) => { this.busy.set(false); this.error.set(refusal(e)); }
     });
+  }
+
+  rejected(o: LabOrder): string | null {
+    return o.samples.at(-1)?.rejectionReason ?? null;
   }
 
   range(r: Result): string {

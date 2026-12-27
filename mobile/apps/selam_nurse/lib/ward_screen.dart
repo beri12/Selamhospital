@@ -10,7 +10,12 @@ import 'services.dart';
 /// The nursing station: every admitted patient here, highest early warning
 /// score first, as the clinical service orders them.
 class WardScreen extends StatefulWidget {
-  const WardScreen({super.key});
+  const WardScreen({this.appName = 'Selam Nurse', this.chartActions, super.key});
+
+  final String appName;
+
+  /// Buttons the app adds to a patient's chart, such as other parts of the record.
+  final List<Widget> Function(BuildContext context, String patientId, PatientSummary? summary)? chartActions;
 
   @override
   State<WardScreen> createState() => _WardScreenState();
@@ -117,7 +122,7 @@ class _WardScreenState extends State<WardScreen> {
                 SelamSpacing.md, SelamSpacing.xl,),
             children: <Widget>[
               SelamAppHeader(
-                appName: 'Selam Nurse',
+                appName: widget.appName,
                 userName: me?.fullName,
                 onSignOut: _signOut,
                 trailing: <Widget>[SelamSyncChip(status: _status)],
@@ -179,7 +184,8 @@ class _WardScreenState extends State<WardScreen> {
                       MaterialPageRoute<void>(
                         builder: (_) => ChartScreen(
                             patientId: p.patientId,
-                            summary: _names[p.patientId],),
+                            summary: _names[p.patientId],
+                            actions: widget.chartActions,),
                       ),
                     );
                     await _load();

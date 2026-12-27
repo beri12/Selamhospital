@@ -19,7 +19,7 @@ import { NursingService } from './nursing.service';
         @for (p of patients(); track p.patientId) {
           <li class="bg-white border border-line rounded-card p-4 flex flex-wrap items-center gap-3 text-sm"
               [class.border-critical]="p.latestRisk === 'HIGH'" [attr.aria-label]="name(p.patientId)">
-            <a [routerLink]="['/nursing/patients', p.patientId]" class="font-bold text-brand underline">{{ name(p.patientId) }}</a>
+            <a [routerLink]="['/nursing/patients', p.patientId]" class="font-bold text-brand-deep underline">{{ name(p.patientId) }}</a>
             <span class="text-slate">admitted {{ p.since | date: 'd MMM' }}</span>
             @if (p.latestRisk) {
               <span class="font-bold" [class.text-critical]="p.latestRisk === 'HIGH' || p.latestRisk === 'MEDIUM'">
@@ -27,7 +27,7 @@ import { NursingService } from './nursing.service';
               </span>
               <span class="text-slate">at {{ p.latestObservedAt | date: 'HH:mm, d MMM' }}</span>
             } @else {
-              <span class="text-[#8A4B00] font-semibold">No observations this stay</span>
+              <span class="text-caution font-semibold">No observations this stay</span>
             }
             <span class="ml-auto text-slate">{{ p.activeMedicines }} active medicine{{ p.activeMedicines === 1 ? '' : 's' }}</span>
           </li>

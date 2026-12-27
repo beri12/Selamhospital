@@ -227,6 +227,6 @@ Still open after step 6, before real patients:
 - previous examinations shown beside the current one;
 - each real scanner tested against its DICOM conformance statement.
 
-Later phases, each with its own plan: laboratory analysers (HL7 v2, ASTM),
-ECG, ICU monitors, equipment management, telemedicine, AI assistance (always
-decision support with a clinician's sign-off), and the UI redesign.
+Laboratory analysers (HL7 v2, ASTM) came next: see `docs/laboratory.md`.
+Later phases, each with its own plan: ECG, ICU monitors, equipment management, telemedicine, AI assistance (always
+decision support with a clinician's sign-off).

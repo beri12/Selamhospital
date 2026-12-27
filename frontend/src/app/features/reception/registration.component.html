@@ -104,25 +104,25 @@
 
   <aside class="flex-[1_1_340px] min-w-[300px] flex flex-col gap-4">
     @if (duplicates().length > 0) {
-      <div class="bg-[#FBEEE1] border border-[#EBD3B8] border-l-4 border-l-caution rounded-card p-[18px]">
-        <h2 class="text-sm font-bold text-[#8A4A12] mb-2">
+      <div class="bg-warning-soft border border-warning/40 border-l-4 border-l-caution rounded-card p-[18px]">
+        <h2 class="text-sm font-bold text-caution mb-2">
           Possible duplicates, {{ duplicates().length }} found
         </h2>
-        <p class="text-[13px] text-[#6E4216] mb-3 leading-relaxed">
+        <p class="text-[13px] text-caution mb-3 leading-relaxed">
           Register a new record only after checking these.
         </p>
         @for (d of duplicates(); track d.patientId) {
-          <div class="bg-white border border-[#EBD3B8] rounded-[10px] p-3 mb-2 flex items-center gap-3">
+          <div class="bg-white border border-warning/40 rounded-[10px] p-3 mb-2 flex items-center gap-3">
             <div class="flex-1 min-w-0">
               <div class="text-sm font-bold">{{ d.fullName }}</div>
               <div class="text-xs text-mute tabular-nums">{{ d.mrn }} &nbsp;{{ d.detail }}</div>
             </div>
-            <span class="text-xs font-bold text-[#8A4A12] tabular-nums">{{ d.scorePercent }} percent</span>
+            <span class="text-xs font-bold text-caution tabular-nums">{{ d.scorePercent }} percent</span>
           </div>
         }
         @if (strongMatch) {
           <button type="button" (click)="submit(true)"
-                  class="w-full min-h-[40px] rounded-field border border-caution bg-white text-[#8A4A12] text-[13px] font-bold">
+                  class="w-full min-h-[40px] rounded-field border border-caution bg-white text-caution text-[13px] font-bold">
             This is a different person, register anyway
           </button>
         }

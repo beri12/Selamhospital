@@ -48,6 +48,13 @@ server:
 selam:
   events:
     topic-prefix: selam
+  facilities:
+    # Keep a copy of the organisation's facilities from selam.facility: tasks
+    # belong to one, and their due times are its local time.
+    reference: true
+  patients:
+    # A patient named in a message or task is checked here, as the signed-in user.
+    service-url: ${PATIENT_SERVICE_URL:http://localhost:8082}
   facility-mode: ${FACILITY_MODE:cloud}
 
 management:

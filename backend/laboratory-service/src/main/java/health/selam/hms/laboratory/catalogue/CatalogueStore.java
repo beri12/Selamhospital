@@ -13,10 +13,13 @@ import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
@@ -35,11 +38,14 @@ public class CatalogueStore {
     public boolean insert(UUID id, UUID organizationId, TestRequest t, UUID by, Instant at) {
         int rows = jdbc.update("""
                 INSERT INTO lab_test_catalog (id, organization_id, code, name, specimen_type, department,
-                    turnaround_minutes, active, version, updated_at, updated_by)
-                VALUES (:id, :org, :code, :name, :specimen, :department, :turnaround, :active, 0, :at, :by)
+                    turnaround_minutes, active, version, updated_at, updated_by, description, container,
+                    collection_instructions, method, loinc_code)
+                VALUES (:id, :org, :code, :name, :specimen, :department, :turnaround, :active, 0, :at, :by,
+                    :description, :container, :collection, :method, :loinc)
                 ON CONFLICT DO NOTHING""", test(id, organizationId, t, by, at));
         if (rows == 1) {
             insertAnalytes(id, organizationId, t.analytes());
+            index(id, organizationId, t.synonyms());
         }
         return rows == 1;
     }
@@ -49,14 +55,29 @@ public class CatalogueStore {
         int rows = jdbc.update("""
                 UPDATE lab_test_catalog SET name = :name, specimen_type = :specimen, department = :department,
                     turnaround_minutes = :turnaround, active = :active, version = version + 1,
-                    updated_at = :at, updated_by = :by
+                    updated_at = :at, updated_by = :by, description = :description, container = :container,
+                    collection_instructions = :collection, method = :method, loinc_code = :loinc
                 WHERE id = :id AND organization_id = :org AND version = :version""",
                 test(id, organizationId, t, by, at).addValue("version", version));
         if (rows == 1) {
             jdbc.update("DELETE FROM lab_analytes WHERE test_id = :id", new MapSqlParameterSource("id", id));
             insertAnalytes(id, organizationId, t.analytes());
+            index(id, organizationId, t.synonyms());
         }
         return rows == 1;
+    }
+
+    private void index(UUID testId, UUID organizationId, List<String> synonyms) {
+        MapSqlParameterSource test = new MapSqlParameterSource("id", testId);
+        jdbc.update("DELETE FROM lab_test_terms WHERE test_id = :id AND kind = 'SYNONYM'", test);
+        int position = 0;
+        for (String s : synonyms == null ? List.<String>of() : synonyms) {
+            jdbc.update("INSERT INTO lab_test_terms (test_id, organization_id, kind, position, label) "
+                            + "VALUES (:id, :org, 'SYNONYM', :position, :label)",
+                    new MapSqlParameterSource("id", testId).addValue("org", organizationId)
+                            .addValue("position", position++).addValue("label", s.strip()));
+        }
+        jdbc.query("SELECT lab_index_test(:id)", test, rs -> { });
     }
 
     private void insertAnalytes(UUID testId, UUID organizationId, List<AnalyteRequest> analytes) {
@@ -65,12 +86,13 @@ public class CatalogueStore {
             UUID analyteId = UUID.randomUUID();
             jdbc.update("""
                     INSERT INTO lab_analytes (id, test_id, organization_id, code, name, result_type, unit, decimals,
-                        position)
-                    VALUES (:id, :test, :org, :code, :name, :type, :unit, :decimals, :position)""",
+                        position, loinc_code)
+                    VALUES (:id, :test, :org, :code, :name, :type, :unit, :decimals, :position, :loinc)""",
                     new MapSqlParameterSource("id", analyteId).addValue("test", testId).addValue("org", organizationId)
                             .addValue("code", a.code()).addValue("name", a.name().strip())
                             .addValue("type", a.resultType()).addValue("unit", blankToNull(a.unit()))
-                            .addValue("decimals", a.decimals()).addValue("position", position++));
+                            .addValue("decimals", a.decimals()).addValue("position", position++)
+                            .addValue("loinc", blankToNull(a.loincCode())));
             for (RangeRequest r : a.ranges() == null ? List.<RangeRequest>of() : a.ranges()) {
                 jdbc.update("""
                         INSERT INTO lab_reference_ranges (id, analyte_id, organization_id, analyte_code, sex,
@@ -91,6 +113,11 @@ public class CatalogueStore {
                 new MapSqlParameterSource("org", organizationId));
     }
 
+    public Set<String> codes(UUID organizationId) {
+        return new HashSet<>(jdbc.queryForList("SELECT code FROM lab_test_catalog WHERE organization_id = :org",
+                new MapSqlParameterSource("org", organizationId), String.class));
+    }
+
     public Optional<TestView> find(UUID organizationId, UUID id) {
         return load("t.organization_id = :org AND t.id = :id",
                 new MapSqlParameterSource("org", organizationId).addValue("id", id)).stream().findFirst();
@@ -99,6 +126,23 @@ public class CatalogueStore {
     public Optional<TestView> byCode(UUID organizationId, String code) {
         return load("t.organization_id = :org AND t.code = :code",
                 new MapSqlParameterSource("org", organizationId).addValue("code", code)).stream().findFirst();
+    }
+
+    /** What a specimen is collected in, and how. */
+    public record Collecting(String container, String instructions) {
+        public static final Collecting UNKNOWN = new Collecting(null, null);
+    }
+
+    public Map<UUID, Collecting> collecting(List<UUID> testIds) {
+        Map<UUID, Collecting> found = new HashMap<>();
+        if (!testIds.isEmpty()) {
+            jdbc.query("SELECT id, container, collection_instructions FROM lab_test_catalog WHERE id IN (:ids)",
+                    new MapSqlParameterSource("ids", testIds), rs -> {
+                        found.put(rs.getObject("id", UUID.class),
+                                new Collecting(rs.getString("container"), rs.getString("collection_instructions")));
+                    });
+        }
+        return found;
     }
 
     /** The ranges of one analyte of a test, as the rules read them. */
@@ -115,17 +159,23 @@ public class CatalogueStore {
             UUID id = rs.getObject("id", UUID.class);
             tests.put(id, new TestView(id, rs.getString("code"), rs.getString("name"), rs.getString("specimen_type"),
                     rs.getString("department"), rs.getInt("turnaround_minutes"), rs.getBoolean("active"),
-                    rs.getLong("version"), new ArrayList<>()));
+                    rs.getLong("version"), new ArrayList<>(), rs.getString("description"), rs.getString("container"),
+                    rs.getString("collection_instructions"), rs.getString("method"), rs.getString("loinc_code"),
+                    new ArrayList<>()));
         });
         if (tests.isEmpty()) {
             return List.of();
         }
+        jdbc.query("SELECT test_id, label FROM lab_test_terms WHERE test_id IN (:ids) AND kind = 'SYNONYM' ORDER BY position",
+                new MapSqlParameterSource("ids", tests.keySet()),
+                rs -> { tests.get(rs.getObject("test_id", UUID.class)).synonyms().add(rs.getString("label")); });
         Map<UUID, AnalyteView> analytes = new LinkedHashMap<>();
         jdbc.query("SELECT * FROM lab_analytes WHERE test_id IN (:ids) ORDER BY test_id, position",
                 new MapSqlParameterSource("ids", tests.keySet()), rs -> {
                     AnalyteView a = new AnalyteView(rs.getString("code"), rs.getString("name"),
                             rs.getString("result_type"), rs.getString("unit"),
-                            (Integer) rs.getObject("decimals"), new ArrayList<>());
+                            (Integer) rs.getObject("decimals"), new ArrayList<>(),
+                            rs.getString("loinc_code"));
                     analytes.put(rs.getObject("id", UUID.class), a);
                     tests.get(rs.getObject("test_id", UUID.class)).analytes().add(a);
                 });
@@ -162,7 +212,11 @@ public class CatalogueStore {
         return new MapSqlParameterSource("id", id).addValue("org", organizationId).addValue("code", t.code())
                 .addValue("name", t.name().strip()).addValue("specimen", t.specimenType().strip())
                 .addValue("department", t.department().strip()).addValue("turnaround", t.turnaroundMinutes())
-                .addValue("active", t.active()).addValue("at", Timestamp.from(at)).addValue("by", by);
+                .addValue("active", t.active())
+                .addValue("description", blankToNull(t.description())).addValue("container", blankToNull(t.container()))
+                .addValue("collection", blankToNull(t.collectionInstructions()))
+                .addValue("method", blankToNull(t.method())).addValue("loinc", blankToNull(t.loincCode()))
+                .addValue("at", Timestamp.from(at)).addValue("by", by);
     }
 
     private static String blankToNull(String s) {

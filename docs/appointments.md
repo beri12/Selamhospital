@@ -106,6 +106,7 @@ answer when nobody is waiting.
 | Add, end sessions | `schedule.manage` (super, hospital and branch administrators) |
 | Book, move, cancel | `appointment.manage` (reception) |
 | Check in, add a walk-in | `queue.manage` (reception) |
+| Read one's own appointments for a day (`GET /appointments/mine?date=`) | `queue.call` (doctors, nurses) |
 | Call, call next, in room, finished | `queue.call` (doctors, nurses) |
 | Left | `queue.call` or `queue.manage` |
 | Triage level | `triage.record` (nurses, doctors), recorded in the clinical service |

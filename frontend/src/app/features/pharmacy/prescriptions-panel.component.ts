@@ -25,7 +25,7 @@ import { PharmacyService } from './pharmacy.service';
     <section class="bg-white border border-line rounded-card p-4 flex flex-col gap-3" aria-label="Prescriptions">
       <h2 class="text-sm font-bold">Prescriptions</h2>
       @if (error()) { <p role="alert" class="text-sm text-critical">{{ error() }}</p> }
-      @if (warning()) { <p role="status" class="text-sm text-[#8A4B00]">{{ warning() }}</p> }
+      @if (warning()) { <p role="status" class="text-sm text-caution">{{ warning() }}</p> }
 
       @if (sending().length === 0 && !prescription()?.items?.length) { <p class="text-sm text-slate">Nothing prescribed.</p> }
       <ul class="flex flex-col gap-2.5">
@@ -44,7 +44,7 @@ import { PharmacyService } from './pharmacy.service';
               · {{ amount(i.quantity, i.unitOfIssue) }}{{ i.dispensedQuantity > 0 ? ', ' + i.dispensedQuantity + ' given' : '' }}
             </div>
             @if (i.rejectedReason) { <div class="text-critical">{{ i.rejectedReason }}</div> }
-            @if (i.safetyOverrideReason) { <div class="text-xs text-[#8A4B00]">Allergy check overridden: {{ i.safetyOverrideReason }}</div> }
+            @if (i.safetyOverrideReason) { <div class="text-xs text-caution">Allergy check overridden: {{ i.safetyOverrideReason }}</div> }
           </li>
         }
       </ul>
@@ -103,7 +103,7 @@ import { PharmacyService } from './pharmacy.service';
             </label>
           </div>
           @if (blocked()) {
-            <div class="flex flex-col gap-1 border border-[#F0C9C6] bg-[#FBEAE9] rounded-field p-3">
+            <div class="flex flex-col gap-1 border border-danger/30 bg-danger-soft rounded-field p-3">
               <p class="text-sm text-critical">{{ blocked() }}</p>
               <label class="flex flex-col gap-1">
                 <span class="text-xs text-slate">To prescribe it anyway, say why. The reason is kept on the order.</span>

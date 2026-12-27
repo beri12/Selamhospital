@@ -3,9 +3,8 @@ import { anonymousOnly, permissionGuard, roleGuard, signedIn } from './core/auth
 import { landingRedirect } from './core/auth/landing.guard';
 
 /**
- * Each role lands where its work is, which is what the role map on the design
- * canvas describes. A receptionist opens on registration, a laboratory
- * technician on the sample worklist.
+ * Everyone lands on the dashboard, which shows their own work and starts with a
+ * button to the screen their role works on (core/auth/landing.ts).
  */
 export const routes: Routes = [
   { path: '', pathMatch: 'full', canActivate: [landingRedirect], children: [] },
@@ -16,10 +15,25 @@ export const routes: Routes = [
     loadComponent: () => import('./features/home/home.component').then((m) => m.HomeComponent)
   },
   {
+    path: 'messages',
+    canActivate: [roleGuard()],
+    loadComponent: () => import('./features/collaboration/messages.component').then((m) => m.MessagesComponent)
+  },
+  {
+    path: 'tasks',
+    canActivate: [roleGuard()],
+    loadComponent: () => import('./features/collaboration/tasks.component').then((m) => m.TasksComponent)
+  },
+  {
     path: 'reception',
     canActivate: [roleGuard('RECEPTIONIST', 'HOSPITAL_ADMIN', 'BRANCH_ADMIN', 'ORG_ADMIN', 'SUPER_ADMIN')],
     loadComponent: () =>
       import('./features/reception/registration.component').then((m) => m.RegistrationComponent)
+  },
+  {
+    path: 'patients',
+    canActivate: [permissionGuard('patient.read')],
+    loadComponent: () => import('./features/patients/patients.component').then((m) => m.PatientsComponent)
   },
   {
     path: 'patients/:id',
@@ -50,6 +64,11 @@ export const routes: Routes = [
     loadComponent: () => import('./features/triage/triage.component').then((m) => m.TriageComponent)
   },
   {
+    path: 'consultations',
+    canActivate: [permissionGuard('encounter.sign')],
+    loadComponent: () => import('./features/clinical/consultations.component').then((m) => m.ConsultationsComponent)
+  },
+  {
     path: 'consultation',
     canActivate: [permissionGuard('encounter.document')],
     loadComponent: () => import('./features/clinical/consultation.component').then((m) => m.ConsultationComponent)
@@ -60,15 +79,40 @@ export const routes: Routes = [
     loadComponent: () => import('./features/clinical/consultation.component').then((m) => m.ConsultationComponent)
   },
   {
+    path: 'treatment-plans',
+    canActivate: [permissionGuard('encounter.sign')],
+    loadComponent: () => import('./features/plans/plans.component').then((m) => m.PlansComponent)
+  },
+  {
+    path: 'treatment-plans/new',
+    canActivate: [permissionGuard('encounter.sign')],
+    loadComponent: () => import('./features/plans/plan-form.component').then((m) => m.PlanFormComponent)
+  },
+  {
+    path: 'treatment-plans/:id',
+    canActivate: [permissionGuard('encounter.document')],
+    loadComponent: () => import('./features/plans/plan.component').then((m) => m.PlanComponent)
+  },
+  {
     path: 'laboratory',
     canActivate: [permissionGuard('lab.collect', 'lab.process', 'lab.verify')],
     loadComponent: () =>
       import('./features/laboratory/worklist.component').then((m) => m.WorklistComponent)
   },
   {
+    path: 'laboratory/examinations',
+    canActivate: [permissionGuard('order.place', 'encounter.document', 'lab.process', 'lab.verify', 'lab.catalogue.manage')],
+    loadComponent: () => import('./features/laboratory/examinations.component').then((m) => m.ExaminationsComponent)
+  },
+  {
     path: 'laboratory/tests',
     canActivate: [permissionGuard('lab.catalogue.manage')],
     loadComponent: () => import('./features/laboratory/lab-tests.component').then((m) => m.LabTestsComponent)
+  },
+  {
+    path: 'laboratory/analysers',
+    canActivate: [permissionGuard('lab.process', 'lab.verify', 'lab.catalogue.manage')],
+    loadComponent: () => import('./features/laboratory/analysers.component').then((m) => m.AnalysersComponent)
   },
   {
     path: 'radiology',
@@ -125,6 +169,11 @@ export const routes: Routes = [
     canActivate: [permissionGuard('facility.manage')],
     loadComponent: () =>
       import('./features/organization/organization-admin.component').then((m) => m.OrganizationAdminComponent)
+  },
+  {
+    path: 'staff',
+    canActivate: [permissionGuard('user.read')],
+    loadComponent: () => import('./features/organization/staff.component').then((m) => m.StaffComponent)
   },
   {
     path: 'catalogue',

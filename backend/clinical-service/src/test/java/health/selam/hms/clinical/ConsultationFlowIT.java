@@ -71,6 +71,15 @@ class ConsultationFlowIT extends ClinicalIT {
         assertThat(again.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(data(again).get("id").asText()).isEqualTo(id);
 
+        // It is on the list of the doctor who opened it, still to sign, and on nobody else's.
+        JsonNode mine = data(get("/api/v1/encounters/mine", dawit));
+        assertThat(mine).hasSize(1);
+        assertThat(mine.at("/0/patientId").asText()).isEqualTo(patient.toString());
+        assertThat(mine.at("/0/status").asText()).isEqualTo("IN_PROGRESS");
+        assertThat(data(get("/api/v1/encounters/mine", hanna))).isEmpty();
+        assertThat(data(get("/api/v1/encounters/mine", piassaDoctor))).isEmpty();
+        assertThat(get("/api/v1/encounters/mine", meron).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+
         // Sections are versioned; a save from a stale view is refused rather than lost.
         JsonNode v1 = section(data(saveNote(id, dawit, "HISTORY", "Tight chest since 06:00, no radiation.", null)), "HISTORY");
         assertThat(v1.get("version").asInt()).isEqualTo(1);
@@ -286,6 +295,25 @@ class ConsultationFlowIT extends ClinicalIT {
         assertThat(code(post("/api/v1/encounters/" + id + "/orders", piassaDoctor, order)))
                 .isEqualTo("ENCOUNTER_NOT_FOUND");
         assertThat(data(get("/api/v1/encounters/" + id + "/orders", meron))).hasSize(1);
+
+        // Several tests at once: all or none, each carrying the indication and the note.
+        labTest(UUID.randomUUID(), "CRP", "C-reactive protein", true, 0);
+        String several = "/api/v1/encounters/" + id + "/orders/laboratory";
+        assertThat(code(post(several, dawit, Map.of("testCodes", List.of("CRP", "ESR"), "priority", "URGENT"))))
+                .isEqualTo("LAB_TEST_INACTIVE");
+        assertThat(code(post(several, dawit, Map.of("testCodes", List.of("CRP", "CRP"), "priority", "URGENT"))))
+                .isEqualTo("TEST_REPEATED");
+        assertThat(post(several, meron, Map.of("testCodes", List.of("CRP"), "priority", "URGENT")).getStatusCode())
+                .isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(data(get("/api/v1/encounters/" + id + "/orders", meron))).hasSize(1);
+        assertThat(data(post(several, dawit, Map.of("testCodes", List.of("CRP", "FBC"), "priority", "URGENT",
+                "clinicalIndication", "Fever for five days", "instructions", " ")))).hasSize(2);
+        JsonNode crp = json.readTree(jdbc.queryForObject("""
+                SELECT payload::text FROM outbox_event WHERE event_type = 'OrderPlaced' AND aggregate_id = ?
+                AND payload->>'itemCode' = 'CRP'""", String.class, UUID.fromString(id)));
+        assertThat(crp.get("clinicalIndication").asText()).isEqualTo("Fever for five days");
+        assertThat(crp.get("instructions").isNull()).isTrue();
+        assertThat(crp.get("itemName").asText()).isEqualTo("C-reactive protein");
 
         data(diagnose(id, dawit, "ICD-11", "BA00", "Essential hypertension", "PRIMARY"));
         data(post("/api/v1/encounters/" + id + "/sign", dawit, Map.of("confirmed", true)));

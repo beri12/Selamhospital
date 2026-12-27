@@ -108,6 +108,14 @@ public class SchedulingController {
         return ApiResponse.ok(appointments.list(date, doctorId));
     }
 
+    @GetMapping("/appointments/mine")
+    @PreAuthorize("hasAuthority('PERM_queue.call')")
+    @Operation(summary = "The caller's own appointments at this facility on a local date")
+    public ApiResponse<List<AppointmentView>> mine(
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
+        return ApiResponse.ok(appointments.mine(date));
+    }
+
     @GetMapping("/appointments/{appointmentId}")
     @PreAuthorize("hasAnyAuthority('PERM_appointment.manage', 'PERM_queue.manage')")
     public ApiResponse<AppointmentView> get(@PathVariable UUID appointmentId) {

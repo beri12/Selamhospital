@@ -303,7 +303,7 @@ Open items, in priority order:
 |---|---|
 | Telebirr | Adapter returns `UNAVAILABLE` when unconfigured and throws if configured. Correct boundary, no client. Needs merchant credentials and the provider's specification. |
 | CBE Birr, POS, bank | Not started. |
-| HL7, FHIR, ASTM analysers | Not started. Results are entered by hand; the unused equipment and quality-control tables are kept for it. |
+| HL7, FHIR, ASTM analysers | Laboratory analysers can send results by HL7 v2 and ASTM; a technician accepts them (`docs/laboratory.md`). Tested with a simulator only. FHIR, sending orders to analysers and quality control are not started. |
 | DICOM, PACS | Not started. |
 | SMS, email, push | Notification schema only. MailHog in compose for local email. |
 | National health information exchange | Not started. No endpoint or specification is assumed. |
@@ -323,7 +323,7 @@ test environment from the provider.
 | Appointments and reception queue | Done | Done | Done | 4 unit, 7 HTTP, 2 Kafka, 4 board web | **Done**; see `docs/appointments.md`. Reminders and cross-instance live fan-out not yet |
 | Triage | Done | Done | Done | 4 HTTP, 1 Kafka, queue rules, 3 web | **Done**; see `docs/triage.md`. Level is the nurse's; adult bands only; facility scale not configured |
 | Doctor consultation, basic EMR | Done | Done | Done | 6 HTTP, 7 web, browser check | **Done**; see `docs/consultation.md`. Codes checked for shape only; no allergy recording yet |
-| Basic laboratory | Done | Done | Done | 4 unit, 6 HTTP, 1 Kafka, 6 web, browser check | **Done**; see `docs/laboratory.md`. Charged when ordered. No analyser interface or label printing yet |
+| Basic laboratory | Done | Done | Done | 4 unit, 6 HTTP, 1 Kafka, 6 web, browser check | **Done**; see `docs/laboratory.md`. Charged when ordered. Analyser results by HL7 v2 and ASTM, tested with a simulator only. No label printing yet |
 | Pharmacy baseline | Done | Done | Done | 5 unit, 10 HTTP, 1 Kafka, 7 web, browser check | **Done**; see `docs/pharmacy.md`. Charged when verified; dispensed only once paid or deferred. No returns, transfers between stores or ward supply yet |
 | Billing and cashier | Done | Done | Done | 5 unit, 7 HTTP, 1 Kafka, 4 web, browser check | **Done**; see `docs/billing.md`. Cash and bank transfer; supervisor deferral releases medicines; Telebirr not connected; no refunds, credit notes, discounts, insurance or journal posting yet |
 | Audit consumer and search | Done | Done | Missing | 2 Kafka, 5 aspect | **Done (backend)**; no screen yet |

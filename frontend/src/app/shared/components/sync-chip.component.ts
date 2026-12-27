@@ -34,17 +34,17 @@ export class SyncChipComponent {
 
   styles(): string {
     switch (this.queue.state()) {
-      case 'SYNCED': return 'text-[#145C32] bg-[#E4F2E9] border-[#B9DEC8]';
-      case 'LOCAL': return 'text-[#1F4A5C] bg-[#E7F0F4] border-[#C4D9E2]';
-      case 'SYNCING': return 'text-[#8A4A12] bg-[#FBEEE1] border-[#EBD3B8]';
-      case 'FAILED': return 'text-[#8E1D17] bg-[#FBE9E7] border-[#F0C5C0]';
+      case 'SYNCED': return 'text-verified bg-success-soft border-success/30';
+      case 'LOCAL': return 'text-brand-deep bg-brand-soft border-brand/25';
+      case 'SYNCING': return 'text-caution bg-warning-soft border-warning/40';
+      case 'FAILED': return 'text-critical bg-danger-soft border-danger/30';
     }
   }
 
   dot(): string {
     switch (this.queue.state()) {
       case 'SYNCED': return 'bg-verified';
-      case 'LOCAL': return 'bg-[#1C5D99]';
+      case 'LOCAL': return 'bg-brand';
       case 'SYNCING': return 'bg-caution';
       case 'FAILED': return 'bg-critical';
     }

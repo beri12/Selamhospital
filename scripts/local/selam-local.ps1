@@ -13,6 +13,10 @@
           OHIF viewer at http://localhost:8042 (user selam). The image is about 1.6 GB, so it is off unless
           asked for. tools\modality-simulator stands in for a scanner; see docs\radiology.md.
 
+  -Analysers  also lets laboratory analysers send results to this computer: HL7 v2 on port 2575 and ASTM on
+          6000. Only this computer can connect; see docs\laboratory.md. tools\analyser-simulator stands in
+          for one.
+
   Needs: JDK 21, Docker Desktop running, PostgreSQL 14 or newer, and the jars built first:
       cd backend; .\mvnw.cmd -B package -DskipTests
 
@@ -25,6 +29,8 @@
   .\scripts\local\selam-local.ps1 up -PgUser postgres -PgPort 5433
 .EXAMPLE
   .\scripts\local\selam-local.ps1 up -Pacs
+.EXAMPLE
+  .\scripts\local\selam-local.ps1 up -Analysers
 .EXAMPLE
   .\scripts\local\selam-local.ps1 down
 #>
@@ -40,6 +46,7 @@ param(
     [string]$AdminPassword = 'temporary pass phrase 4821',
     [string]$JavaOptions = '-Xmx512m',
     [switch]$Pacs,
+    [switch]$Analysers,
     # The local Orthanc's password for user selam. Local use only; Orthanc keeps it in its own settings.
     [string]$PacsPassword = 'change_me_locally'
 )
@@ -58,11 +65,11 @@ $OnWindows = ($PSVersionTable.PSEdition -eq 'Desktop') -or $IsWindows
 $Kafka = 'localhost:59092'
 $Redis = 56379
 $Databases = 'identity_db', 'organization_db', 'patient_db', 'appointment_db', 'clinical_db',
-             'laboratory_db', 'radiology_db', 'pharmacy_db', 'billing_db', 'admission_db', 'audit_db'
+             'laboratory_db', 'radiology_db', 'pharmacy_db', 'billing_db', 'admission_db', 'notification_db', 'audit_db'
 # Start order: identity first (it signs the tokens), the gateway last.
 $Services = 'identity-service', 'organization-service', 'patient-service', 'appointment-service',
             'clinical-service', 'laboratory-service', 'radiology-service', 'pharmacy-service', 'billing-service',
-            'admission-service', 'audit-service', 'gateway'
+            'admission-service', 'notification-service', 'audit-service', 'gateway'
 
 function Jar($name) { Join-Path (Join-Path (Join-Path $Root 'backend') $name) "target/$name-1.0.0-SNAPSHOT.jar" }
 
@@ -210,7 +217,7 @@ function Up {
     $db = { param($name) @{ DB_URL = "$jdbc/$name"; DB_USER = $PgUser; DB_PASSWORD = $password } }
     $common = @{ KAFKA_BOOTSTRAP = $Kafka; JWT_ISSUER = 'http://localhost:8081'
                  JWT_JWK_SET_URI = 'http://localhost:8081/.well-known/jwks.json'; PATIENT_SERVICE_URL = 'http://localhost:8082'
-                 # Ten services at Hikari's default of 10 connections would pass PostgreSQL's default
+                 # A dozen services at Hikari's default of 10 connections would pass PostgreSQL's default
                  # max_connections of 100; five each leaves room for pgAdmin.
                  SPRING_DATASOURCE_HIKARI_MAXIMUMPOOLSIZE = '5' }
     function With($a, $b) { $m = @{}; foreach ($h in $a, $b) { foreach ($k in $h.Keys) { $m[$k] = $h[$k] } }; $m }
@@ -224,9 +231,13 @@ function Up {
         ORGANIZATION_DB_URL = "$jdbc/organization_db"; ORGANIZATION_DB_USER = $PgUser; ORGANIZATION_DB_PASSWORD = $password })
     Start-Service-Jar 'patient-service' (With $common @{
         PATIENT_DB_URL = "$jdbc/patient_db"; PATIENT_DB_USER = $PgUser; PATIENT_DB_PASSWORD = $password })
-    foreach ($s in 'appointment', 'clinical', 'laboratory', 'pharmacy', 'billing', 'admission', 'audit') {
+    foreach ($s in 'appointment', 'clinical', 'pharmacy', 'billing', 'admission', 'notification', 'audit') {
         Start-Service-Jar "$s-service" (With (& $db "${s}_db") $common)
     }
+    $analyserVars = if ($Analysers) {
+        @{ LAB_ANALYSER_BIND = '127.0.0.1'; LAB_ANALYSER_HL7_PORT = '2575'; LAB_ANALYSER_ASTM_PORT = '6000' }
+    } else { @{} }
+    Start-Service-Jar 'laboratory-service' (With (With (& $db 'laboratory_db') $common) $analyserVars)
     $pacsVars = if ($Pacs) {
         @{ PACS_DICOMWEB_URL = 'http://localhost:8042/dicom-web'; PACS_WORKLIST = 'orthanc'
            PACS_ORTHANC_URL = 'http://localhost:8042'; PACS_USERNAME = 'selam'; PACS_PASSWORD = $PacsPassword
@@ -241,6 +252,7 @@ function Up {
     Write-Host "All $($Services.Count) services are up. Gateway: http://localhost:8080   Logs: $Logs" -ForegroundColor Green
     Write-Host "Sign in with organisation $OrgCode. Stop everything with: .\scripts\local\selam-local.ps1 down"
     if ($Pacs) { Write-Host 'PACS (Orthanc, user selam): http://localhost:8042   DICOM: SELAMPACS on port 4242' }
+    if ($Analysers) { Write-Host 'Analysers: HL7 v2 on port 2575, ASTM on port 6000 (this computer only)' }
 }
 
 switch ($Action) {

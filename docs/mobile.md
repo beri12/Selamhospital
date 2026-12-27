@@ -9,6 +9,7 @@ authentication, permission, facility and care-team checks in the services.
 
 | Application | For | State |
 | --- | --- | --- |
+| `selam_staff` | every role | **Working against the real services**: one sign-in opens the areas the person's permissions allow. It holds the nurse and doctor screens below and adds the queue, appointments, laboratory, radiology, pharmacy, stock, billing, prices, beds, patients and branches. Tested against the running stack as thirteen demo users. |
 | `selam_nurse` | ward nurses | **Working against the real services**: sign-in with the authenticator code, the nursing station, observations, the medication administration record, offline doses, the controlled-drug witness. Tested against the running stack. |
 | `selam_doctor` | doctors on the ward | **Working against the real services**: sign-in, the inpatients with their scores and a count of those needing review, the chart's observations and the medicines nurses gave, and charting observations. Tested against the running stack. |
 | `selam_patient` | patients and guardians | Screens and rules only. It calls `/mobile/v1/home-summary` on the mobile backend for frontends, which has never run (see below). |
@@ -17,7 +18,8 @@ authentication, permission, facility and care-team checks in the services.
 An earlier combined application, `selam_clinician`, was retired in December
 2026 once these two replaced it. Its medication screen posted to a route no
 service served (`/mobile/v1/mar/{dose}/administer`) and checked wristband and
-product barcodes the services do not hold; git history keeps it.
+product barcodes the services do not hold; git history keeps it. `selam_staff` is not that
+application: it posts only to routes the services serve.
 
 The brief asks for patient, doctor and nurse applications. A nurse and a doctor
 need different things from the same ward: a nurse gives and witnesses
@@ -33,7 +35,7 @@ mobile/
     selam_core/   sign-in and session, API client, ward API and models, outbox, clinical rules
     selam_ui/     theme, fonts, the widgets that carry a clinical meaning, ward widgets
   apps/
-    selam_nurse/  selam_doctor/  selam_patient/  selam_manage/
+    selam_staff/  selam_nurse/  selam_doctor/  selam_patient/  selam_manage/
 ```
 
 `selam_core` holds the calls and models; `selam_ui` the pieces both ward
@@ -74,6 +76,71 @@ workstation, and the clinical service refuses a dose from anyone without
 `encounter.document`, `observation.record` or `medication.administer` is told it
 cannot read the ward, rather than shown an empty one. It queues nothing.
 
+## The staff application
+
+`selam_staff` shows an area to people holding one of its permissions
+(`lib/sections.dart`), and opens on the first one they hold. Up to five areas
+sit in the bottom bar, or four and the rest under More. Messages and Tasks are
+always on the bar, with a count of what waits. The services check every call
+again.
+
+| Area | Permission | On the phone | At the workstation |
+| --- | --- | --- | --- |
+| Messages | every member of staff | read, write, start a conversation or a group, name a patient | |
+| Tasks | every member of staff | give, take, finish, hand over, cancel, see the history | |
+| Ward | `medication.administer` | the whole nurse application | |
+| Inpatients | `encounter.document` or `observation.record` | the whole doctor application | orders |
+| Queue | `queue.manage`, `queue.call` or `triage.record` | call, call next, in the room, finished, left | triage |
+| Appointments | `appointment.manage` or `queue.manage` | today's list, check-in | booking |
+| Laboratory | `lab.collect`, `lab.process` or `lab.verify` | collect after the identity check, record why not, receive by barcode, record a critical call, verify | entering results, printing labels |
+| Radiology | `imaging.perform` or `imaging.report` | arrived, start, finished, read signed reports | booking, contrast, reporting |
+| Pharmacy | `pharmacy.dispense` | verify or reject each medicine | dispensing |
+| Stock | `stock.manage` or `pharmacy.dispense` | batches, expiry, recalls | receipts, counts |
+| Billing | `billing.collect` or `billing.invoice` | invoices, the cashier's own drawer | payments |
+| Prices | `tariff.manage` or `billing.approve` | approve or reject someone else's draft | drafting |
+| Plans | `encounter.sign` | the active plans you lead, start one, review, change and close it | |
+| Beds | `admission.manage`, `admission.request` or `ward.manage` | free beds, who is waiting, mark a bed cleaned | admission, moves, discharge |
+| Patients | `patient.read` | search, add to a queue | registration |
+| Branches | `facility.manage` | the list | changes |
+
+A role with no other area (auditor, human resources) has messages and tasks
+only. A patient's or guardian's account is told it has no work here. Everything outside the ward is sent live and never queued: a call,
+a verification or an approval sent later could act on work that has changed.
+
+### Treatment plans on the phone
+
+They are the workstation's own (`docs/treatment-plans.md`), under the same rules.
+
+- A doctor opens the plans they lead from **Plans**. Anyone who may read plans
+  opens a patient's plans from **Patients**, or from **Plans** at the top of a
+  ward chart. The separate nurse and doctor apps do not show them.
+- Nurses add progress and mark a step done. Doctors of the care team do the
+  rest, and only the doctor leading a plan completes or stops it.
+- Outside the care team, the same emergency access as at a workstation is
+  offered, with a written reason that a medical director reviews.
+- Nothing is queued. When no answer comes, the form keeps what was typed and
+  says to look at the plan before sending again.
+
+### Messages and tasks on the phone
+
+They are the workstation's own (`docs/messages-tasks.md`), under the same rules.
+
+- An open conversation asks for new messages every five seconds, and the counts
+  on the bar every twenty. This happens only while the app is in front.
+  **Nothing reaches a locked phone or another app**: there are no push
+  notifications.
+- Nothing is queued. When a send gets no answer, the conversation is read
+  again: if the message arrived the field is cleared, and if not the text stays
+  and the person is asked to check before sending again.
+- When the signed-in person changes, conversations, tasks and counts are
+  forgotten and open pages close, because ward phones are shared. Messages are
+  never written to the phone's storage.
+- Due times are typed as the branch's time and shown in the phone's. A phone set
+  to another time zone shows them shifted.
+- A patient's name links nowhere yet; the record opens at the workstation.
+
+The separate nurse and doctor applications do not have them.
+
 ## Offline doses
 
 A dose that is not a controlled medicine goes to the outbox first:
@@ -97,7 +164,10 @@ Give -> outbox entry (idempotency key made when the sheet opened) -> drain -> PO
   given. Entries that do not depend on it still go.
 - A second dose within the hour asks for a reason even when the first is still
   on the phone.
-- A nurse cannot sign out while doses are waiting to send.
+- A nurse cannot sign out while their doses are waiting to send.
+- Each entry keeps who recorded it and is sent only while that person is signed
+  in. If a session expires and a colleague signs in on the same phone, the dose
+  waits for its own nurse; it is never recorded under the colleague's name.
 
 Not queued, on purpose:
 
@@ -166,24 +236,26 @@ Google's CDN, which a hospital network may block. With an empty
 `SELAM_GATEWAY` the web build calls the gateway on its own origin, behind a
 reverse proxy.
 
-Android and iOS projects are generated for `selam_nurse` and `selam_doctor`.
-No Android or iOS build has been run yet: the build environment has no
-Android SDK or Xcode.
+Android and iOS projects are generated for `selam_staff`, `selam_nurse` and
+`selam_doctor`. The staff application's debug APK has been built with Android
+SDK 36. It has not been started on an emulator or a phone here, and no iOS
+build has been run: the build environment has neither.
 
 ### Contract tests against the running stack
 
-Each ward application has a test that drives its real services through the
+The staff, nurse and doctor applications each have a test that drives its real services through the
 gateway. The nurse's: sign-in, the station, a scored observation, a dose
 through the outbox and its replay, a refusal held for a person, and a witnessed
 controlled dose. The doctor's: the inpatients and names, the medicines a nurse
 gave, a scored observation, and the services' 403 when a doctor tries to give a
-dose.
+dose. The staff application's: every demo role signs in, gets its own areas, and
+is allowed everything those areas load.
 They are skipped unless a gateway is named. They use the organisation the
 browser tests' global set-up builds:
 
 ```
 cd frontend && ./e2e/stack.sh up
 E2E_CHROMIUM=/opt/pw-browsers/chromium npx playwright test w06 --trace off
-cd ../mobile/apps/selam_nurse    # or selam_doctor
+cd ../mobile/apps/selam_nurse    # or selam_doctor, selam_staff; one at a time
 SELAM_GATEWAY=http://localhost:8080 flutter test test/contract
 ```

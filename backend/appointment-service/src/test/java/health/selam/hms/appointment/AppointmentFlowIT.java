@@ -214,6 +214,13 @@ class AppointmentFlowIT {
         assertThat(after.get("state").asText()).isEqualTo("BOOKED");
         assertThat(after.get("appointmentId").asText()).isEqualTo(appointment.get("id").asText());
 
+        // The doctor sees their own list and nobody else's; the whole facility's stays with the desk.
+        assertThat(data(get("/api/v1/appointments/mine?date=" + MONDAY, doctor)))
+                .extracting(a -> a.get("id").asText()).containsExactly(appointment.get("id").asText());
+        assertThat(data(get("/api/v1/appointments/mine?date=" + MONDAY.plusDays(1), doctor))).isEmpty();
+        assertThat(data(get("/api/v1/appointments/mine?date=" + MONDAY, doctorHanna))).isEmpty();
+        assertThat(get("/api/v1/appointments?date=" + MONDAY, doctor).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+
         // Refusals, each with its own reason.
         assertThat(code(post("/api/v1/appointments", desk, book(PATIENTS.patient("ACTIVE"), drAbebe,
                 "2027-01-04T06:20:00Z")))).isEqualTo("SLOT_TAKEN");

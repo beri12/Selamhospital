@@ -24,7 +24,7 @@ import { AdmissionService } from './admission.service';
         <span class="text-sm text-slate">{{ freeBeds() }} free of {{ totalBeds() }} beds</span>
       </div>
       @if (error()) { <p role="alert" class="text-sm text-critical">{{ error() }}</p> }
-      @if (notice()) { <p role="status" class="text-sm text-brand font-semibold">{{ notice() }}</p> }
+      @if (notice()) { <p role="status" class="text-sm text-brand-deep font-semibold">{{ notice() }}</p> }
 
       <section class="bg-white border border-line rounded-card p-4 flex flex-col gap-3" aria-label="Waiting for a bed">
         <h2 class="text-sm font-bold">Waiting for a bed</h2>
@@ -37,7 +37,7 @@ import { AdmissionService } from './admission.service';
               <span class="font-semibold">{{ name(r.patientId) }}</span>
               <span class="text-slate">{{ wardLabel(r.wardType) }} · {{ r.reason }} · asked by {{ r.requestedByName }}, {{ r.requestedAt | date: 'd MMM, HH:mm' }}</span>
               @if (canAdmit()) {
-                <button type="button" class="ml-auto min-h-[36px] px-3 rounded-field border border-brand text-brand font-bold"
+                <button type="button" class="ml-auto min-h-[36px] px-3 rounded-field border border-brand text-brand-deep font-bold"
                         (click)="choose(r)">{{ chosen()?.id === r.id ? 'Choose a free bed below' : 'Find a bed' }}</button>
               }
             </li>
@@ -70,7 +70,7 @@ import { AdmissionService } from './admission.service';
                   [attr.aria-label]="'Bed ' + b.label">
                 <span class="font-bold">Bed {{ b.label }}{{ b.bay ? ' · ' + b.bay : '' }}</span>
                 @if (b.occupant; as o) {
-                  <a [routerLink]="['/admissions', o.admissionId]" class="font-semibold text-brand underline">{{ name(o.patientId) }}</a>
+                  <a [routerLink]="['/admissions', o.admissionId]" class="font-semibold text-brand-deep underline">{{ name(o.patientId) }}</a>
                   <span class="text-slate">Since {{ o.admittedAt | date: 'd MMM' }} · {{ o.attendingDoctorName }}</span>
                   @if (o.status === 'DISCHARGE_PLANNED') { <span class="text-xs font-bold">Discharge planned</span> }
                 } @else {
@@ -93,7 +93,7 @@ import { AdmissionService } from './admission.service';
                                placeholder="Why" class="px-2 py-1 border border-line rounded-field" />
                       }
                       <button type="button" (click)="setStatus(b)" [disabled]="busy()"
-                              class="min-h-[32px] px-2 rounded-field border border-brand text-brand font-bold disabled:opacity-50">Save</button>
+                              class="min-h-[32px] px-2 rounded-field border border-brand text-brand-deep font-bold disabled:opacity-50">Save</button>
                     }
                   }
                 }
@@ -106,7 +106,7 @@ import { AdmissionService } from './admission.service';
                 <input [name]="'label-' + w.id" [(ngModel)]="bedLabels[w.id]" maxlength="20" class="px-2 py-1 border border-line rounded-field" />
               </label>
               <button type="submit" [disabled]="busy() || !(bedLabels[w.id] || '').trim()"
-                      class="min-h-[36px] px-3 rounded-field border border-brand text-brand font-bold disabled:opacity-50">Add bed</button>
+                      class="min-h-[36px] px-3 rounded-field border border-brand text-brand-deep font-bold disabled:opacity-50">Add bed</button>
             </form>
           }
         </section>

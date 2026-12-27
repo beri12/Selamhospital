@@ -89,7 +89,8 @@ and the outcome.
 - **No wristband or product scan on the web.** The nurse app requires both
   before the give button works (`docs/mobile.md`); the workstation relies on
   the nurse. The server cannot tell either way.
-- **No due-time schedule**, no fluid balance, care plans or handover notes.
+- **No due-time schedule**, no fluid balance, nursing care plans or handover
+  notes. The doctor's treatment plans are on the chart (`docs/treatment-plans.md`).
 - Reasons for marking an entry in error are asked in a browser prompt.
 
 ## Tests

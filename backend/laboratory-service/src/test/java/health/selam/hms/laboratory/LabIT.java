@@ -208,9 +208,16 @@ abstract class LabIT {
     /** Collected and received, ready for results. */
     UUID received(UUID patient, String code) {
         UUID id = order(patient, code, "ROUTINE");
-        String barcode = data(post("/api/v1/lab/orders/" + id + "/collect", nurse, null)).at("/samples/0/barcode").asText();
+        String barcode = data(collect(id, nurse)).at("/0/barcode").asText();
         data(post("/api/v1/lab/specimens/receive", tech, Map.of("barcode", barcode)));
         return id;
+    }
+
+    /** Collects one order after checking the patient's name and card. */
+    ResponseEntity<String> collect(UUID order, String token) {
+        UUID patient = jdbc.queryForObject("SELECT patient_id FROM lab_orders WHERE id = ?", UUID.class, order);
+        return post("/api/v1/lab/collection", token, Map.of("patientId", patient, "orderIds", List.of(order),
+                "identity", Map.of("nameConfirmed", true, "confirmedBy", "PATIENT", "cardNumber", PATIENTS.card(patient))));
     }
 
     static Map<String, Object> results(String hgb, String film, UUID replaces, String reason) {

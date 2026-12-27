@@ -5,7 +5,7 @@ import { ORG, PASS } from './api';
  * One person at their own workstation: a browser context of its own, signed in through the sign-in screen.
  * Several people work the same patient side by side, as they would on separate machines.
  */
-export async function signIn(browser: Browser, username: string, init?: () => void): Promise<Page> {
+export async function signIn(browser: Browser, username: string, init?: () => void, openWork = true): Promise<Page> {
   const context = await browser.newContext();
   if (init) await context.addInitScript(init);
   const page = await context.newPage();
@@ -20,7 +20,12 @@ export async function signIn(browser: Browser, username: string, init?: () => vo
   await page.getByLabel('Username', { exact: true }).fill(username);
   await page.getByLabel('Password', { exact: true }).fill(PASS);
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await page.waitForURL((u) => !u.pathname.startsWith('/sign-in'));
+  await page.waitForURL((u) => u.pathname === '/home');
+  if (openWork) {
+    // The dashboard's first button opens the screen this role works on.
+    await page.getByTestId('start-work').click();
+    await page.waitForURL((u) => u.pathname !== '/home');
+  }
   return page;
 }
 

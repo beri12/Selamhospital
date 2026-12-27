@@ -2,28 +2,31 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Values that are not utilities, taken from the design canvas. */
-:root {
-  --rail-width: 232px;
-  --topbar-height: 64px;
-  --banner-height: 72px;
-}
-
 /*
  * Panels are white cards with a soft shadow, as on the design reference. Screens write
  * "bg-white border border-line rounded-card"; the shadow comes from here so every panel matches.
  */
-.bg-white.rounded-card { box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04), 0 4px 16px rgba(16, 24, 40, 0.04); }
+.bg-white.rounded-card { box-shadow: 0 1px 2px rgba(23, 50, 79, 0.03), 0 6px 20px rgba(23, 50, 79, 0.04); }
 
-/* Headings in the display face, as on the design reference. */
-h1, h2 { font-family: 'Plus Jakarta Sans', Inter, sans-serif; }
+/* White text needs 4.5 to 1. The brand blue gives 4.3, so filled buttons are a hair darker. */
+.bg-brand.text-white, .\!bg-brand.\!text-white { background-color: #146FDB !important; }
+
+h1, h2 { letter-spacing: -0.01em; }
+
+/* Form fields share the page's light surface and show the brand when in use. */
+input:not([type=checkbox]):not([type=radio]), select, textarea { background-color: #FFFFFF; }
+.rounded-field:focus-visible { outline-offset: 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
+}
 
 /* Tabular numbers everywhere a column of values is read down the page. */
 .tabular-nums { font-variant-numeric: tabular-nums; }
 
 /* Focus is always visible. A clinician working by keyboard must see where they are. */
 :focus-visible {
-  outline: 3px solid #1D63ED;
+  outline: 3px solid #1677E8;
   outline-offset: 2px;
 }
 
@@ -47,6 +50,7 @@ h1, h2 { font-family: 'Plus Jakarta Sans', Inter, sans-serif; }
   body.printing-card > :not(#print-root) { display: none !important; }
   body.printing-card #print-root { display: block; }
   body.printing-card #print-root .patient-card { border: none; border-radius: 0; }
+  body.printing-card #print-root .specimen-label:not(:last-child) { break-after: page; }
   body.printing-card { margin: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
 

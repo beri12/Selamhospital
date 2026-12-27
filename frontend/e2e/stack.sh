@@ -7,7 +7,7 @@
 #
 # Build the jars first: (cd backend && mvn -B -q install -DskipTests).
 # Ports: gateway 8080, identity 8081, patient 8082, PostgreSQL 55432, Kafka 59092, Redis 56379,
-# Orthanc 58042 (web, user selam) and 54242 (DICOM, AE title SELAMPACS).
+# Orthanc 58042 (web, user selam) and 54242 (DICOM, AE title SELAMPACS), analysers 52575 (HL7) and 56000 (ASTM).
 # The radiology test drives tools/modality-simulator: pip install -r tools/modality-simulator/requirements.txt,
 # and set E2E_SIMULATOR_PYTHON if that Python is not python3.
 # Logs and the world the tests set up go in frontend/e2e/.stack/, which git ignores.
@@ -17,7 +17,7 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$HERE/../.." && pwd)"
 JARS="$ROOT/backend"
 STATE="$HERE/.stack"
-SERVICES="identity-service organization-service patient-service appointment-service clinical-service laboratory-service radiology-service pharmacy-service billing-service admission-service gateway"
+SERVICES="identity-service organization-service patient-service appointment-service clinical-service laboratory-service radiology-service pharmacy-service billing-service admission-service notification-service gateway"
 
 # The bootstrap administrator's first password. The tests replace it on their first run.
 export E2E_BOOTSTRAP_PASSWORD="${E2E_BOOTSTRAP_PASSWORD:-temporary pass phrase 4821}"
@@ -68,7 +68,7 @@ up() {
 
   for _ in $(seq 1 60); do docker exec e2e-pg pg_isready -U selam >/dev/null 2>&1 && break; sleep 1; done
   sleep 2
-  for db in identity_db organization_db patient_db appointment_db clinical_db laboratory_db radiology_db pharmacy_db billing_db admission_db; do
+  for db in identity_db organization_db patient_db appointment_db clinical_db laboratory_db radiology_db pharmacy_db billing_db admission_db notification_db; do
     docker exec e2e-pg psql -q -U selam -d postgres -c "CREATE DATABASE $db"
   done
 
@@ -89,7 +89,8 @@ up() {
   # shellcheck disable=SC2086
   start clinical-service DB_URL=$pg/clinical_db $db $kafka $jwt $patients
   # shellcheck disable=SC2086
-  start laboratory-service DB_URL=$pg/laboratory_db $db $kafka $jwt $patients
+  start laboratory-service DB_URL=$pg/laboratory_db $db $kafka $jwt $patients \
+    LAB_ANALYSER_BIND=127.0.0.1 LAB_ANALYSER_HL7_PORT=52575 LAB_ANALYSER_ASTM_PORT=56000
   # shellcheck disable=SC2086
   start radiology-service DB_URL=$pg/radiology_db $db $kafka $jwt $patients \
     PACS_DICOMWEB_URL=http://localhost:58042/dicom-web PACS_WORKLIST=orthanc PACS_ORTHANC_URL=http://localhost:58042 \
@@ -101,6 +102,8 @@ up() {
   start billing-service DB_URL=$pg/billing_db $db $kafka $jwt $patients SERVER_PORT=8087
   # shellcheck disable=SC2086
   start admission-service DB_URL=$pg/admission_db $db $kafka $jwt $patients
+  # shellcheck disable=SC2086
+  start notification-service DB_URL=$pg/notification_db $db $kafka $jwt $patients
   # shellcheck disable=SC2086
   start gateway REDIS_HOST=localhost REDIS_PORT=56379 $jwt
 

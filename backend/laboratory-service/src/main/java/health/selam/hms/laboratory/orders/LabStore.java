@@ -27,7 +27,8 @@ public class LabStore {
                            UUID encounterId, UUID testId, String testCode, String testName, String specimenType,
                            String priority, String status, String refusedReason, Instant orderedAt,
                            UUID orderingClinicianId, String orderingClinicianName, Instant releasedAt,
-                           UUID reviewedBy, String reviewedByName, Instant reviewedAt) {
+                           UUID reviewedBy, String reviewedByName, Instant reviewedAt, String clinicalIndication,
+                           String instructions) {
 
         public boolean awaitingReview() {
             return releasedAt != null && (reviewedAt == null || reviewedAt.isBefore(releasedAt));
@@ -43,7 +44,8 @@ public class LabStore {
                             String analyteName, BigDecimal numericValue, String textValue, String unit,
                             BigDecimal referenceLow, BigDecimal referenceHigh, BigDecimal panicLow,
                             BigDecimal panicHigh, String rangeLabel, String flag, UUID enteredBy,
-                            String enteredByName, Instant enteredAt, String amendmentReason) {}
+                            String enteredByName, Instant enteredAt, String amendmentReason, UUID analyserReadingId,
+                            String analyserName) {}
 
     private static final String PRIORITY_ORDER =
             "CASE o.priority WHEN 'STAT' THEN 0 WHEN 'URGENT' THEN 1 ELSE 2 END, o.ordered_at";
@@ -60,9 +62,9 @@ public class LabStore {
         return jdbc.update("""
                 INSERT INTO lab_orders (id, organization_id, facility_id, patient_id, encounter_id, clinical_order_id,
                     ordering_clinician_id, ordering_clinician_name, panel_code, panel_name, test_id, specimen_type,
-                    priority, status, refused_reason, ordered_at)
+                    priority, status, refused_reason, ordered_at, clinical_indication, instructions)
                 VALUES (:id, :org, :facility, :patient, :encounter, :clinical, :by, :byName, :code, :name, :test,
-                    :specimen, :priority, :status, :refused, :at)
+                    :specimen, :priority, :status, :refused, :at, :indication, :instructions)
                 ON CONFLICT (clinical_order_id) WHERE clinical_order_id IS NOT NULL DO NOTHING""",
                 new MapSqlParameterSource("id", id).addValue("org", in.organizationId())
                         .addValue("facility", in.facilityId()).addValue("patient", in.patientId())
@@ -71,6 +73,7 @@ public class LabStore {
                         .addValue("code", testCode).addValue("name", testName).addValue("test", testId)
                         .addValue("specimen", specimenType).addValue("priority", in.priority())
                         .addValue("status", status).addValue("refused", refusedReason)
+                        .addValue("indication", in.clinicalIndication()).addValue("instructions", in.instructions())
                         .addValue("at", Timestamp.from(in.orderedAt()))) == 1;
     }
 
@@ -116,6 +119,14 @@ public class LabStore {
                         releasedSince == null ? null : Timestamp.from(releasedSince)));
     }
 
+    /** Released results of one doctor's orders, not reviewed since they were released or amended. */
+    public List<OrderRow> toReview(UUID org, UUID facility, UUID clinicianId, int limit) {
+        return orders("o.organization_id = :org AND o.facility_id = :facility AND o.ordering_clinician_id = :by "
+                        + "AND o.released_at IS NOT NULL AND (o.reviewed_at IS NULL OR o.reviewed_at < o.released_at)",
+                "CASE o.priority WHEN 'STAT' THEN 0 WHEN 'URGENT' THEN 1 ELSE 2 END, o.released_at LIMIT " + limit,
+                scope(org, facility).addValue("by", clinicianId));
+    }
+
     public void setStatus(UUID id, String status) {
         jdbc.update("UPDATE lab_orders SET status = :s WHERE id = :id",
                 new MapSqlParameterSource("id", id).addValue("s", status));
@@ -142,14 +153,19 @@ public class LabStore {
                 RETURNING last_value""", new MapSqlParameterSource("f", facility).addValue("d", day), Integer.class);
     }
 
-    public void insertSample(UUID id, OrderRow o, String barcode, UUID by, String byName, Instant at) {
+    public void insertSample(UUID id, OrderRow o, String barcode, UUID by, String byName, Instant at,
+                             String confirmedBy, String confirmedByName, String identityChecks) {
         jdbc.update("""
                 INSERT INTO lab_samples (id, lab_order_id, organization_id, facility_id, barcode, sample_type,
-                    collected_at, collected_by, collected_by_name, status)
-                VALUES (:id, :order, :org, :facility, :barcode, :type, :at, :by, :name, 'COLLECTED')""",
+                    collected_at, collected_by, collected_by_name, status, identity_confirmed_by,
+                    identity_confirmed_by_name, identity_checks)
+                VALUES (:id, :order, :org, :facility, :barcode, :type, :at, :by, :name, 'COLLECTED', :confirmedBy,
+                    :confirmedByName, :checks)""",
                 new MapSqlParameterSource("id", id).addValue("order", o.id()).addValue("org", o.organizationId())
                         .addValue("facility", o.facilityId()).addValue("barcode", barcode)
                         .addValue("type", o.specimenType()).addValue("at", Timestamp.from(at)).addValue("by", by)
+                        .addValue("confirmedBy", confirmedBy).addValue("confirmedByName", confirmedByName)
+                        .addValue("checks", identityChecks)
                         .addValue("name", byName));
     }
 
@@ -168,11 +184,12 @@ public class LabStore {
                 new MapSqlParameterSource("order", orderId), (rs, i) -> sample(rs)).stream().findFirst();
     }
 
-    public void receiveSample(UUID id, UUID by, String byName, Instant at) {
+    public void receiveSample(UUID id, UUID by, String byName, Instant at, String condition, String note) {
         jdbc.update("""
                 UPDATE lab_samples SET status = 'RECEIVED', received_at = :at, received_by = :by,
-                    received_by_name = :name WHERE id = :id""",
-                new MapSqlParameterSource("id", id).addValue("at", Timestamp.from(at)).addValue("by", by)
+                    received_by_name = :name, condition = :condition, condition_note = :note WHERE id = :id""",
+                new MapSqlParameterSource("id", id).addValue("condition", condition).addValue("note", note)
+                        .addValue("at", Timestamp.from(at)).addValue("by", by)
                         .addValue("name", byName));
     }
 
@@ -196,7 +213,9 @@ public class LabStore {
                                     rs.getString("sample_type"), rs.getString("status"), instant(rs, "collected_at"),
                                     rs.getString("collected_by_name"), instant(rs, "received_at"),
                                     rs.getString("received_by_name"), rs.getString("rejection_reason"),
-                                    instant(rs, "rejected_at")));
+                                    instant(rs, "rejected_at"), rs.getString("identity_confirmed_by"),
+                                    rs.getString("identity_confirmed_by_name"), rs.getString("identity_checks"),
+                                    rs.getString("condition"), rs.getString("condition_note")));
                 });
         return out;
     }
@@ -208,9 +227,9 @@ public class LabStore {
                 INSERT INTO lab_results (id, lab_order_id, organization_id, entry_id, position, analyte_code,
                     analyte_name, numeric_value, text_value, unit, reference_low, reference_high, panic_low,
                     panic_high, range_label, abnormal_flag, status, entered_by, entered_by_name, entered_at,
-                    amendment_reason, source)
+                    amendment_reason, source, analyser_reading_id, analyser_name)
                 VALUES (:id, :order, :org, :entry, :position, :code, :name, :numeric, :text, :unit, :low, :high,
-                    :panicLow, :panicHigh, :label, :flag, 'ENTERED', :by, :byName, :at, :reason, 'MANUAL')""",
+                    :panicLow, :panicHigh, :label, :flag, 'ENTERED', :by, :byName, :at, :reason, :source, :reading, :analyser)""",
                 new MapSqlParameterSource("id", r.id()).addValue("order", r.orderId())
                         .addValue("org", r.organizationId()).addValue("entry", r.entryId())
                         .addValue("position", r.position()).addValue("code", r.analyteCode())
@@ -220,7 +239,9 @@ public class LabStore {
                         .addValue("panicLow", r.panicLow()).addValue("panicHigh", r.panicHigh())
                         .addValue("label", r.rangeLabel()).addValue("flag", r.flag()).addValue("by", r.enteredBy())
                         .addValue("byName", r.enteredByName()).addValue("at", Timestamp.from(r.enteredAt()))
-                        .addValue("reason", r.amendmentReason()));
+                        .addValue("reason", r.amendmentReason())
+                        .addValue("source", r.analyserReadingId() == null ? "MANUAL" : "ANALYSER")
+                        .addValue("reading", r.analyserReadingId()).addValue("analyser", r.analyserName()));
     }
 
     /** The rows still waiting for verification; they share one entry id. */
@@ -283,7 +304,8 @@ public class LabStore {
                                     rs.getString("entered_by_name"), instant(rs, "entered_at"),
                                     rs.getString("verified_by_name"), instant(rs, "verified_at"),
                                     instant(rs, "critical_called_at"), rs.getString("critical_called_to"),
-                                    rs.getString("amendment_reason")));
+                                    rs.getString("amendment_reason"), rs.getString("source"),
+                                    rs.getString("analyser_name"), rs.getObject("analyser_reading_id", UUID.class)));
                 });
         return out;
     }
@@ -302,7 +324,8 @@ public class LabStore {
                 rs.getString("refused_reason"), instant(rs, "ordered_at"),
                 rs.getObject("ordering_clinician_id", UUID.class), rs.getString("ordering_clinician_name"),
                 instant(rs, "released_at"), rs.getObject("reviewed_by", UUID.class),
-                rs.getString("reviewed_by_name"), instant(rs, "reviewed_at"));
+                rs.getString("reviewed_by_name"), instant(rs, "reviewed_at"), rs.getString("clinical_indication"),
+                rs.getString("instructions"));
     }
 
     private static SampleRow sample(ResultSet rs) throws SQLException {

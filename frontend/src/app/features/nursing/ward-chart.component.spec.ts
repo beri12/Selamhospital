@@ -1,10 +1,17 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ChangeDetectionStrategy, Component, Input } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
+import { PlansPanelComponent } from '../plans/plans-panel.component';
 import { NursingStationComponent } from './nursing-station.component';
 import { WardChartComponent } from './ward-chart.component';
+
+@Component({ changeDetection: ChangeDetectionStrategy.Eager, selector: 'selam-treatment-plans', template: '' })
+class PlansPanelStub {
+  @Input() patientId!: string;
+}
 
 const line = {
   orderId: 'o1', medicineCode: 'CEF1G', medicineName: 'Ceftriaxone 1 g injection', dose: '1 g', route: 'IV',
@@ -22,6 +29,7 @@ function setUp(permissions: string[]) {
       { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({ patientId: 'p1' }) } } }
     ]
   });
+  TestBed.overrideComponent(WardChartComponent, { remove: { imports: [PlansPanelComponent] }, add: { imports: [PlansPanelStub] } });
   return TestBed.inject(HttpTestingController);
 }
 

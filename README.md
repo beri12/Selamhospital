@@ -26,14 +26,15 @@ selam-hms/
     billing-service/  Service catalogue, invoices, payments, ledger
     admission-service/ Admissions, beds, transfers, discharge
     insurance-service/ Payers, eligibility, preauthorisation, claims
-    notification-service/ SMS, email, push, templates
+    notification-service/ Staff messages and tasks (SMS, email and push: tables only)
     integration-service/ HL7, FHIR, DICOM, payment and analyser adapters
     analytics-service/ Read models and reporting endpoints
     audit-service/    Append only audit trail
     mobile-bff-service/ Screen shaped endpoints for the patient app (never run yet)
   ai-service/         Python FastAPI, drafting and forecasting only
   frontend/           Angular workspace, one app per role area
-  mobile/             Flutter workspace: nurse, doctor, patient and manage apps
+  mobile/             Flutter workspace: staff, nurse, doctor, patient and
+                      manage apps
                       plus the shared selam_core and selam_ui packages
   desktop/            Electron shell that loads the Angular workstation build
   infra/              Docker compose, Kubernetes manifests, SQL bootstrap
@@ -59,6 +60,7 @@ make mobile-bootstrap  # melos bootstrap across the Flutter workspace
 make mobile-patient    # flutter run, patient application
 make mobile-nurse      # flutter run, nurse application
 make mobile-doctor     # flutter run, doctor application
+make mobile-staff      # flutter run, every role in one application
 ```
 
 Default local ports
@@ -76,6 +78,7 @@ Default local ports
 | Pharmacy | 8086 |
 | Billing | 8087 |
 | Admission | 8088 |
+| Messages and tasks (notification) | 8091 |
 | Mobile BFF | 8093 |
 | AI service | 8000 |
 | PostgreSQL | 5432 |
@@ -93,8 +96,9 @@ events and explicit state machines, never with distributed transactions.
 
 ## Mobile
 
-Flutter applications ship from `mobile/`, sharing two packages. The nurse and
-doctor applications work against the real services through the gateway: the
+Flutter applications ship from `mobile/`, sharing two packages. Selam Staff
+(`selam_staff`) signs in every role and opens the work its permissions allow.
+The nurse and doctor applications work against the real services through the gateway: the
 nursing station and scores, observations, the medication record with offline
 doses through an encrypted outbox, and the controlled-drug witness. The patient
 and management applications are screens without a working backend yet. See
@@ -113,19 +117,23 @@ Measured on 20 December 2026; see `docs/assessment/2026-12-architecture-assessme
   (`docs/appointments.md`), triage and consultation (`docs/triage.md`,
   `docs/consultation.md`), laboratory (`docs/laboratory.md`), pharmacy
   (`docs/pharmacy.md`), billing and the cashier (`docs/billing.md`), admission,
-  wards and beds to discharge (`docs/admission.md`), ward observations and
-  the medication administration record (`docs/nursing.md`), gateway
+  wards and beds to discharge (`docs/admission.md`), staff messages and
+  tasks (`docs/messages-tasks.md`), ward observations and
+  the medication administration record (`docs/nursing.md`), treatment plans
+  (`docs/treatment-plans.md`), gateway
   routing and edge security.
 - Tested in a browser against the whole stack: the brief's workflows 1, 2, 3,
   4, 5, 6, 7 and 13 (`docs/e2e-tests.md`), workflow 3 with payment before
   dispensing and a supervisor's deferral.
-- Schema only: insurance, notification.
+- Schema only: insurance.
 - Every data-owning service starts against PostgreSQL and applies its migrations
   (`mvn verify` runs this check).
 - Mobile: every package analyzes clean and its tests pass on Flutter 3.50. The
   nurse and doctor applications passed contract tests against the running
   stack, and the nurse application's web build was driven in Chromium against
-  it. No Android or iOS build has been run (no SDK in the build environment).
+  it. The staff application passed as thirteen demo users, was driven in
+  Chromium, and its Android debug APK builds; it has not been started on a
+  device or emulator here. No iOS build has been run.
 
 The assessment's section 10 gives the build order.
 

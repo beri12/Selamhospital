@@ -27,7 +27,7 @@ import { Patient } from '../models/api.models';
       @for (allergy of allergies; track allergy) {
         <span role="alert"
               class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-bold
-                     text-[#8E1D17] bg-[#FBE9E7] border border-[#F0C5C0]">
+                     text-critical bg-danger-soft border border-danger/30">
           <svg width="13" height="13" viewBox="0 0 24 24" fill="#B3261E" aria-hidden="true">
             <path d="M12 3L2 20h20L12 3z"></path>
           </svg>
@@ -36,7 +36,7 @@ import { Patient } from '../models/api.models';
       }
 
       @if (insurance) {
-        <span class="px-3 py-1.5 rounded-full text-xs font-bold text-[#1F4A5C] bg-[#E7F0F4] border border-[#C4D9E2]">
+        <span class="px-3 py-1.5 rounded-full text-xs font-bold text-brand-deep bg-brand-soft border border-brand/25">
           {{ insurance }}
         </span>
       }

@@ -4,7 +4,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { AuthService, TotpEnrolment } from '../../core/auth/auth.service';
-import { landingFor } from '../../core/auth/landing';
+import { DASHBOARD } from '../../core/auth/landing';
 
 /**
  * Authenticator set-up. Clinical, financial and administrative roles must use
@@ -33,7 +33,7 @@ import { landingFor } from '../../core/auth/landing';
           <p class="text-sm leading-relaxed">An authenticator is set up. Every sign-in asks for its code.</p>
         } @else {
           @if (user.mfaEnrolmentOnly) {
-            <p role="alert" class="text-sm leading-relaxed text-[#8A4A12] bg-[#FBEEE1] border border-[#EBD3B8] rounded-field px-4 py-3">
+            <p role="alert" class="text-sm leading-relaxed text-caution bg-warning-soft border border-warning/40 rounded-field px-4 py-3">
               Your role needs an authenticator app, and the time to set one up has passed.
               Nothing else opens until it is set up.
             </p>
@@ -106,7 +106,7 @@ export class AuthenticatorComponent {
         this.busy.set(false);
         this.enrolment.set(null);
         this.code = '';
-        this.router.navigateByUrl(landingFor(user.roles));
+        this.router.navigateByUrl(DASHBOARD);
       },
       error: (err: HttpErrorResponse) => this.fail(err, 'The code was not accepted.')
     });

@@ -140,4 +140,20 @@ public final class LabRules {
     }
 
     private LabRules() {}
+
+    /** Whether a LOINC code's check digit (mod 10) is right, as in 718-7. */
+    public static boolean loinc(String code) {
+        if (!code.matches("[0-9]{1,7}-[0-9]")) {
+            return false;
+        }
+        int sum = 0;
+        boolean twice = true;
+        for (int i = code.length() - 3; i >= 0; i--) {
+            int digit = code.charAt(i) - '0';
+            int value = twice ? digit * 2 : digit;
+            sum += value > 9 ? value - 9 : value;
+            twice = !twice;
+        }
+        return (10 - sum % 10) % 10 == code.charAt(code.length() - 1) - '0';
+    }
 }

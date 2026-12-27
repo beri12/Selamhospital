@@ -1,4 +1,4 @@
-/** Where each role starts its day. The first match wins. */
+/** The screen each role works on, which the dashboard's first button opens. The first match wins. */
 const LANDING: Array<[string[], string]> = [
   [['RECEPTIONIST', 'HOSPITAL_ADMIN', 'BRANCH_ADMIN', 'ORG_ADMIN', 'SUPER_ADMIN'], '/reception'],
   [['DOCTOR', 'NURSE'], '/queue'],
@@ -9,6 +9,8 @@ const LANDING: Array<[string[], string]> = [
   [['CASHIER'], '/billing'],
   [['ACCOUNTANT'], '/catalogue']
 ];
+
+export const DASHBOARD = '/home';
 
 export function landingFor(roles: string[]): string {
   for (const [match, path] of LANDING) {

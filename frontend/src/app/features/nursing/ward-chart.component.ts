@@ -6,6 +6,7 @@ import { AuthService } from '../../core/auth/auth.service';
 import { AppointmentService, refusal } from '../appointments/appointment.service';
 import { refusalCode } from '../clinical/consultation.service';
 import { CONSCIOUSNESS, MarLine, NOT_GIVEN, Observation, RISK_TEXT, Risk } from './nursing.models';
+import { PlansPanelComponent } from '../plans/plans-panel.component';
 import { NursingService } from './nursing.service';
 
 interface DoseForm {
@@ -27,10 +28,10 @@ interface DoseForm {
 @Component({
     changeDetection: ChangeDetectionStrategy.Eager,
     selector: 'selam-ward-chart',
-    imports: [CommonModule, FormsModule, RouterLink],
+    imports: [CommonModule, FormsModule, RouterLink, PlansPanelComponent],
     template: `
     <div class="flex flex-col gap-5 max-w-5xl">
-      <a routerLink="/nursing" class="text-sm text-brand underline">Back to the nursing station</a>
+      <a routerLink="/nursing" class="text-sm text-brand-deep underline">Back to the nursing station</a>
       <h1 class="font-display text-2xl font-bold">{{ patientName() }}</h1>
       @if (error()) { <p role="alert" class="text-sm text-critical">{{ error() }}</p> }
       @if (notice()) { <p role="status" class="text-sm font-semibold" [class.text-critical]="alarm()">{{ notice() }}</p> }
@@ -107,6 +108,8 @@ interface DoseForm {
         </table>
       </section>
 
+      @if (canSeePlans) { <selam-treatment-plans [patientId]="patientId" /> }
+
       <section class="bg-white border border-line rounded-card p-4 flex flex-col gap-3 text-sm" aria-label="Medication administration record">
         <h2 class="font-bold">Medication administration record</h2>
         @if (mar().length === 0) { <p class="text-slate">No active medication orders for this stay.</p> }
@@ -128,9 +131,9 @@ interface DoseForm {
                   by {{ a.recordedByName }}
                   @if (a.status === 'WITNESSED') { · witnessed by {{ a.witnessedByName }} }
                   @if (a.status === 'AWAITING_WITNESS' && !a.errorReason) {
-                    <span class="font-bold text-[#8A4B00]"> · awaiting a second nurse</span>
+                    <span class="font-bold text-caution"> · awaiting a second nurse</span>
                     @if (canAdminister) {
-                      <button type="button" class="ml-2 underline text-brand" (click)="witness(a.id)">Witness</button>
+                      <button type="button" class="ml-2 underline text-brand-deep" (click)="witness(a.id)">Witness</button>
                     }
                   }
                   @if (a.allergyOverride) { <span class="block text-critical">Allergy override: {{ a.allergyOverride }}</span> }
@@ -179,7 +182,7 @@ interface DoseForm {
               } @else {
                 <div class="flex gap-2">
                   <button type="button" (click)="open(m, 'GIVEN')"
-                          class="min-h-[40px] px-3 rounded-field border border-brand text-brand font-bold">Give</button>
+                          class="min-h-[40px] px-3 rounded-field border border-brand text-brand-deep font-bold">Give</button>
                   <button type="button" (click)="open(m, 'NOT_GIVEN')"
                           class="min-h-[40px] px-3 rounded-field border border-line font-bold">Not given</button>
                 </div>
@@ -199,6 +202,7 @@ export class WardChartComponent implements OnInit {
 
   readonly patientId = this.route.snapshot.paramMap.get('patientId') ?? '';
   readonly canObserve = this.auth.hasPermission('observation.record');
+  readonly canSeePlans = this.auth.hasPermission('encounter.document');
   readonly canAdminister = this.auth.hasPermission('medication.administer');
   readonly chart = signal<Observation[]>([]);
   readonly mar = signal<MarLine[]>([]);

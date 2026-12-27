@@ -1,7 +1,7 @@
 SHELL := /bin/bash
 
 .PHONY: infra-up infra-down backend-build backend-up backend-down frontend-dev \
-        mobile-bootstrap mobile-patient mobile-nurse mobile-doctor mobile-test test lint
+        mobile-bootstrap mobile-patient mobile-nurse mobile-doctor mobile-staff mobile-test test lint
 
 infra-up:
 	docker compose -f infra/docker-compose.yml up -d postgres kafka redis minio mailhog
@@ -38,6 +38,9 @@ mobile-nurse:
 
 mobile-doctor:
 	cd mobile/apps/selam_doctor && flutter run --dart-define=SELAM_GATEWAY=$(SELAM_GATEWAY)
+
+mobile-staff:
+	cd mobile/apps/selam_staff && flutter run $(if $(SELAM_GATEWAY),--dart-define=SELAM_GATEWAY=$(SELAM_GATEWAY))
 
 mobile-test:
 	cd mobile && melos run test

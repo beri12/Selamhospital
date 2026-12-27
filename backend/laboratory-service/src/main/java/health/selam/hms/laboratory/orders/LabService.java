@@ -5,24 +5,32 @@ import health.selam.hms.common.error.AccessDeniedDomainException;
 import health.selam.hms.common.error.ConflictException;
 import health.selam.hms.common.error.DomainException;
 import health.selam.hms.common.error.NotFoundException;
-import health.selam.hms.common.facility.FacilityReference;
-import health.selam.hms.common.facility.FacilityReferences;
 import health.selam.hms.common.outbox.OutboxRecorder;
 import health.selam.hms.common.patient.PatientDirectory;
 import health.selam.hms.common.patient.PatientDirectory.PatientFacts;
 import health.selam.hms.common.tenant.TenantContext;
 import health.selam.hms.common.tenant.Workplace;
 import health.selam.hms.laboratory.LabRules;
+import health.selam.hms.laboratory.analysers.AnalyserDtos.OrderReadings;
+import health.selam.hms.laboratory.analysers.AnalyserDtos.ReadingView;
+import health.selam.hms.laboratory.analysers.AnalyserService;
+import health.selam.hms.laboratory.analysers.AnalyserStore;
 import health.selam.hms.laboratory.catalogue.CatalogueDtos.AnalyteView;
 import health.selam.hms.laboratory.catalogue.CatalogueDtos.TestView;
 import health.selam.hms.laboratory.catalogue.CatalogueStore;
+import health.selam.hms.laboratory.catalogue.CatalogueStore.Collecting;
+import health.selam.hms.laboratory.collection.CollectionDtos.ProblemView;
+import health.selam.hms.laboratory.collection.CollectionStore;
 import health.selam.hms.laboratory.orders.LabDtos.CriticalCallRequest;
 import health.selam.hms.laboratory.orders.LabDtos.EnterResultsRequest;
 import health.selam.hms.laboratory.orders.LabDtos.IncomingOrder;
 import health.selam.hms.laboratory.orders.LabDtos.OrderView;
+import health.selam.hms.laboratory.orders.LabDtos.ReceiveRequest;
 import health.selam.hms.laboratory.orders.LabDtos.ResultValue;
 import health.selam.hms.laboratory.orders.LabDtos.ResultView;
+import health.selam.hms.laboratory.orders.LabDtos.ReviewRow;
 import health.selam.hms.laboratory.orders.LabDtos.SampleView;
+import health.selam.hms.laboratory.orders.LabDtos.SpecimenCondition;
 import health.selam.hms.laboratory.orders.LabDtos.WorklistRow;
 import health.selam.hms.laboratory.orders.LabStore.OrderRow;
 import health.selam.hms.laboratory.orders.LabStore.ResultRow;
@@ -31,10 +39,6 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.time.LocalDate;
-import java.time.ZoneId;
-import java.time.ZoneOffset;
-import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -42,6 +46,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -63,23 +68,27 @@ public class LabService {
 
     public static final String AGGREGATE = "laboratory";
     private static final Logger log = LoggerFactory.getLogger(LabService.class);
-    private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("yyMMdd");
     private static final BigDecimal LARGEST = new BigDecimal("9999999999.9999");
     private static final int LIST_LIMIT = 200;
 
     private final LabStore store;
     private final CatalogueStore catalogue;
+    private final AnalyserService analysers;
+    private final AnalyserStore analyserStore;
+    private final CollectionStore collection;
     private final PatientDirectory patients;
-    private final FacilityReferences facilities;
     private final OutboxRecorder outbox;
     private final Clock clock;
 
-    public LabService(LabStore store, CatalogueStore catalogue, PatientDirectory patients,
-                      FacilityReferences facilities, OutboxRecorder outbox, Clock clock) {
+    public LabService(LabStore store, CatalogueStore catalogue, AnalyserService analysers,
+                      AnalyserStore analyserStore, CollectionStore collection, PatientDirectory patients,
+                      OutboxRecorder outbox, Clock clock) {
         this.store = store;
         this.catalogue = catalogue;
+        this.analysers = analysers;
+        this.analyserStore = analyserStore;
+        this.collection = collection;
         this.patients = patients;
-        this.facilities = facilities;
         this.outbox = outbox;
         this.clock = clock;
     }
@@ -133,6 +142,8 @@ public class LabService {
         Map<UUID, List<SampleView>> samples = store.samples(rows.stream().map(OrderRow::id).toList());
         Map<UUID, List<ResultView>> results = stage.equals("verify")
                 ? store.results(rows.stream().map(OrderRow::id).toList(), true) : Map.of();
+        Set<UUID> sent = stage.equals("receive") || stage.equals("enter")
+                ? analyserStore.ordersWithReadings(rows.stream().map(OrderRow::id).toList()) : Set.of();
         return rows.stream().map(o -> {
             String barcode = samples.getOrDefault(o.id(), List.of()).stream()
                     .filter(s -> !s.status().equals("REJECTED")).map(SampleView::barcode).findFirst().orElse(null);
@@ -141,7 +152,8 @@ public class LabService {
             boolean critical = pending.stream().anyMatch(r -> LabRules.critical(r.flag()));
             return new WorklistRow(o.id(), o.patientId(), o.encounterId(), o.testCode(), o.testName(),
                     o.specimenType(), o.priority(), o.status(), o.orderedAt(), o.orderingClinicianName(), barcode,
-                    o.status().equals("RELEASED") && !pending.isEmpty(), critical, o.releasedAt());
+                    o.status().equals("RELEASED") && !pending.isEmpty(), critical, o.releasedAt(),
+                    sent.contains(o.id()));
         }).toList();
     }
 
@@ -173,35 +185,41 @@ public class LabService {
         return views(rows);
     }
 
+    @Transactional(readOnly = true)
+    @Audited(action = "LAB_ORDER_READ", resourceType = "lab_order")
+    public List<ReviewRow> toReview() {
+        TenantContext.Principal p = Workplace.require();
+        List<OrderRow> rows = store.toReview(p.organizationId(), p.facilityId(), p.userId(), LIST_LIMIT);
+        Map<UUID, List<ResultView>> results = store.results(rows.stream().map(OrderRow::id).toList(), false);
+        return rows.stream().map(o -> {
+            List<String> flags = results.getOrDefault(o.id(), List.of()).stream().map(ResultView::flag).toList();
+            return new ReviewRow(o.id(), o.patientId(), o.encounterId(), o.testName(), o.priority(), o.releasedAt(),
+                    flags.stream().anyMatch(LabRules::critical),
+                    flags.stream().anyMatch(f -> f != null && !f.equals("NORMAL")));
+        }).toList();
+    }
+
+    /** What analysers sent for the order's current specimen, for the technician to accept or not. */
+    @Transactional(readOnly = true)
+    @Audited(action = "LAB_ANALYSER_READINGS_READ", resourceType = "lab_order")
+    public OrderReadings analyserReadings(UUID id) {
+        TenantContext.Principal p = Workplace.require();
+        OrderRow o = store.find(p.organizationId(), p.facilityId(), id).orElseThrow(LabService::notFound);
+        patients.requireVisible(o.patientId());
+        if (o.testId() == null) {
+            return new OrderReadings(List.of(), List.of());
+        }
+        return analysers.forOrder(o.id(), o.patientId(), o.facilityId(),
+                catalogue.find(p.organizationId(), o.testId()).orElseThrow());
+    }
+
     // Specimens
 
     @Transactional
-    @Audited(action = "LAB_SPECIMEN_COLLECT", resourceType = "lab_order")
-    public OrderView collect(UUID id) {
-        TenantContext.Principal p = Workplace.require();
-        OrderRow o = store.lock(p.organizationId(), p.facilityId(), id).orElseThrow(LabService::notFound);
-        if (!o.status().equals("AWAITING_COLLECTION")) {
-            throw new ConflictException("NOT_AWAITING_COLLECTION", o.status().equals("REFUSED")
-                    ? "The laboratory cannot do this order: " + o.refusedReason()
-                    : "A specimen has already been collected for this order.");
-        }
-        patients.requireActive(o.patientId());
-        FacilityReference f = facilities.requireOpen(p.organizationId(), p.facilityId(),
-                "Specimens cannot be collected there.");
-        ZoneId zone = f.timeZone() == null ? ZoneOffset.UTC : ZoneId.of(f.timeZone());
-        Instant at = now();
-        LocalDate day = at.atZone(zone).toLocalDate();
-        String barcode = LabRules.barcode(f.code(), DAY.format(day), store.nextBarcodeSequence(f.facilityId(), day));
-        store.insertSample(UUID.randomUUID(), o, barcode, p.userId(), Workplace.signedInName(), at);
-        store.setStatus(o.id(), "COLLECTED");
-        return reread(p, id);
-    }
-
-    @Transactional
     @Audited(action = "LAB_SPECIMEN_RECEIVE", resourceType = "lab_order")
-    public OrderView receiveSpecimen(String scanned) {
+    public OrderView receiveSpecimen(ReceiveRequest r) {
         TenantContext.Principal p = Workplace.require();
-        String barcode = scanned.strip().toUpperCase();
+        String barcode = r.barcode().strip().toUpperCase();
         if (!LabRules.barcodeValid(barcode)) {
             throw new DomainException("BARCODE_MISTYPED", "That barcode's check digit does not match. "
                     + "Scan it again, or check the number on the label.", HttpStatus.BAD_REQUEST);
@@ -216,7 +234,12 @@ public class LabService {
         if (sample.status().equals("RECEIVED")) {
             throw new ConflictException("SPECIMEN_ALREADY_RECEIVED", "This specimen has already been received.");
         }
-        store.receiveSample(sample.id(), p.userId(), Workplace.signedInName(), now());
+        String note = blankToNull(r.conditionNote());
+        if (r.condition() == SpecimenCondition.OTHER && note == null) {
+            throw invalid("CONDITION_NOTE_REQUIRED", "Write what is wrong with the specimen.");
+        }
+        store.receiveSample(sample.id(), p.userId(), Workplace.signedInName(), now(),
+                r.condition() == null ? null : r.condition().name(), note);
         store.setStatus(o.id(), "RECEIVED");
         return reread(p, o.id());
     }
@@ -276,6 +299,11 @@ public class LabService {
             }
         }
         PatientFacts patient = patients.requireVisible(o.patientId());
+        Map<String, ReadingView> readings = new HashMap<>();
+        if (values.values().stream().anyMatch(v -> v.analyserReadingId() != null)) {
+            analysers.forOrder(o.id(), o.patientId(), o.facilityId(), test).readings()
+                    .forEach(x -> readings.put(x.analyteCode(), x));
+        }
         Instant at = now();
         UUID entry = UUID.randomUUID();
         store.supersede(o.id(), "ENTERED", at);
@@ -284,6 +312,11 @@ public class LabService {
             ResultValue v = values.get(a.code());
             if (v == null) {
                 throw invalid("RESULT_MISSING", "Enter a result for " + a.name() + ".");
+            }
+            ReadingView reading = null;
+            if (v.analyserReadingId() != null) {
+                reading = accepted(a, v, readings.get(a.code()));
+                v = new ResultValue(a.code(), reading.numericValue(), reading.textValue(), reading.id());
             }
             BigDecimal number = null;
             String text = null;
@@ -314,12 +347,28 @@ public class LabService {
                     position++, a.code(), a.name(), number, text, a.unit(),
                     range == null ? null : range.low(), range == null ? null : range.high(),
                     range == null ? null : range.criticalLow(), range == null ? null : range.criticalHigh(),
-                    range == null ? null : range.label(), flag, p.userId(), Workplace.signedInName(), at, reason));
+                    range == null ? null : range.label(), flag, p.userId(), Workplace.signedInName(), at, reason,
+                    reading == null ? null : reading.id(), reading == null ? null : reading.analyserName()));
         }
         if (o.status().equals("RECEIVED")) {
             store.setStatus(o.id(), "RESULTED");
         }
         return reread(p, id);
+    }
+
+    /** The reading a technician accepts must still be the newest for that analyte, and usable. */
+    private static ReadingView accepted(AnalyteView a, ResultValue v, ReadingView latest) {
+        if (v.numericValue() != null || v.textValue() != null) {
+            throw invalid("RESULT_TWO_SOURCES", "Either accept the analyser's value for " + a.name() + " or type one.");
+        }
+        if (latest == null || !latest.id().equals(v.analyserReadingId())) {
+            throw new ConflictException("ANALYSER_READING_CHANGED", "The analyser has sent something newer for "
+                    + a.name() + ", or this value is not for this specimen. Reload the order and check it.");
+        }
+        if (latest.problem() != null) {
+            throw invalid("ANALYSER_READING_UNUSABLE", a.name() + ": " + latest.problem());
+        }
+        return latest;
     }
 
     /** The doctor or ward was told of the critical values, and read them back. */
@@ -399,7 +448,12 @@ public class LabService {
         List<UUID> ids = rows.stream().map(OrderRow::id).toList();
         Map<UUID, List<SampleView>> samples = store.samples(ids);
         Map<UUID, List<ResultView>> results = store.results(ids, true);
+        Map<UUID, List<ProblemView>> problems = collection.problems(ids);
+        Map<UUID, Collecting> collecting = catalogue.collecting(rows.stream().map(OrderRow::testId)
+                .filter(Objects::nonNull).toList());
         return rows.stream().map(o -> {
+            Collecting how = o.testId() == null ? Collecting.UNKNOWN
+                    : collecting.getOrDefault(o.testId(), Collecting.UNKNOWN);
             List<ResultView> all = results.getOrDefault(o.id(), List.of());
             List<ResultView> pending = all.stream().filter(x -> x.status().equals("ENTERED")).toList();
             List<ResultView> shown = labStaff ? all : all.stream().filter(x -> x.status().equals("VERIFIED")).toList();
@@ -408,7 +462,8 @@ public class LabService {
                     o.orderedAt(), o.orderingClinicianName(), o.releasedAt(), store.amended(o.id()),
                     o.awaitingReview(), o.reviewedByName(), o.reviewedAt(), !pending.isEmpty(),
                     pending.stream().anyMatch(x -> LabRules.critical(x.flag()) && x.criticalCalledAt() == null),
-                    samples.getOrDefault(o.id(), List.of()), shown);
+                    samples.getOrDefault(o.id(), List.of()), shown, o.clinicalIndication(), o.instructions(),
+                    how.container(), how.instructions(), problems.getOrDefault(o.id(), List.of()));
         }).toList();
     }
 

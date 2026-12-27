@@ -19,7 +19,7 @@ import { AppointmentService, refusal } from './appointment.service';
       <h1 class="font-display text-2xl font-bold">Clinic sessions</h1>
 
       @if (error()) {
-        <p role="alert" class="text-sm text-critical bg-[#FBEAE9] border border-[#F0C9C6] rounded-field px-3 py-2">{{ error() }}</p>
+        <p role="alert" class="text-sm text-critical bg-danger-soft border border-danger/30 rounded-field px-3 py-2">{{ error() }}</p>
       }
 
       <section class="bg-white border border-line rounded-card overflow-x-auto">

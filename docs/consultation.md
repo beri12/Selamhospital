@@ -119,6 +119,8 @@ SQL change is refused too:
 
 Reading needs `encounter.document` or `encounter.sign`:
 
+- `GET /api/v1/encounters/mine` returns the signed-in doctor's own last 20 at
+  the facility, unsigned first, without clinical content.
 - `GET /api/v1/encounters/{id}` returns the consultation.
 - `GET /api/v1/encounters?patientId=` returns the patient's last 20
   consultations at this facility, with the primary diagnosis.
@@ -174,6 +176,9 @@ asks for a reason when the allergy check blocks one, and shows what the
 pharmacy verified, rejected and gave (`pharmacy.md`). Orders placed before
 this change have no structured dose; the database check that requires one
 applies to new orders only.
+
+The **Treatment plans** panel lists the patient's plans and starts one from the
+consultation (`treatment-plans.md`). A plan orders nothing.
 
 ## Not done yet
 

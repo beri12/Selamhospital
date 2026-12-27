@@ -9,10 +9,12 @@ import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 /** Placing and listing clinical orders. */
@@ -41,6 +43,13 @@ public final class OrderDtos {
                     null);
         }
     }
+
+    /** Several laboratory tests asked for together: all are placed, or none. */
+    public record LabOrdersRequest(
+            @NotEmpty @Size(max = 30) List<@NotBlank @Size(max = 60) String> testCodes,
+            @NotNull OrderPriority priority,
+            @Size(max = 500) String clinicalIndication,
+            @Size(max = 500) String instructions) {}
 
     public record OrderResponse(UUID id, OrderType orderType, String itemCode, String itemName,
                                 OrderPriority priority, String status, Instant orderedAt, String warning,

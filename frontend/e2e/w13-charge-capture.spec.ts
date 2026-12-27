@@ -1,5 +1,5 @@
 import { test } from '@playwright/test';
-import { api, consult, eventually, login, ok, registerPatient, unique } from './support/api';
+import { api, collectSpecimen, consult, eventually, login, ok, registerPatient, unique } from './support/api';
 import { clearCounter, openShift, waitForLines } from './support/cashier';
 import { expect, signIn } from './support/session';
 import { STAFF, world } from './support/world';
@@ -32,8 +32,8 @@ test('charges from the laboratory and the pharmacy reach the invoice and reconci
   const pathologist = await login(STAFF.pathologist.username);
   const labOrder = await eventually('the laboratory order', async () =>
     (await ok<any[]>('GET', '/api/v1/lab/orders?encounterId=' + encounter.id, doctor))[0]);
-  const collected = await ok('POST', `/api/v1/lab/orders/${labOrder.id}/collect`, nurse);
-  await ok('POST', '/api/v1/lab/specimens/receive', tech, { barcode: collected.samples[0].barcode });
+  const barcode = await collectSpecimen(nurse, patient.id, labOrder.id, '1984-06-30');
+  await ok('POST', '/api/v1/lab/specimens/receive', tech, { barcode });
   await ok('POST', `/api/v1/lab/orders/${labOrder.id}/results`, tech, { results: [{ analyteCode: 'HGB', numericValue: '13.1' }] });
   const released = await ok('POST', `/api/v1/lab/orders/${labOrder.id}/verify`, pathologist);
   expect(released.status).toBe('RELEASED');

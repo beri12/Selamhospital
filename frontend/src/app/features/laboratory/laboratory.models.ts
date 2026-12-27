@@ -22,9 +22,21 @@ export interface AnalyteDef {
   unit: string | null;
   decimals: number | null;
   ranges: RangeDef[];
+  /** International code of what is measured, as the laboratory mapped it. */
+  loincCode?: string | null;
 }
 
-export interface LabTest {
+/** What a doctor and a collector need to know about a test, and its other names. */
+export interface TestDetails {
+  description: string | null;
+  container: string | null;
+  collectionInstructions: string | null;
+  method: string | null;
+  loincCode: string | null;
+  synonyms: string[];
+}
+
+export interface LabTest extends TestDetails {
   id: string;
   code: string;
   name: string;
@@ -36,7 +48,7 @@ export interface LabTest {
   analytes: AnalyteDef[];
 }
 
-export interface TestRequest {
+export interface TestRequest extends TestDetails {
   code: string;
   name: string;
   specimenType: string;
@@ -45,6 +57,141 @@ export interface TestRequest {
   active: boolean;
   analytes: AnalyteDef[];
   version: number | null;
+}
+
+/** A test found by a search, with why it was found. */
+export interface TestHit {
+  id: string;
+  code: string;
+  name: string;
+  description: string | null;
+  department: string;
+  specimenType: string;
+  container: string | null;
+  collectionInstructions: string | null;
+  turnaroundMinutes: number;
+  matched: string | null;
+  partOf: string | null;
+  favourite: boolean;
+  orderedByYou: number;
+  measures: Array<{ code: string; name: string }>;
+}
+
+export interface TestSearchResult {
+  tests: TestHit[];
+  /** Nothing matched as typed; these are the nearest names. */
+  approximate: boolean;
+  departments: string[];
+}
+
+export interface StarterTest {
+  code: string;
+  name: string;
+  department: string;
+  specimenType: string;
+  listed: boolean;
+}
+
+/** Whether ordering {@code panel} already gives everything {@code test} measures, from the same specimen. */
+export function covers(panel: TestHit, test: TestHit): boolean {
+  const measured = new Set(panel.measures.map((m) => m.code));
+  return panel.id !== test.id && panel.specimenType === test.specimenType && test.measures.length > 0
+    && test.measures.every((m) => measured.has(m.code));
+}
+
+/** "30 min", "2 hours", "3 days". */
+export function turnaround(minutes: number): string {
+  if (minutes < 60) return `${minutes} min`;
+  const [n, unit] = minutes < 1440 ? [minutes / 60, 'hour'] : [minutes / 1440, 'day'];
+  const shown = Math.round(n * 10) / 10;
+  return `${shown} ${unit}${shown === 1 ? '' : 's'}`;
+}
+
+export const PRIORITY_NAME: Record<string, string> = { STAT: 'Stat', URGENT: 'Urgent', ROUTINE: 'Routine' };
+export const PRIORITY_STYLE: Record<string, string> = {
+  STAT: 'bg-[#C0392B] text-white', URGENT: 'bg-[#E67E22] text-white', ROUTINE: 'bg-canvas text-slate'
+};
+
+export type ConfirmedBy = 'PATIENT' | 'RELATIVE' | 'STAFF';
+export type ProblemReason = 'ABSENT' | 'DECLINED' | 'NOT_PREPARED' | 'DIFFICULT' | 'NO_SUPPLIES' | 'OTHER';
+export type SpecimenCondition = 'GOOD' | 'HAEMOLYSED' | 'CLOTTED' | 'LIPAEMIC' | 'ICTERIC' | 'LOW_VOLUME' | 'LEAKING' | 'OTHER';
+
+export const PROBLEM_TEXT: Record<ProblemReason, string> = {
+  ABSENT: 'Patient not there', DECLINED: 'Patient declined', NOT_PREPARED: 'Not fasting or not prepared',
+  DIFFICULT: 'Could not draw enough', NO_SUPPLIES: 'No tube or supplies', OTHER: 'Other'
+};
+export const CONDITION_TEXT: Record<SpecimenCondition, string> = {
+  GOOD: 'Good', HAEMOLYSED: 'Haemolysed', CLOTTED: 'Clotted', LIPAEMIC: 'Lipaemic', ICTERIC: 'Icteric',
+  LOW_VOLUME: 'Too little', LEAKING: 'Leaking', OTHER: 'Other'
+};
+
+/** Who said the patient's name, and what else was compared with the record. */
+export interface IdentityCheck {
+  nameConfirmed: boolean;
+  confirmedBy: ConfirmedBy;
+  confirmedByName: string | null;
+  cardNumber: string | null;
+  dateOfBirth: string | null;
+}
+
+export interface CollectionProblem {
+  reason: ProblemReason;
+  note: string | null;
+  recordedByName: string | null;
+  recordedAt: string;
+}
+
+export interface WaitingSpecimen {
+  id: string;
+  patientId: string;
+  testName: string;
+  specimenType: string;
+  container: string | null;
+  collectionInstructions: string | null;
+  priority: Priority;
+  orderedAt: string;
+  orderingClinicianName: string | null;
+  clinicalIndication: string | null;
+  instructions: string | null;
+  rejectionReason: string | null;
+  rejectedAt: string | null;
+  problem: CollectionProblem | null;
+}
+
+export interface CollectedSpecimen {
+  sampleId: string;
+  orderId: string;
+  patientId: string;
+  testName: string;
+  specimenType: string;
+  barcode: string;
+  collectedAt: string;
+  collectedByName: string | null;
+  labelsPrinted: number;
+}
+
+export interface CollectionLists { waiting: WaitingSpecimen[]; collected: CollectedSpecimen[] }
+
+export interface TubeLabel {
+  sampleId: string;
+  barcode: string;
+  patientName: string;
+  dateOfBirth: string | null;
+  sex: string | null;
+  mrn: string | null;
+  testName: string;
+  specimenType: string;
+  priority: Priority;
+  collectedAt: string;
+  printNumber: number;
+}
+
+/** "Name and card, said by the patient". Null for a specimen taken before the check was recorded. */
+export function identityText(s: Sample): string | null {
+  if (!s.identityConfirmedBy) return null;
+  const checked = ['name', ...(s.identityChecks ?? '').split(',').map((c) => (c === 'CARD' ? 'card' : 'date of birth'))];
+  const by = s.identityConfirmedBy === 'PATIENT' ? 'the patient' : s.identityConfirmedByName;
+  return `Identity checked by ${checked.slice(0, -1).join(', ')} and ${checked.at(-1)}, with ${by}`;
 }
 
 export interface Sample {
@@ -58,6 +205,11 @@ export interface Sample {
   receivedByName: string | null;
   rejectionReason: string | null;
   rejectedAt: string | null;
+  identityConfirmedBy: ConfirmedBy | null;
+  identityConfirmedByName: string | null;
+  identityChecks: string | null;
+  condition: SpecimenCondition | null;
+  conditionNote: string | null;
 }
 
 export interface Result {
@@ -80,6 +232,9 @@ export interface Result {
   criticalCalledAt: string | null;
   criticalCalledTo: string | null;
   amendmentReason: string | null;
+  source: 'MANUAL' | 'ANALYSER';
+  analyserName: string | null;
+  analyserReadingId: string | null;
 }
 
 export interface LabOrder {
@@ -104,7 +259,12 @@ export interface LabOrder {
   pendingEntry: boolean;
   criticalPending: boolean;
   samples: Sample[];
+  collectionProblems: CollectionProblem[];
   results: Result[];
+  clinicalIndication: string | null;
+  instructions: string | null;
+  container: string | null;
+  collectionInstructions: string | null;
 }
 
 export interface WorklistRow {
@@ -122,13 +282,95 @@ export interface WorklistRow {
   amendment: boolean;
   criticalPending: boolean;
   releasedAt: string | null;
+  /** An analyser has sent something for the specimen. */
+  analyserSent: boolean;
+}
+
+/** A value typed in, or the analyser reading being accepted; never both. */
+/** A released result waiting for the ordering doctor's review. The values are on the consultation. */
+export interface ReviewRow {
+  id: string;
+  patientId: string;
+  encounterId: string;
+  testName: string;
+  priority: Priority;
+  releasedAt: string;
+  critical: boolean;
+  abnormal: boolean;
 }
 
 export interface ResultValue {
   analyteCode: string;
+  analyserReadingId?: string;
   numericValue?: string | null;
   textValue?: string | null;
 }
+
+/** The newest an analyser sent for one analyte: a value that can be used, or the problem with it. */
+export interface AnalyserReading {
+  id: string;
+  analyteCode: string;
+  analyserName: string;
+  sentValue: string | null;
+  sentUnit: string | null;
+  flags: string | null;
+  receivedAt: string;
+  analysedAt: string | null;
+  numericValue: number | null;
+  textValue: string | null;
+  problem: string | null;
+}
+
+export interface OrderReadings {
+  readings: AnalyserReading[];
+  unmappedCodes: string[];
+}
+
+export type AnalyserProtocol = 'HL7_V2' | 'ASTM';
+
+export interface AnalyserCode {
+  code: string;
+  testCode: string;
+  testName?: string;
+  analyteCode: string;
+  analyteName?: string | null;
+  unit: string | null;
+}
+
+export interface Analyser {
+  id: string;
+  name: string;
+  protocol: AnalyserProtocol;
+  sender: string;
+  address: string | null;
+  active: boolean;
+  version: number;
+  lastMessageAt: string | null;
+  codes: AnalyserCode[];
+}
+
+export type AnalyserRequest = Pick<Analyser, 'name' | 'protocol' | 'sender' | 'address' | 'active' | 'codes'> & { version: number | null };
+
+export type RunState = 'MATCHED' | 'QC' | 'TEST' | 'SPECIMEN_UNKNOWN' | 'SPECIMEN_AMBIGUOUS' | 'SPECIMEN_REJECTED';
+
+export interface AnalyserRun {
+  id: string;
+  analyserId: string;
+  analyserName: string;
+  receivedAt: string;
+  state: RunState;
+  specimenIds: string | null;
+  readings: Array<{ code: string; name: string | null; value: string | null; unit: string | null; flags: string | null; status: string | null }>;
+}
+
+export const RUN_STATE_TEXT: Record<RunState, string> = {
+  MATCHED: 'Matched to its specimen',
+  QC: 'Control run, not a patient',
+  TEST: 'Training or test message, not a patient',
+  SPECIMEN_UNKNOWN: 'No specimen here has that barcode',
+  SPECIMEN_AMBIGUOUS: 'Names more than one specimen',
+  SPECIMEN_REJECTED: 'That specimen was rejected'
+};
 
 export interface ClinicalOrder {
   id: string;
@@ -160,7 +402,7 @@ export function critical(flag: Flag | null | undefined): boolean {
 /** Tailwind classes for a flag; critical values are also marked in words, never by colour alone. */
 export function flagStyle(flag: Flag | null | undefined): string {
   if (critical(flag)) return 'bg-[#C0392B] text-white';
-  if (flag === 'LOW' || flag === 'HIGH') return 'bg-[#FDF2E3] text-[#8A4B00] border border-[#F0D2A8]';
+  if (flag === 'LOW' || flag === 'HIGH') return 'bg-warning-soft text-caution border border-warning/40';
   if (flag === 'NORMAL') return 'bg-canvas text-slate';
   return '';
 }

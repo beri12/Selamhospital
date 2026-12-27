@@ -36,6 +36,15 @@ public class OrderController {
                 .body(ApiResponse.ok(service.place(encounterId, request), "Order placed"));
     }
 
+    @PostMapping("/laboratory")
+    @PreAuthorize("hasAuthority('PERM_order.place')")
+    @Operation(summary = "Place several laboratory orders together, all or none")
+    public ResponseEntity<ApiResponse<List<OrderDtos.OrderResponse>>> placeLaboratory(
+            @PathVariable UUID encounterId, @Valid @RequestBody OrderDtos.LabOrdersRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(ApiResponse.ok(service.placeLaboratory(encounterId, request), "Orders placed"));
+    }
+
     @GetMapping
     @PreAuthorize("hasAnyAuthority('PERM_order.place', 'PERM_encounter.document', 'PERM_encounter.sign')")
     public ApiResponse<List<OrderDtos.OrderResponse>> list(@PathVariable UUID encounterId) {

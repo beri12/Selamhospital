@@ -83,6 +83,7 @@ services:
       PHARMACY_URI: http://pharmacy-service:8086
       BILLING_URI: http://billing-service:8087
       ADMISSION_URI: http://admission-service:8088
+      NOTIFICATION_URI: http://notification-service:8091
       MOBILE_BFF_URI: http://mobile-bff-service:8093
     ports: ["8080:8080"]
     depends_on: [redis, identity-service]
@@ -190,7 +191,12 @@ services:
       JWT_ISSUER: ${JWT_ISSUER:-http://localhost:8080}
       # Patients are checked here, as the signed-in user; their sex and age choose the reference range.
       PATIENT_SERVICE_URL: http://patient-service:8082
-    ports: ["8085:8085"]
+      # Analysers connect here, HL7 v2 and ASTM. Neither protocol encrypts or signs in: on a hospital's
+      # server, publish these ports on the laboratory's own network only. Behind Docker the service sees
+      # Docker's address, not the analyser's, so register analysers without an IP address.
+      LAB_ANALYSER_HL7_PORT: 2575
+      LAB_ANALYSER_ASTM_PORT: 6000
+    ports: ["8085:8085", "127.0.0.1:2575:2575", "127.0.0.1:6000:6000"]
     depends_on:
       postgres: { condition: service_healthy }
       kafka: { condition: service_started }
@@ -280,6 +286,21 @@ services:
       JWT_ISSUER: ${JWT_ISSUER:-http://localhost:8080}
       PATIENT_SERVICE_URL: http://patient-service:8082
     ports: ["8088:8088"]
+    depends_on:
+      postgres: { condition: service_healthy }
+      kafka: { condition: service_started }
+
+  notification-service:
+    build: { context: ../backend, dockerfile: notification-service/Dockerfile }
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/notification_db
+      DB_USER: ${POSTGRES_USER:-selam}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-change_me_locally}
+      KAFKA_BOOTSTRAP: kafka:9092
+      JWT_JWK_SET_URI: http://identity-service:8081/.well-known/jwks.json
+      JWT_ISSUER: ${JWT_ISSUER:-http://localhost:8080}
+      PATIENT_SERVICE_URL: http://patient-service:8082
+    ports: ["8091:8091"]
     depends_on:
       postgres: { condition: service_healthy }
       kafka: { condition: service_started }

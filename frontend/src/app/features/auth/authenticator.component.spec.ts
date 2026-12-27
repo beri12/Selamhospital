@@ -71,6 +71,6 @@ describe('AuthenticatorComponent', () => {
       mfaEnrolmentOnly: false, mfaEnrolBy: null }));
     expect(auth.currentUser()!.mfaEnrolmentOnly).toBe(false);
     expect(auth.hasPermission('triage.record')).toBe(true);
-    expect(navigate).toHaveBeenCalledWith('/queue');
+    expect(navigate).toHaveBeenCalledWith('/home');
   });
 });

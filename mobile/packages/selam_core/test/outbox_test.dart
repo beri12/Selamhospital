@@ -57,6 +57,35 @@ void main() {
     await outbox.dispose();
   });
 
+  test('an entry goes only while the person who recorded it is signed in', () async {
+    String? me = 'almaz';
+    final List<String> sent = <String>[];
+    final Outbox outbox = Outbox(
+      store: store,
+      currentUser: () async => me,
+      sender: (OutboxEntry e) async {
+        sent.add('${e.path} as $me');
+        return OutboxResult.accepted;
+      },
+    );
+    Future<void> dose(String path) =>
+        outbox.enqueue(method: 'POST', path: path, body: <String, dynamic>{}, idempotencyKey: path);
+
+    // Almaz's session ends with a dose still on the phone; Hana signs in.
+    await dose('/almaz');
+    me = 'hana';
+    await dose('/hana');
+    await outbox.drain();
+    expect(sent, <String>['/hana as hana']);
+    expect(OutboxEntry.fromJson(store.entries.single.toJson()).recordedBy, 'almaz');
+
+    me = 'almaz';
+    await outbox.drain();
+    expect(sent, <String>['/hana as hana', '/almaz as almaz']);
+    expect(store.entries, isEmpty);
+    await outbox.dispose();
+  });
+
   test('the queue stops at the first entry it cannot send, so causal order holds', () async {
     final List<String> sent = <String>[];
     final Outbox outbox = Outbox(

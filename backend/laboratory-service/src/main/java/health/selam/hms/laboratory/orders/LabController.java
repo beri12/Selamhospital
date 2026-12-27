@@ -1,11 +1,13 @@
 package health.selam.hms.laboratory.orders;
 
 import health.selam.hms.common.api.ApiResponse;
+import health.selam.hms.laboratory.analysers.AnalyserDtos.OrderReadings;
 import health.selam.hms.laboratory.orders.LabDtos.CriticalCallRequest;
 import health.selam.hms.laboratory.orders.LabDtos.EnterResultsRequest;
 import health.selam.hms.laboratory.orders.LabDtos.OrderView;
 import health.selam.hms.laboratory.orders.LabDtos.ReceiveRequest;
 import health.selam.hms.laboratory.orders.LabDtos.RejectRequest;
+import health.selam.hms.laboratory.orders.LabDtos.ReviewRow;
 import health.selam.hms.laboratory.orders.LabDtos.WorklistRow;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -51,22 +53,29 @@ public class LabController {
         return ApiResponse.ok(service.list(encounterId, patientId));
     }
 
+    /** Released results of the caller's own orders that no doctor has reviewed since, most urgent first. */
+    @GetMapping("/orders/to-review")
+    @PreAuthorize("hasAuthority('PERM_order.place')")
+    public ApiResponse<List<ReviewRow>> toReview() {
+        return ApiResponse.ok(service.toReview());
+    }
+
     @GetMapping("/orders/{id}")
     @PreAuthorize(READ)
     public ApiResponse<OrderView> get(@PathVariable UUID id) {
         return ApiResponse.ok(service.get(id));
     }
 
-    @PostMapping("/orders/{id}/collect")
-    @PreAuthorize("hasAuthority('PERM_lab.collect')")
-    public ApiResponse<OrderView> collect(@PathVariable UUID id) {
-        return ApiResponse.ok(service.collect(id), "Specimen collected");
+    @GetMapping("/orders/{id}/analyser-readings")
+    @PreAuthorize(PROCESS)
+    public ApiResponse<OrderReadings> analyserReadings(@PathVariable UUID id) {
+        return ApiResponse.ok(service.analyserReadings(id));
     }
 
     @PostMapping("/specimens/receive")
     @PreAuthorize(PROCESS)
     public ApiResponse<OrderView> receive(@Valid @RequestBody ReceiveRequest request) {
-        return ApiResponse.ok(service.receiveSpecimen(request.barcode()), "Specimen received");
+        return ApiResponse.ok(service.receiveSpecimen(request), "Specimen received");
     }
 
     @PostMapping("/orders/{id}/reject-specimen")

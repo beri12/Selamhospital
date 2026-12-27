@@ -11,10 +11,11 @@ import 'witness_sheet.dart';
 /// One patient's ward chart: observations, and the medication administration
 /// record for this stay.
 class ChartScreen extends StatefulWidget {
-  const ChartScreen({required this.patientId, required this.summary, super.key});
+  const ChartScreen({required this.patientId, required this.summary, this.actions, super.key});
 
   final String patientId;
   final PatientSummary? summary;
+  final List<Widget> Function(BuildContext context, String patientId, PatientSummary? summary)? actions;
 
   @override
   State<ChartScreen> createState() => _ChartScreenState();
@@ -177,6 +178,7 @@ class _ChartScreenState extends State<ChartScreen> {
       child: Scaffold(
         appBar: AppBar(
           title: Text(name),
+          actions: widget.actions?.call(context, widget.patientId, widget.summary),
           bottom: const TabBar(tabs: <Tab>[Tab(text: 'Observations'), Tab(text: 'Medicines')]),
         ),
         body: Column(
