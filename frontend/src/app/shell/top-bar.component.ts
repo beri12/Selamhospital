@@ -11,7 +11,7 @@ import { TONES } from '../shared/components/tones';
 import { GlobalSearchComponent } from './global-search.component';
 import { PopoverDirective } from './popover.directive';
 
-interface Create { label: string; icon: IconName; path: string; permission?: string; roles?: string[]; }
+interface Create { label: string; icon: IconName; path: string; permission?: string; roles?: string[]; everyone?: boolean; }
 
 /** What can be started from anywhere, each with the permission its screen asks for. */
 const CREATE: Create[] = [
@@ -21,6 +21,8 @@ const CREATE: Create[] = [
   { label: 'Add a walk-in', icon: 'queue', path: '/queue', permission: 'queue.manage' },
   { label: 'Open a bill', icon: 'wallet', path: '/billing', permission: 'billing.invoice' },
   { label: 'Receive stock', icon: 'box', path: '/pharmacy/stock', permission: 'stock.manage' },
+  { label: 'Write a message', icon: 'message', path: '/messages', everyone: true },
+  { label: 'Give a task', icon: 'tasks', path: '/tasks', everyone: true },
   { label: 'Set up a clinic session', icon: 'clock', path: '/clinic-sessions', permission: 'schedule.manage' },
   { label: 'Propose a price', icon: 'tag', path: '/catalogue', permission: 'tariff.manage' }
 ];
@@ -60,7 +62,7 @@ const CREATE: Create[] = [
           @if (creating()) {
             <div class="absolute right-0 top-full mt-2 z-40 w-60 bg-white border border-line rounded-card shadow-pop p-1.5 flex flex-col">
               @for (c of creates(); track c.label) {
-                <a [routerLink]="c.path" (click)="create.close()"
+                <a [routerLink]="c.path" [queryParams]="c.everyone ? { new: 1 } : null" (click)="create.close()"
                    class="min-h-[40px] px-3 rounded-control flex items-center gap-3 text-[13px] font-medium text-ink no-underline hover:bg-brand-soft">
                   <selam-icon [name]="c.icon" [size]="17" class="text-brand" /> {{ c.label }}
                 </a>
@@ -69,6 +71,14 @@ const CREATE: Create[] = [
           }
         </div>
       }
+
+      <a routerLink="/messages" [attr.aria-label]="work.unreadMessages() ? 'Messages, ' + work.unreadMessages() + ' unread' : 'Messages'"
+         class="relative w-10 h-10 rounded-full text-slate hidden sm:flex items-center justify-center hover:bg-brand-soft">
+        <selam-icon name="message" [size]="20" />
+        @if (work.unreadMessages(); as n) {
+          <span class="absolute top-0 right-0 min-w-[18px] h-[18px] px-1 rounded-full bg-brand text-white text-[10.5px] font-bold tabular-nums flex items-center justify-center ring-2 ring-white">{{ n > 99 ? '99+' : n }}</span>
+        }
+      </a>
 
       <div [(selamPopover)]="reading" #bell="popover">
         <button type="button" (click)="toggleBell(bell)" [attr.aria-expanded]="reading()"
@@ -85,7 +95,7 @@ const CREATE: Create[] = [
             <ul class="max-h-[420px] overflow-y-auto pb-2">
               @for (n of work.notifications().slice(0, 30); track n.id) {
                 <li>
-                  <a [routerLink]="n.path" (click)="bell.close()" class="px-4 py-2.5 flex items-start gap-3 no-underline text-ink hover:bg-canvas">
+                  <a [routerLink]="n.path" [queryParams]="n.params" (click)="bell.close()" class="px-4 py-2.5 flex items-start gap-3 no-underline text-ink hover:bg-canvas">
                     <span class="w-8 h-8 rounded-lg flex items-center justify-center shrink-0" [class]="tone(n)"><selam-icon [name]="n.icon" [size]="16" /></span>
                     <span class="flex flex-col gap-0.5 min-w-0">
                       <span class="text-[12.5px] leading-snug">{{ n.text }}</span>
@@ -151,7 +161,7 @@ export class TopBarComponent {
   readonly profile = signal(false);
 
   readonly user = computed(() => this.auth.currentUser()!);
-  readonly creates = computed(() => CREATE.filter((c) =>
+  readonly creates = computed(() => CREATE.filter((c) => c.everyone ||
     (c.permission && this.auth.hasPermission(c.permission)) || (c.roles && this.auth.hasRole(...c.roles))));
   readonly initialsOf = computed(() => initials(this.user().fullName));
   readonly job = computed(() => (this.user().roles.length ? roleName(this.user().roles[0]) : ''));

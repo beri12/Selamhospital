@@ -80,6 +80,10 @@ spring:
           uri: ${INSURANCE_URI:http://localhost:8089}
           predicates:
             - Path=/api/v1/insurance/**
+        - id: notification
+          uri: ${NOTIFICATION_URI:http://localhost:8091}
+          predicates:
+            - Path=/api/v1/messages/**,/api/v1/tasks/**,/api/v1/colleagues/**
         - id: mobile-bff
           uri: ${MOBILE_BFF_URI:http://localhost:8093}
           predicates:

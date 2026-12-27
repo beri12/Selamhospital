@@ -1,4 +1,4 @@
-import { Injectable, Signal, computed, effect, inject, signal, untracked } from '@angular/core';
+import { DestroyRef, Injectable, Signal, computed, effect, inject, signal, untracked } from '@angular/core';
 import { Observable, catchError, forkJoin, map, of, switchMap } from 'rxjs';
 import { AdmissionRequest, Ward } from '../../features/admission/admission.models';
 import { AdmissionService } from '../../features/admission/admission.service';
@@ -7,6 +7,8 @@ import { Appointment, Board, PatientSummary, Ticket, words } from '../../feature
 import { AppointmentService } from '../../features/appointments/appointment.service';
 import { InvoiceSummary } from '../../features/billing/billing.models';
 import { BillingService } from '../../features/billing/billing.service';
+import { Conversation, Task, overdue, titleOf } from '../../features/collaboration/collaboration.models';
+import { CollaborationService } from '../../features/collaboration/collaboration.service';
 import { RecentConsultation } from '../../features/clinical/consultation.models';
 import { ConsultationService } from '../../features/clinical/consultation.service';
 import { ReviewRow, Stage as LabStage, WorklistRow as LabRow } from '../../features/laboratory/laboratory.models';
@@ -101,6 +103,7 @@ export class WorkService {
   private readonly nursingApi = inject(NursingService);
   private readonly accessApi = inject(CareAccessService);
   private readonly organizationApi = inject(OrganizationService);
+  private readonly collaborationApi = inject(CollaborationService);
 
   private readonly names = signal<Map<string, PatientSummary>>(new Map());
   /** Goes up when the person or the facility changes, so a late answer for the previous one is dropped. */
@@ -155,7 +158,15 @@ export class WorkService {
   readonly tariffs = new Source<Tariff[]>(
     computed(() => this.can('billing.approve')), () => this.organizationApi.tariffs({ status: 'DRAFT' }));
 
+  /** Everyone on the staff has messages and tasks; the service refuses patient accounts. */
+  readonly conversations = new Source<Conversation[]>(computed(() => true), () => this.collaborationApi.conversations());
+  /** Open tasks: mine, and those waiting for someone in my role to take. */
+  readonly tasks = new Source<{ mine: Task[]; team: Task[] }>(computed(() => true),
+    () => forkJoin({ mine: this.collaborationApi.tasks('mine'), team: this.collaborationApi.tasks('team') }),
+    (t) => (this.can('patient.read') ? [...t.mine, ...t.team].flatMap((x) => (x.patientId ? [x.patientId] : [])) : []));
+
   private readonly sources: Array<Source<any>> = [
+    this.conversations, this.tasks,
     this.appointments, this.yesterday, this.boards, this.consultations, this.labReview, this.lab, this.imaging,
     this.prescriptions, this.stock, this.invoices, this.wards, this.bedRequests, this.inpatients, this.grants, this.tariffs
   ];
@@ -196,6 +207,8 @@ export class WorkService {
     return alerts.sort((a, b) => Number(b.level === 'High') - Number(a.level === 'High'));
   });
 
+  readonly unreadMessages = computed(() => (this.conversations.value() ?? []).reduce((n, c) => n + c.unread, 0));
+
   readonly followUps = computed(() => (this.appointments.value() ?? []).filter((a) => a.type === 'FOLLOW_UP' && !gone(a)));
 
   readonly reminders = computed<Reminder[]>(() => {
@@ -205,6 +218,9 @@ export class WorkService {
     };
     const lab = (stage: LabStage) => this.lab.value()?.find((s) => s.stage === stage)?.rows.length ?? 0;
     const scan = (stage: ImagingStage) => this.imaging.value()?.find((s) => s.stage === stage)?.rows.length ?? 0;
+    const tasks = this.tasks.value();
+    const late = [...(tasks?.mine ?? []), ...(tasks?.team ?? [])].filter((t) => overdue(t, Date.now())).length;
+    add('late', late, 'alert', 'danger', 'task overdue', 'tasks overdue', 'Open', '/tasks');
     add('review', this.labReview.value()?.length ?? 0, 'flask', 'brand', 'lab result to review', 'lab results to review', 'Review', '/consultations');
     add('sign', (this.consultations.value() ?? []).filter((c) => c.status === 'IN_PROGRESS').length, 'file', 'warning',
       'consultation to sign', 'consultations to sign', 'Sign', '/consultations');
@@ -283,6 +299,31 @@ export class WorkService {
         text: `${g.userName ?? 'Someone'} used emergency access to a record.`
       });
     }
+    const me = this.auth.currentUser()?.userId;
+    for (const c of this.conversations.value() ?? []) {
+      if (!c.unread) continue;
+      // Who wrote, never what: the bell is open on shared screens.
+      const from = c.direct ? `from ${titleOf(c, me)}` : `in "${c.subject}"`;
+      out.push({
+        id: `message-${c.id}-${c.lastMessage.seq}`, icon: 'message', tone: 'brand', at: c.lastMessageAt, path: '/messages', params: { c: c.id },
+        text: `${c.unread === 1 ? 'New message' : c.unread + ' new messages'} ${from}.`
+      });
+    }
+    for (const t of this.tasks.value()?.mine ?? []) {
+      if (t.createdBy === me && !overdue(t, Date.now())) continue;
+      const late = overdue(t, Date.now());
+      out.push({
+        id: `task-${t.id}-${late}`, icon: 'tasks', tone: late ? 'danger' : t.priority === 'URGENT' ? 'warning' : 'teal', at: late ? t.dueAt! : t.createdAt,
+        path: '/tasks', text: late ? `Your task "${t.title}" is overdue.` : `${t.createdByName} gave you a task: ${t.title}.`
+      });
+    }
+    for (const t of this.tasks.value()?.team ?? []) {
+      const late = overdue(t, Date.now());
+      out.push({
+        id: `task-${t.id}-${late}`, icon: 'tasks', tone: late ? 'danger' : t.priority === 'URGENT' ? 'warning' : 'teal', at: late ? t.dueAt! : t.createdAt,
+        path: '/tasks', params: { view: 'team' }, text: `Waiting for your role${late ? ', overdue' : ''}: ${t.title}.`
+      });
+    }
     return out.sort((a, b) => Number(b.tone === 'danger') - Number(a.tone === 'danger') || b.at.localeCompare(a.at));
   });
 
@@ -303,6 +344,11 @@ export class WorkService {
         if (signedIn) this.refresh();
       });
     });
+    // Messages should arrive without a click, wherever the person is working.
+    const timer = setInterval(() => {
+      if (key() && !document.hidden) this.loadAll([this.conversations, this.tasks]);
+    }, 20_000);
+    inject(DestroyRef).onDestroy(() => clearInterval(timer));
   }
 
   /** A load whose screen shows its own failure. */
@@ -322,8 +368,22 @@ export class WorkService {
     const user = this.auth.currentUser();
     if (!user?.facilityId || user.mfaEnrolmentOnly) return;
     this.loadedAt = Date.now();
+    this.loadAll(this.sources);
+  }
+
+  refreshMessages(): void {
+    this.loadAll([this.conversations]);
+  }
+
+  refreshTasks(): void {
+    this.loadAll([this.tasks]);
+  }
+
+  private loadAll(sources: Array<Source<any>>): void {
+    const user = this.auth.currentUser();
+    if (!user?.facilityId || user.mfaEnrolmentOnly) return;
     const generation = this.generation;
-    for (const source of this.sources) {
+    for (const source of sources) {
       if (!source.on()) continue;
       this.quiet.run(source.load()).subscribe({
         next: (value) => {
@@ -375,6 +435,8 @@ export class WorkService {
   /** Waiting work per module, for the sidebar. */
   counter(path: string): number {
     switch (path) {
+      case '/messages': return this.unreadMessages();
+      case '/tasks': return (this.tasks.value()?.mine.length ?? 0) + (this.tasks.value()?.team.length ?? 0);
       case '/queue': return this.waiting().length;
       case '/consultations': return (this.labReview.value()?.length ?? 0)
         + (this.consultations.value() ?? []).filter((c) => c.status === 'IN_PROGRESS').length;

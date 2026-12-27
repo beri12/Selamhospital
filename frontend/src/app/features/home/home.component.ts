@@ -273,7 +273,7 @@ interface Chart { title: string; path: string; slices: Slice[]; empty: string; l
           <ul class="flex flex-col gap-0.5">
             @for (n of work.notifications().slice(0, 5); track n.id) {
               <li>
-                <a [routerLink]="n.path" class="-mx-1.5 px-1.5 py-2 rounded-control flex items-start gap-2.5 no-underline text-ink hover:bg-canvas">
+                <a [routerLink]="n.path" [queryParams]="n.params" class="-mx-1.5 px-1.5 py-2 rounded-control flex items-start gap-2.5 no-underline text-ink hover:bg-canvas">
                   <span class="w-8 h-8 rounded-lg flex items-center justify-center shrink-0" [class]="tones[n.tone]"><selam-icon [name]="n.icon" [size]="16" /></span>
                   <span class="flex flex-col min-w-0"><span class="text-[12px] leading-snug">{{ n.text }}</span><span class="text-[11px] text-mute">{{ since(n.at) }}</span></span>
                 </a>

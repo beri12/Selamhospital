@@ -26,7 +26,7 @@ selam-hms/
     billing-service/  Service catalogue, invoices, payments, ledger
     admission-service/ Admissions, beds, transfers, discharge
     insurance-service/ Payers, eligibility, preauthorisation, claims
-    notification-service/ SMS, email, push, templates
+    notification-service/ Staff messages and tasks (SMS, email and push: tables only)
     integration-service/ HL7, FHIR, DICOM, payment and analyser adapters
     analytics-service/ Read models and reporting endpoints
     audit-service/    Append only audit trail
@@ -78,6 +78,7 @@ Default local ports
 | Pharmacy | 8086 |
 | Billing | 8087 |
 | Admission | 8088 |
+| Messages and tasks (notification) | 8091 |
 | Mobile BFF | 8093 |
 | AI service | 8000 |
 | PostgreSQL | 5432 |
@@ -116,13 +117,14 @@ Measured on 20 December 2026; see `docs/assessment/2026-12-architecture-assessme
   (`docs/appointments.md`), triage and consultation (`docs/triage.md`,
   `docs/consultation.md`), laboratory (`docs/laboratory.md`), pharmacy
   (`docs/pharmacy.md`), billing and the cashier (`docs/billing.md`), admission,
-  wards and beds to discharge (`docs/admission.md`), ward observations and
+  wards and beds to discharge (`docs/admission.md`), staff messages and
+  tasks (`docs/messages-tasks.md`), ward observations and
   the medication administration record (`docs/nursing.md`), gateway
   routing and edge security.
 - Tested in a browser against the whole stack: the brief's workflows 1, 2, 3,
   4, 5, 6, 7 and 13 (`docs/e2e-tests.md`), workflow 3 with payment before
   dispensing and a supervisor's deferral.
-- Schema only: insurance, notification.
+- Schema only: insurance.
 - Every data-owning service starts against PostgreSQL and applies its migrations
   (`mvn verify` runs this check).
 - Mobile: every package analyzes clean and its tests pass on Flutter 3.50. The

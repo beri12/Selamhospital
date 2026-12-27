@@ -52,6 +52,10 @@ const CARD_PRINTERS = ['RECEPTIONIST', 'MEDICAL_RECORDS', 'HOSPITAL_ADMIN'];
               </dd>
             }
           </dl>
+          <div class="flex flex-wrap gap-2">
+            <a routerLink="/messages" [queryParams]="{ new: 1, patientId: p.id }" class="min-h-[34px] px-3 inline-flex items-center rounded-field border border-line text-xs font-semibold">Message a colleague</a>
+            <a routerLink="/tasks" [queryParams]="{ new: 1, patientId: p.id }" class="min-h-[34px] px-3 inline-flex items-center rounded-field border border-line text-xs font-semibold">Give a task</a>
+          </div>
 
           @if (canSeeAppointments) {
             <div class="border-t border-line pt-4 flex flex-col gap-2">

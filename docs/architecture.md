@@ -37,7 +37,7 @@
 | theatre | surgery requests, schedules, checklists, records | SurgeryScheduled, SurgeryCompleted |
 | hr | employees, contracts, shifts, attendance, payroll | ShiftPublished |
 | telemedicine | sessions, participants, consents | SessionStarted, SessionEnded |
-| notification | templates, requests, deliveries, preferences | NotificationDelivered, NotificationFailed |
+| notification | staff conversations and tasks (built); templates, requests, deliveries, preferences | NotificationDelivered, NotificationFailed |
 | integration | adapters for HL7, FHIR, DICOM, payers, payment, SMS | DeviceResultReceived |
 | ai | requests, outputs, model versions, feedback | AiDraftProduced |
 | analytics | read models, materialised views, exports | none |

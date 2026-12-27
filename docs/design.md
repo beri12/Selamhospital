@@ -61,7 +61,7 @@ and in view, and otherwise when someone moves between screens, because each load
 - At 1400 px and wider the calendar, the day's schedule and the latest notices form a right column;
   below that they follow the other panels.
 
-The reference also shows an AI assistant, messages, tasks, treatment plans, telemedicine and
+The reference also shows an AI assistant, treatment plans, telemedicine and
 analytics. Selam has no service behind these yet, so they are not in the menu.
 
 ![Dashboard of a doctor](screenshots/web-home.png)

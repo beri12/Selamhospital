@@ -8,7 +8,7 @@ PowerShell; the same script runs in PowerShell 7 on macOS and Linux.
 Checked on 21 December 2026, on Linux with PowerShell 7.7 and PostgreSQL 16
 standing in for a Windows machine. That run:
 - created and migrated all ten databases (43 migrations);
-- started all eleven services;
+- started all twelve services;
 - passed all ten browser workflows and both mobile contract tests;
 - after a stop and start, still had the same data and sign-ins.
 
@@ -79,7 +79,7 @@ cd backend; .\mvnw.cmd -B verify; cd ..
 
 The design gives every service a database of its own. The services never
 share one, so a single database such as `Selamhospital` is not used: leave it
-as it is. The script creates the eleven service databases next to it:
+as it is. The script creates the twelve service databases next to it:
 
 | Service | Database |
 | --- | --- |
@@ -93,6 +93,7 @@ as it is. The script creates the eleven service databases next to it:
 | pharmacy | `pharmacy_db` |
 | billing | `billing_db` |
 | admission | `admission_db` |
+| notification (messages and tasks) | `notification_db` |
 | audit | `audit_db` |
 
 ```powershell
@@ -341,6 +342,6 @@ git push origin main
 - The Docker Compose route (`infra/docker-compose.yml`) is a different way to
   run the same services. Its images now build, but it has not been run end to
   end.
-- The mobile backend-for-frontend, insurance and notification services are
+- The mobile backend-for-frontend and insurance services are
   not started: the applications above do not call them.
 - The AI service is not started.

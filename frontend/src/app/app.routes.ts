@@ -15,6 +15,16 @@ export const routes: Routes = [
     loadComponent: () => import('./features/home/home.component').then((m) => m.HomeComponent)
   },
   {
+    path: 'messages',
+    canActivate: [roleGuard()],
+    loadComponent: () => import('./features/collaboration/messages.component').then((m) => m.MessagesComponent)
+  },
+  {
+    path: 'tasks',
+    canActivate: [roleGuard()],
+    loadComponent: () => import('./features/collaboration/tasks.component').then((m) => m.TasksComponent)
+  },
+  {
     path: 'reception',
     canActivate: [roleGuard('RECEPTIONIST', 'HOSPITAL_ADMIN', 'BRANCH_ADMIN', 'ORG_ADMIN', 'SUPER_ADMIN')],
     loadComponent: () =>

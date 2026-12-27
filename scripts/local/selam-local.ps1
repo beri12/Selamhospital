@@ -65,11 +65,11 @@ $OnWindows = ($PSVersionTable.PSEdition -eq 'Desktop') -or $IsWindows
 $Kafka = 'localhost:59092'
 $Redis = 56379
 $Databases = 'identity_db', 'organization_db', 'patient_db', 'appointment_db', 'clinical_db',
-             'laboratory_db', 'radiology_db', 'pharmacy_db', 'billing_db', 'admission_db', 'audit_db'
+             'laboratory_db', 'radiology_db', 'pharmacy_db', 'billing_db', 'admission_db', 'notification_db', 'audit_db'
 # Start order: identity first (it signs the tokens), the gateway last.
 $Services = 'identity-service', 'organization-service', 'patient-service', 'appointment-service',
             'clinical-service', 'laboratory-service', 'radiology-service', 'pharmacy-service', 'billing-service',
-            'admission-service', 'audit-service', 'gateway'
+            'admission-service', 'notification-service', 'audit-service', 'gateway'
 
 function Jar($name) { Join-Path (Join-Path (Join-Path $Root 'backend') $name) "target/$name-1.0.0-SNAPSHOT.jar" }
 
@@ -217,7 +217,7 @@ function Up {
     $db = { param($name) @{ DB_URL = "$jdbc/$name"; DB_USER = $PgUser; DB_PASSWORD = $password } }
     $common = @{ KAFKA_BOOTSTRAP = $Kafka; JWT_ISSUER = 'http://localhost:8081'
                  JWT_JWK_SET_URI = 'http://localhost:8081/.well-known/jwks.json'; PATIENT_SERVICE_URL = 'http://localhost:8082'
-                 # Ten services at Hikari's default of 10 connections would pass PostgreSQL's default
+                 # A dozen services at Hikari's default of 10 connections would pass PostgreSQL's default
                  # max_connections of 100; five each leaves room for pgAdmin.
                  SPRING_DATASOURCE_HIKARI_MAXIMUMPOOLSIZE = '5' }
     function With($a, $b) { $m = @{}; foreach ($h in $a, $b) { foreach ($k in $h.Keys) { $m[$k] = $h[$k] } }; $m }
@@ -231,7 +231,7 @@ function Up {
         ORGANIZATION_DB_URL = "$jdbc/organization_db"; ORGANIZATION_DB_USER = $PgUser; ORGANIZATION_DB_PASSWORD = $password })
     Start-Service-Jar 'patient-service' (With $common @{
         PATIENT_DB_URL = "$jdbc/patient_db"; PATIENT_DB_USER = $PgUser; PATIENT_DB_PASSWORD = $password })
-    foreach ($s in 'appointment', 'clinical', 'pharmacy', 'billing', 'admission', 'audit') {
+    foreach ($s in 'appointment', 'clinical', 'pharmacy', 'billing', 'admission', 'notification', 'audit') {
         Start-Service-Jar "$s-service" (With (& $db "${s}_db") $common)
     }
     $analyserVars = if ($Analysers) {

@@ -20,10 +20,12 @@ export type IconName =
   'home' | 'users' | 'calendar' | 'queue' | 'flask' | 'scan' | 'pill' | 'box' | 'bed' | 'heart' | 'wallet'
   | 'building' | 'clock' | 'tag' | 'shield' | 'file' | 'user-plus' | 'settings' | 'search' | 'plus' | 'bell' | 'menu'
   | 'panel' | 'chevron-down' | 'chevron-left' | 'chevron-right' | 'arrow-right' | 'alert' | 'check' | 'logout' | 'pin'
-  | 'phone' | 'user' | 'close';
+  | 'message' | 'tasks' | 'phone' | 'user' | 'close';
 
 export const NAV: NavItem[] = [
   { path: '/home', label: 'Dashboard', description: 'Your day and your work', icon: 'home', everyone: true },
+  { path: '/messages', label: 'Messages', description: 'Write to colleagues', icon: 'message', everyone: true },
+  { path: '/tasks', label: 'Tasks', description: 'Work given to you, your role or by you', icon: 'tasks', everyone: true },
   { path: '/patients', label: 'Patients', description: 'Find a patient and open the record', icon: 'users',
     permissions: ['patient.read'] },
   { path: '/reception', label: 'Registration', description: 'Register a new patient', icon: 'user-plus',
@@ -108,6 +110,8 @@ export const ICONS: Record<IconName, string> = {
   check: 'M20 6 9 17l-5-5',
   logout: 'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9',
   pin: 'M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0M12 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6',
+  message: 'M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2zM8 8h8M8 12h5',
+  tasks: 'm3 17 2 2 4-4M3 7l2 2 4-4M13 6h8M13 12h8M13 18h8',
   phone: 'M22 16.92v3a2 2 0 0 1-2.18 2 19.8 19.8 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.12 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92',
   user: 'M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8',
   close: 'M18 6 6 18M6 6l12 12'

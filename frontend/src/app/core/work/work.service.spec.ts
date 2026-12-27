@@ -42,7 +42,7 @@ describe('WorkService', () => {
     const asked = backend.match(() => true);
     const urls = asked.map((r) => r.request.url).sort();
     expect(urls).toEqual(['/api/v1/appointments/mine', '/api/v1/appointments/mine', '/api/v1/clinics', '/api/v1/encounters/mine',
-      '/api/v1/lab/orders/to-review', '/api/v1/nursing/inpatients']);
+      '/api/v1/lab/orders/to-review', '/api/v1/messages/conversations', '/api/v1/nursing/inpatients', '/api/v1/tasks', '/api/v1/tasks']);
 
     const of = (url: string) => asked.find((r) => r.request.url === url)!;
     of('/api/v1/encounters/mine').flush(data([
@@ -80,6 +80,23 @@ describe('WorkService', () => {
     expect(notices.current()).toEqual([]);
   });
 
+  it('says who wrote and what is overdue, and never shows what a message says', () => {
+    const { work, backend } = setUp([]);
+    backend.expectOne('/api/v1/messages/conversations').flush(data([
+      { id: 'c1', subject: null, direct: true, unread: 2, lastMessageAt: '2027-01-04T06:00:00Z',
+        lastMessage: { seq: 7, body: 'HIV result is back' }, participants: [{ id: 'u1', fullName: 'Me' }, { id: 'u2', fullName: 'Hanna Girma' }] },
+      { id: 'c2', subject: 'Rota', direct: false, unread: 0, lastMessageAt: '2027-01-03T06:00:00Z', lastMessage: { seq: 1, body: 'x' }, participants: [] }]));
+    const task = (id: string, extra: object) => ({ id, title: id, priority: 'ROUTINE', status: 'OPEN', createdBy: 'u2', createdByName: 'Hanna Girma', createdAt: '2027-01-04T06:00:00Z', dueAt: null, patientId: null, ...extra });
+    backend.expectOne((r) => r.params.get('view') === 'mine').flush(data([task('Late', { dueAt: '2020-01-01T00:00:00Z' }), task('Own', { createdBy: 'u1' })]));
+    backend.expectOne((r) => r.params.get('view') === 'team').flush(data([task('Shared', {})]));
+
+    expect(work.unreadMessages()).toBe(2);
+    expect(work.counter('/tasks')).toBe(3);
+    expect(work.notifications().map((n) => n.text)).toEqual(['Your task "Late" is overdue.', '2 new messages from Hanna Girma.', 'Waiting for your role: Shared.']);
+    expect(work.notifications()[1].params).toEqual({ c: 'c1' });
+    expect(work.reminders().map((r) => r.text)).toEqual(['1 task overdue']);
+  });
+
   it('drops an answer that arrives after the person signed out', () => {
     const { work, user, backend } = setUp(['pharmacy.dispense']);
     const late = backend.expectOne((r) => r.url === '/api/v1/pharmacy/prescriptions');
@@ -91,6 +108,8 @@ describe('WorkService', () => {
 
   it('asks nothing for someone who may only set up an authenticator', () => {
     const { user, backend } = setUp([]);
+    // What the previous, fully signed-in person asked for.
+    backend.match(() => true);
     user.set({ userId: 'u2', facilityId: 'bole', roles: [], permissions: ['pharmacy.dispense'], mfaEnrolmentOnly: true });
     TestBed.tick();
     backend.expectNone(() => true);
@@ -102,7 +121,7 @@ describe('NAV', () => {
     NAV.filter((n) => opens(n, { hasRole: () => false, hasPermission: (p) => permissions.includes(p) })).map((n) => n.path);
 
   it('shows only the modules the permissions open', () => {
-    expect(seen(['pharmacy.dispense'])).toEqual(['/home', '/pharmacy', '/account/authenticator']);
-    expect(seen(DOCTOR)).toEqual(['/home', '/queue', '/consultations', '/account/authenticator']);
+    expect(seen(['pharmacy.dispense'])).toEqual(['/home', '/messages', '/tasks', '/pharmacy', '/account/authenticator']);
+    expect(seen(DOCTOR)).toEqual(['/home', '/messages', '/tasks', '/queue', '/consultations', '/account/authenticator']);
   });
 });

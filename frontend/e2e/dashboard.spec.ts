@@ -46,7 +46,10 @@ test('the doctor sees today, finds a patient and opens the record; other roles s
   for (const hidden of ['Staff', 'Prescriptions', 'Billing', 'Registration']) {
     await expect(modules.getByRole('link', { name: hidden })).toHaveCount(0);
   }
-  await expect(doctor.getByRole('button', { name: 'Create' })).toHaveCount(0);
+  await doctor.getByRole('button', { name: 'Create' }).click();
+  await expect(doctor.getByRole('link', { name: 'Give a task' })).toBeVisible();
+  await expect(doctor.getByRole('link', { name: 'Register a patient' })).toHaveCount(0);
+  await doctor.keyboard.press('Escape');
   await doctor.getByRole('button', { name: /^Notifications/ }).click();
   await expect(doctor.getByRole('heading', { name: 'Notifications' })).toBeVisible();
   await doctor.keyboard.press('Escape');
