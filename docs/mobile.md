@@ -79,12 +79,15 @@ cannot read the ward, rather than shown an empty one. It queues nothing.
 ## The staff application
 
 `selam_staff` shows an area to people holding one of its permissions
-(`lib/sections.dart`), and opens on the first one they hold. Up to four areas
-sit in the bottom bar; the rest are under More. The services check every call
+(`lib/sections.dart`), and opens on the first one they hold. Up to five areas
+sit in the bottom bar, or four and the rest under More. Messages and Tasks are
+always on the bar, with a count of what waits. The services check every call
 again.
 
 | Area | Permission | On the phone | At the workstation |
 | --- | --- | --- | --- |
+| Messages | every member of staff | read, write, start a conversation or a group, name a patient | |
+| Tasks | every member of staff | give, take, finish, hand over, cancel, see the history | |
 | Ward | `medication.administer` | the whole nurse application | |
 | Inpatients | `encounter.document` or `observation.record` | the whole doctor application | orders |
 | Queue | `queue.manage`, `queue.call` or `triage.record` | call, call next, in the room, finished, left | triage |
@@ -99,9 +102,29 @@ again.
 | Patients | `patient.read` | search, add to a queue | registration |
 | Branches | `facility.manage` | the list | changes |
 
-A role with none of these (auditor, human resources, patient) is told to use a
-workstation. Everything outside the ward is sent live and never queued: a call,
+A role with no other area (auditor, human resources) has messages and tasks
+only. A patient's or guardian's account is told it has no work here. Everything outside the ward is sent live and never queued: a call,
 a verification or an approval sent later could act on work that has changed.
+
+### Messages and tasks on the phone
+
+They are the workstation's own (`docs/messages-tasks.md`), under the same rules.
+
+- An open conversation asks for new messages every five seconds, and the counts
+  on the bar every twenty. This happens only while the app is in front.
+  **Nothing reaches a locked phone or another app**: there are no push
+  notifications.
+- Nothing is queued. When a send gets no answer, the conversation is read
+  again: if the message arrived the field is cleared, and if not the text stays
+  and the person is asked to check before sending again.
+- When the signed-in person changes, conversations, tasks and counts are
+  forgotten and open pages close, because ward phones are shared. Messages are
+  never written to the phone's storage.
+- Due times are typed as the branch's time and shown in the phone's. A phone set
+  to another time zone shows them shifted.
+- A patient's name links nowhere yet; the record opens at the workstation.
+
+The separate nurse and doctor applications do not have them.
 
 ## Offline doses
 

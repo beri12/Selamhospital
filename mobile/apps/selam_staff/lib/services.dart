@@ -4,6 +4,7 @@ import 'package:selam_core/selam_core.dart';
 import 'package:selam_doctor/services.dart';
 import 'package:selam_nurse/services.dart' show NurseServices;
 
+import 'collaboration.dart';
 import 'staff_api.dart';
 
 /// Everything the screens need, made once at start-up. The nurse and doctor
@@ -17,7 +18,7 @@ class StaffServices {
     required this.nurse,
     required this.doctor,
     required this.user,
-  });
+  }) : work = Collaboration(api, user);
 
   /// The real services, through the gateway at [gatewayUrl].
   factory StaffServices.connect(String gatewayUrl) {
@@ -56,6 +57,9 @@ class StaffServices {
   final StaffApi api;
   final NurseServices nurse;
   final DoctorServices doctor;
+
+  /// Messages and tasks for the signed-in person.
+  final Collaboration work;
 
   /// Who is signed in; null shows the sign-in screen.
   final ValueNotifier<SessionUser?> user;

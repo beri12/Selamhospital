@@ -2,9 +2,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:selam_core/selam_core.dart';
 import 'package:selam_ui/selam_ui.dart';
 
+import '../choosers.dart';
 import '../services.dart';
 import '../staff_api.dart';
 import '../widgets.dart';
+import 'messages.dart';
+import 'tasks.dart';
 
 /// A clinic's queue today. Those who call patients call and see them out here;
 /// triage itself is recorded at a workstation.
@@ -267,12 +270,22 @@ class _PatientsScreenState extends State<PatientsScreen> {
                     actions: <Widget>[
                       if (s.user.value!.hasPermission('queue.manage'))
                         StepButton(label: 'Add to a queue', primary: false, run: () => _queue(s.api, p)),
+                      TextButton(
+                        onPressed: () => openPage(context, 'New message', NewMessage(patient: _about(p))),
+                        child: const Text('Message a colleague'),
+                      ),
+                      TextButton(
+                        onPressed: () => openPage(context, 'New task', NewTask(patient: _about(p))),
+                        child: const Text('Give a task'),
+                      ),
                     ],
                   ),
               ],
             ),
     );
   }
+
+  static AboutPatient _about(Json p) => (id: p.id, name: p.text('fullName') ?? 'Patient');
 
   static String? _born(Json p) => p.text('dateOfBirth') == null ? null : 'Born ${p.text('dateOfBirth')}';
 }

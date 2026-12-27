@@ -14,31 +14,31 @@ const Map<String, (List<String>, List<String>)> roles = <String, (List<String>, 
   'NURSE': (
     <String>['patient.read', 'triage.record', 'encounter.document', 'queue.call', 'lab.collect', 'admission.manage',
       'observation.record', 'medication.administer',],
-    <String>['Ward', 'Queue', 'Laboratory', 'Beds', 'Patients'],
+    <String>['Ward', 'Queue', 'Messages', 'Tasks', 'Laboratory', 'Beds', 'Patients'],
   ),
   'DOCTOR': (
     <String>['patient.read', 'triage.record', 'encounter.document', 'order.place', 'queue.call', 'admission.request',
       'observation.record',],
-    <String>['Inpatients', 'Queue', 'Beds', 'Patients'],
+    <String>['Inpatients', 'Queue', 'Messages', 'Tasks', 'Beds', 'Patients'],
   ),
   'RECEPTIONIST': (
     <String>['patient.read', 'patient.register', 'appointment.manage', 'queue.manage'],
-    <String>['Queue', 'Appointments', 'Patients'],
+    <String>['Queue', 'Appointments', 'Messages', 'Tasks', 'Patients'],
   ),
-  'LAB_TECHNICIAN': (<String>['patient.read', 'lab.collect', 'lab.process'], <String>['Laboratory', 'Patients']),
-  'RADIOGRAPHER': (<String>['patient.read', 'imaging.perform'], <String>['Radiology', 'Patients']),
+  'LAB_TECHNICIAN': (<String>['patient.read', 'lab.collect', 'lab.process'], <String>['Laboratory', 'Patients', 'Messages', 'Tasks']),
+  'RADIOGRAPHER': (<String>['patient.read', 'imaging.perform'], <String>['Radiology', 'Patients', 'Messages', 'Tasks']),
   'PHARMACIST': (
     <String>['patient.read', 'pharmacy.dispense', 'stock.manage'],
-    <String>['Pharmacy', 'Stock', 'Patients'],
+    <String>['Pharmacy', 'Stock', 'Messages', 'Tasks', 'Patients'],
   ),
-  'INVENTORY_OFFICER': (<String>['stock.manage'], <String>['Stock']),
-  'CASHIER': (<String>['patient.read', 'billing.invoice', 'billing.collect'], <String>['Billing', 'Patients']),
-  'ACCOUNTANT': (<String>['billing.invoice', 'billing.approve', 'tariff.manage'], <String>['Billing', 'Prices']),
+  'INVENTORY_OFFICER': (<String>['stock.manage'], <String>['Stock', 'Messages', 'Tasks']),
+  'CASHIER': (<String>['patient.read', 'billing.invoice', 'billing.collect'], <String>['Billing', 'Patients', 'Messages', 'Tasks']),
+  'ACCOUNTANT': (<String>['billing.invoice', 'billing.approve', 'tariff.manage'], <String>['Billing', 'Prices', 'Messages', 'Tasks']),
   'HOSPITAL_ADMIN': (
     <String>['facility.manage', 'tariff.manage', 'patient.read', 'admission.manage', 'ward.manage'],
-    <String>['Prices', 'Beds', 'Patients', 'Branches'],
+    <String>['Prices', 'Beds', 'Messages', 'Tasks', 'Patients', 'Branches'],
   ),
-  'AUDITOR': (<String>['audit.read', 'report.read', 'user.read'], <String>[]),
+  'AUDITOR': (<String>['audit.read', 'report.read', 'user.read'], <String>['Messages', 'Tasks']),
   'PATIENT': (<String>['self.records.read'], <String>[]),
 };
 
@@ -91,7 +91,7 @@ void main() {
       }
       // Every area draws on a small phone, without overflowing.
       for (final (int i, String label) in r.$2.indexed) {
-        if (r.$2.length > 4 && i >= 3) {
+        if (r.$2.length > 5 && i >= 4) {
           await tester.tap(find.text('More'));
           await tester.pumpAndSettle();
           await tester.tap(find.widgetWithText(ListTile, label));

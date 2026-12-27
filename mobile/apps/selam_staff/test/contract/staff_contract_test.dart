@@ -20,19 +20,19 @@ const String pass = 'workstation pass phrase 2027';
 
 /// Every demo user, and the areas their role opens.
 const Map<String, List<String>> people = <String, List<String>>{
-  'selam.nurse': <String>['Ward', 'Queue', 'Laboratory', 'Beds', 'Patients'],
-  'dawit.doctor': <String>['Inpatients', 'Queue', 'Beds', 'Patients'],
-  'meseret.md': <String>['Inpatients', 'Queue', 'Beds', 'Patients'],
-  'abeba.reception': <String>['Queue', 'Appointments', 'Patients'],
-  'kebede.lab': <String>['Laboratory', 'Patients'],
-  'lemlem.path': <String>['Laboratory', 'Patients'],
-  'bereket.rad': <String>['Radiology', 'Patients'],
-  'meron.radiol': <String>['Radiology', 'Patients'],
-  'hirut.pharm': <String>['Pharmacy', 'Stock', 'Patients'],
-  'kebede.store': <String>['Stock'],
-  'tigist.cash': <String>['Billing', 'Patients'],
-  'yonas.acct': <String>['Billing', 'Prices'],
-  'hana.admin': <String>['Prices', 'Beds', 'Patients', 'Branches'],
+  'selam.nurse': <String>['Ward', 'Queue', 'Messages', 'Tasks', 'Laboratory', 'Beds', 'Patients'],
+  'dawit.doctor': <String>['Inpatients', 'Queue', 'Messages', 'Tasks', 'Beds', 'Patients'],
+  'meseret.md': <String>['Inpatients', 'Queue', 'Messages', 'Tasks', 'Beds', 'Patients'],
+  'abeba.reception': <String>['Queue', 'Appointments', 'Messages', 'Tasks', 'Patients'],
+  'kebede.lab': <String>['Laboratory', 'Patients', 'Messages', 'Tasks'],
+  'lemlem.path': <String>['Laboratory', 'Patients', 'Messages', 'Tasks'],
+  'bereket.rad': <String>['Radiology', 'Patients', 'Messages', 'Tasks'],
+  'meron.radiol': <String>['Radiology', 'Patients', 'Messages', 'Tasks'],
+  'hirut.pharm': <String>['Pharmacy', 'Stock', 'Messages', 'Tasks', 'Patients'],
+  'kebede.store': <String>['Stock', 'Messages', 'Tasks'],
+  'tigist.cash': <String>['Billing', 'Patients', 'Messages', 'Tasks'],
+  'yonas.acct': <String>['Billing', 'Prices', 'Messages', 'Tasks'],
+  'hana.admin': <String>['Prices', 'Beds', 'Messages', 'Tasks', 'Patients', 'Branches'],
 };
 
 /// What each area loads when it opens, and the first record in it.
@@ -72,6 +72,15 @@ Future<void> load(String area, StaffApi api, SessionUser me) async {
       await api.admissionRequests();
     case 'Patients':
       await api.searchPatients('Kebede');
+    case 'Messages':
+      expect(await api.colleagues(), isNotEmpty);
+      for (final Json c in await api.conversations()) {
+        await api.messages(c.id);
+      }
+    case 'Tasks':
+      for (final String view in <String>['mine', 'team', 'sent', 'finished']) {
+        await api.namedTasks(view, names: me.hasPermission('patient.read'));
+      }
     case 'Branches':
       expect(await api.facilities(), isNotEmpty);
   }
@@ -108,5 +117,50 @@ void main() {
     },
     skip: gateway == null ? 'Set SELAM_GATEWAY to run against a running stack' : false,
     timeout: const Timeout(Duration(minutes: 3)),
+  );
+
+  test(
+    'two people: a message is read and answered, and a role\'s task is taken once and finished',
+    () async {
+      // They take turns on one phone, as on a ward.
+      final StaffServices app = StaffServices.connect(gateway!);
+      Future<SessionUser> be(String who) async {
+        if (app.user.value != null) await app.signOut();
+        return app.user.value = await app.auth.signIn(organizationCode: org, username: who, password: pass);
+      }
+
+      final String tag = DateTime.now().microsecondsSinceEpoch.toRadixString(36);
+      final SessionUser nurse = await be('selam.nurse');
+      await be('dawit.doctor');
+      final Json c = await app.api.startConversation(<String>[nurse.userId], 'Ready to go home? $tag');
+      final Json task = await app.api.createTask(
+        title: 'Recheck $tag', urgent: true, role: 'NURSE', due: DateTime.now().add(const Duration(days: 2)),
+      );
+
+      await be('selam.nurse');
+      await app.work.refresh();
+      expect(app.work.unread, greaterThan(0));
+      final Json last = (await app.api.messages(c.id)).last;
+      expect(last.text('body'), 'Ready to go home? $tag');
+      await app.api.markRead(c.id, last.number('seq')!.toInt());
+      await app.api.sendMessage(c.id, 'After her dose $tag', null);
+      expect((await app.api.messages(c.id, after: last.number('seq')!.toInt())).single.text('body'), 'After her dose $tag');
+      expect(app.work.team.map((Json t) => t.id), contains(task.id));
+      await app.api.takeTask(task.id);
+      await app.api.completeTask(task.id, '128/82');
+
+      await be('dawit.doctor');
+      final Json done = await app.api.task(task.id);
+      expect(done.child('task')!.text('closeNote'), '128/82');
+      expect(done.list('history').map((Json h) => h.text('action')), <String>['CREATED', 'TAKEN', 'DONE']);
+      await be('hana.admin');
+      expect(
+        app.api.messages(c.id),
+        throwsA(isA<ApiException>().having((ApiException e) => e.statusCode, 'status', 404)),
+      );
+      await app.signOut();
+    },
+    skip: gateway == null ? 'Set SELAM_GATEWAY to run against a running stack' : false,
+    timeout: const Timeout(Duration(minutes: 2)),
   );
 }

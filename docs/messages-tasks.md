@@ -3,7 +3,7 @@
 Staff write to each other and give each other work. Both live in the notification service
 (`backend/notification-service`, port 8091, database `notification_db`). In Angular they are the
 **Messages** and **Tasks** screens (`frontend/src/app/features/collaboration`). Every member of
-staff has them; accounts that are only a patient's or a guardian's are refused.
+staff has them, here and in the Selam Staff mobile app (`docs/mobile.md`); accounts that are only a patient's or a guardian's are refused.
 
 ## Messages
 
@@ -59,8 +59,8 @@ Starting, sending and every change to a task are in the audit trail, without the
 
 ## Not built
 
-- Messages and tasks in the mobile app, and phone push notifications.
+- Phone push notifications: the staff app shows messages only while it is open.
 - Attachments, and adding people to a group.
-- Paging or calling someone: a message waits until the person looks at a workstation. Do not use it
+- Paging or calling someone: a message waits until the person looks at a workstation or the app. Do not use it
   for an emergency.
 - SMS and email. Their tables exist and nothing uses them.

@@ -38,10 +38,13 @@ SelamStatusChip? priorityChip(Json row) => switch (row.text('priority') ?? row.t
 /// Loads something, shows it, and loads it again on pull or after a step.
 /// Give it a new key to load something else.
 class Live<T> extends StatefulWidget {
-  const Live({required this.load, required this.builder, super.key});
+  const Live({required this.load, required this.builder, this.again, super.key});
 
   final Future<T> Function() load;
   final List<Widget> Function(BuildContext context, T data, Future<void> Function() reload) builder;
+
+  /// Loads again whenever this tells of a change.
+  final Listenable? again;
 
   @override
   State<Live<T>> createState() => _LiveState<T>();
@@ -51,17 +54,27 @@ class _LiveState<T> extends State<Live<T>> {
   T? _data;
   bool _loaded = false;
   String? _error;
+  int _asked = 0;
 
   @override
   void initState() {
     super.initState();
+    widget.again?.addListener(_load);
     _load();
   }
 
+  @override
+  void dispose() {
+    widget.again?.removeListener(_load);
+    super.dispose();
+  }
+
   Future<void> _load() async {
+    final int ask = ++_asked;
     try {
       final T data = await widget.load();
-      if (mounted) {
+      // An earlier request may answer last; only the latest counts.
+      if (mounted && ask == _asked) {
         setState(() {
           _data = data;
           _loaded = true;
@@ -69,7 +82,7 @@ class _LiveState<T> extends State<Live<T>> {
         });
       }
     } on Object catch (e) {
-      if (mounted) setState(() => _error = refusalText(e));
+      if (mounted && ask == _asked) setState(() => _error = refusalText(e));
     }
   }
 
@@ -272,18 +285,21 @@ Future<bool> confirm(BuildContext context, String title, String message, String 
     ) ??
     false;
 
-/// Asks for one line of text; null when cancelled.
-Future<String?> askText(BuildContext context, String title, String label, String yes) => showDialog<String>(
+/// Asks for one line of text; null when cancelled. It may be left empty when
+/// it is not [required].
+Future<String?> askText(BuildContext context, String title, String label, String yes, {bool required = true}) =>
+    showDialog<String>(
       context: context,
-      builder: (BuildContext context) => _AskText(title: title, label: label, yes: yes),
+      builder: (BuildContext context) => _AskText(title: title, label: label, yes: yes, required: required),
     );
 
 class _AskText extends StatefulWidget {
-  const _AskText({required this.title, required this.label, required this.yes});
+  const _AskText({required this.title, required this.label, required this.yes, required this.required});
 
   final String title;
   final String label;
   final String yes;
+  final bool required;
 
   @override
   State<_AskText> createState() => _AskTextState();
@@ -305,13 +321,14 @@ class _AskTextState extends State<_AskText> {
       content: TextField(
         controller: _text,
         autofocus: true,
+        maxLength: 500,
         decoration: InputDecoration(labelText: widget.label),
         onChanged: (_) => setState(() {}),
       ),
       actions: <Widget>[
         TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Cancel')),
         TextButton(
-          onPressed: _text.text.trim().isEmpty ? null : () => Navigator.of(context).pop(_text.text.trim()),
+          onPressed: widget.required && _text.text.trim().isEmpty ? null : () => Navigator.of(context).pop(_text.text.trim()),
           child: Text(widget.yes),
         ),
       ],
@@ -342,4 +359,46 @@ class EmptyList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(padding: const EdgeInsets.symmetric(vertical: SelamSpacing.md), child: Text(text));
+}
+
+/// A refusal in the service's words. When no answer came the work may have
+/// been done all the same, so the person is told where to look first.
+String unconfirmed(Object e, String where) => e is OfflineException
+    ? 'The network gave no answer, so this may or may not have been sent. Look in $where before you try again.'
+    : refusalText(e);
+
+/// A value chosen on another page.
+class ChoiceField extends StatelessWidget {
+  const ChoiceField({
+    required this.label,
+    required this.value,
+    required this.hint,
+    required this.onTap,
+    this.onClear,
+    super.key,
+  });
+
+  final String label;
+  final String? value;
+  final String hint;
+  final VoidCallback onTap;
+  final VoidCallback? onClear;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        child: InkWell(
+          onTap: onTap,
+          child: InputDecorator(
+            decoration: InputDecoration(
+              labelText: label,
+              floatingLabelBehavior: FloatingLabelBehavior.always,
+              suffixIcon: onClear == null
+                  ? const Icon(Icons.chevron_right)
+                  : IconButton(tooltip: 'Clear', icon: const Icon(Icons.close), onPressed: onClear),
+            ),
+            child: Text(value ?? hint),
+          ),
+        ),
+      );
 }

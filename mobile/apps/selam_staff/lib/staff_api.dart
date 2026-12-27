@@ -56,6 +56,73 @@ class StaffApi {
     }
   }
 
+  // Messages and tasks
+
+  static Json _json(Object? d) => Json(d! as Map<String, dynamic>);
+
+  Future<List<Json>> colleagues() => _list('/api/v1/colleagues');
+  Future<List<Json>> conversations() => _list('/api/v1/messages/conversations');
+  Future<Json> conversation(String id) => _one('/api/v1/messages/conversations/$id');
+
+  /// Fifty at a time, oldest first: the newest, or those before or after a
+  /// message's number.
+  Future<List<Json>> messages(String id, {int? before, int? after}) =>
+      _list('/api/v1/messages/conversations/$id/messages', <String, dynamic>{
+        if (before != null) 'before': before,
+        if (after != null) 'after': after,
+      });
+  Future<Json> startConversation(List<String> people, String body, {String? subject, String? patientId}) =>
+      _api.post(
+        '/api/v1/messages/conversations',
+        <String, dynamic>{'participantIds': people, 'subject': subject, 'body': body, 'patientId': patientId},
+        _json,
+      );
+  Future<void> sendMessage(String id, String body, String? patientId) =>
+      _do('/api/v1/messages/conversations/$id/messages', <String, dynamic>{'body': body, 'patientId': patientId});
+  Future<void> markRead(String id, int upTo) =>
+      _do('/api/v1/messages/conversations/$id/read', <String, dynamic>{'upTo': upTo});
+
+  /// [view] is mine, team, sent or finished.
+  Future<List<Json>> tasks(String view) => _list('/api/v1/tasks', <String, dynamic>{'view': view});
+  Future<Named> namedTasks(String view, {required bool names}) async =>
+      names ? _named(tasks(view)) : Named(await tasks(view), const <String, PatientSummary>{});
+  Future<Json> task(String id) => _one('/api/v1/tasks/$id');
+
+  /// [due] is the wall clock at the branch; its zone is not sent.
+  Future<Json> createTask({
+    required String title,
+    required bool urgent,
+    String details = '',
+    DateTime? due,
+    String? personId,
+    String? role,
+    String? patientId,
+  }) =>
+      _api.post(
+        '/api/v1/tasks',
+        <String, dynamic>{
+          'title': title,
+          'details': details.isEmpty ? null : details,
+          'priority': urgent ? 'URGENT' : 'ROUTINE',
+          'dueAt': due?.toIso8601String().substring(0, 16),
+          'assigneeId': personId,
+          'assigneeRole': role,
+          'patientId': patientId,
+        },
+        _json,
+      );
+  Future<void> takeTask(String id) => _do('/api/v1/tasks/$id/take');
+  Future<void> assignTask(String id, {String? personId, String? role, String note = ''}) =>
+      _do('/api/v1/tasks/$id/assign', <String, dynamic>{
+        'assigneeId': personId,
+        'assigneeRole': role,
+        'note': note.isEmpty ? null : note,
+      });
+  Future<void> completeTask(String id, String note) =>
+      _do('/api/v1/tasks/$id/complete', <String, dynamic>{'note': note.isEmpty ? null : note});
+  Future<void> cancelTask(String id, String reason) =>
+      _do('/api/v1/tasks/$id/cancel', <String, dynamic>{'reason': reason});
+
   // Queue, appointments and patients
 
   Future<List<Json>> clinics() => _list('/api/v1/clinics');

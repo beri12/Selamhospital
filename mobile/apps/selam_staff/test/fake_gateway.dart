@@ -13,13 +13,19 @@ import 'package:selam_staff/staff_api.dart';
 /// what was sent. Anything not in the map is an empty list.
 class FakeGateway implements HttpClientAdapter {
   final Map<String, Object?> answers = <String, Object?>{};
+  /// Calls whose answer never arrives, as on a bad network.
+  final Set<String> lost = <String>{};
   final Map<String, String> refusals = <String, String>{};
   final List<(String, Object?)> sent = <(String, Object?)>[];
 
   @override
   Future<ResponseBody> fetch(RequestOptions o, Stream<Uint8List>? body, Future<void>? cancel) async {
-    final String call = '${o.method} ${o.path}';
+    String call = '${o.method} ${o.path}';
+    // Task lists may be answered by view.
+    final String viewed = '$call?view=${o.queryParameters['view']}';
+    if (answers.containsKey(viewed)) call = viewed;
     sent.add((call, o.data));
+    if (lost.contains(call)) throw DioException.connectionError(requestOptions: o, reason: 'lost');
     final String? refusal = refusals[call];
     final Map<String, dynamic> reply = refusal == null
         ? <String, dynamic>{

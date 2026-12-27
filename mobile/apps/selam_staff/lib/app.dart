@@ -4,6 +4,7 @@ import 'package:selam_doctor/services.dart' as doctor;
 import 'package:selam_nurse/services.dart' as nurse;
 import 'package:selam_ui/selam_ui.dart';
 
+import 'collaboration.dart';
 import 'sections.dart';
 import 'services.dart';
 
@@ -108,8 +109,8 @@ Future<void> _signOut(BuildContext context) async {
   }
 }
 
-/// The signed-in person's work: up to four areas in the bar at the bottom,
-/// the rest under More.
+/// The signed-in person's work: up to five areas in the bar at the bottom,
+/// or four and the rest under More.
 class _Home extends StatefulWidget {
   const _Home({required this.user, required this.sections, super.key});
 
@@ -120,8 +121,15 @@ class _Home extends StatefulWidget {
   State<_Home> createState() => _HomeState();
 }
 
-class _HomeState extends State<_Home> {
+class _HomeState extends State<_Home> with Polling<_Home> {
+  static const int _slots = 5;
   int _at = 0;
+
+  @override
+  Duration get every => const Duration(seconds: 20);
+
+  @override
+  Future<void> poll() => Staff.of(context).work.refresh();
 
   Future<void> _more() async {
     final int? chosen = await showModalBottomSheet<int>(
@@ -131,7 +139,7 @@ class _HomeState extends State<_Home> {
         child: ListView(
           shrinkWrap: true,
           children: <Widget>[
-            for (int i = 3; i < widget.sections.length; i++)
+            for (int i = _slots - 1; i < widget.sections.length; i++)
               ListTile(
                 leading: Icon(widget.sections[i].icon),
                 title: Text(widget.sections[i].label),
@@ -148,8 +156,8 @@ class _HomeState extends State<_Home> {
   @override
   Widget build(BuildContext context) {
     final List<Section> all = widget.sections;
-    final bool more = all.length > 4;
-    final int shown = more ? 3 : all.length;
+    final bool more = all.length > _slots;
+    final int shown = more ? _slots - 1 : all.length;
     final Section now = all[_at];
     final Widget page = KeyedSubtree(key: ValueKey<String>(now.label), child: now.build());
     return Scaffold(
@@ -181,7 +189,9 @@ class _HomeState extends State<_Home> {
             ),
       bottomNavigationBar: all.length < 2
           ? null
-          : NavigationBar(
+          : ListenableBuilder(
+              listenable: Staff.of(context).work,
+              builder: (BuildContext context, _) => NavigationBar(
               indicatorColor: Theme.of(context).colorScheme.primary,
               selectedIndex: _at < shown ? _at : shown,
               onDestinationSelected: (int i) {
@@ -192,11 +202,18 @@ class _HomeState extends State<_Home> {
                 }
               },
               destinations: <Widget>[
-                for (final Section s in all.take(shown)) NavigationDestination(icon: Icon(s.icon), label: s.label),
+                for (final Section s in all.take(shown)) NavigationDestination(icon: _icon(context, s), label: s.label),
                 if (more) const NavigationDestination(icon: Icon(Icons.more_horiz), label: 'More'),
               ],
-            ),
+            ),),
     );
+  }
+
+  static Widget _icon(BuildContext context, Section s) {
+    final int n = s.waiting?.call(Staff.of(context).work) ?? 0;
+    return n == 0
+        ? Icon(s.icon)
+        : Badge(label: Text(n > 99 ? '99+' : '$n', semanticsLabel: '$n waiting'), child: Icon(s.icon));
   }
 }
 

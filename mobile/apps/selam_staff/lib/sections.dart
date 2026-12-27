@@ -3,11 +3,14 @@ import 'package:selam_core/selam_core.dart';
 import 'package:selam_doctor/inpatients_screen.dart';
 import 'package:selam_nurse/ward_screen.dart';
 
+import 'collaboration.dart';
 import 'screens/billing.dart';
 import 'screens/clinic.dart';
 import 'screens/imaging.dart';
 import 'screens/laboratory.dart';
+import 'screens/messages.dart';
 import 'screens/pharmacy.dart';
+import 'screens/tasks.dart';
 import 'screens/wards.dart';
 
 const String appName = 'Selam Staff';
@@ -15,7 +18,7 @@ const String appName = 'Selam Staff';
 /// One area of work. It is shown to people holding one of its permissions;
 /// the services check every call again.
 class Section {
-  const Section(this.label, this.icon, this.allowed, this.build, {this.ownHeader = false});
+  const Section(this.label, this.icon, this.allowed, this.build, {this.ownHeader = false, this.waiting});
 
   final String label;
   final IconData icon;
@@ -24,6 +27,9 @@ class Section {
 
   /// The ward screens bring their own page and header.
   final bool ownHeader;
+
+  /// How many things here wait for this person, shown on the bar.
+  final int Function(Collaboration work)? waiting;
 }
 
 bool _any(SessionUser u, List<String> permissions) => permissions.any(u.hasPermission);
@@ -66,4 +72,16 @@ final List<Section> sections = <Section>[
       () => const BranchesScreen(),),
 ];
 
-List<Section> sectionsFor(SessionUser u) => sections.where((Section s) => s.allowed(u)).toList();
+/// Everyone on the staff has these, whatever else they may do.
+final List<Section> shared = <Section>[
+  Section('Messages', Icons.forum_outlined, isStaff, () => const MessagesScreen(),
+      waiting: (Collaboration w) => w.unread,),
+  Section('Tasks', Icons.task_alt, isStaff, () => const TasksScreen(), waiting: (Collaboration w) => w.openTasks),
+];
+
+/// The app opens on the person's first area of work. Messages and tasks come
+/// after the second, so they and their counts are always on the bar.
+List<Section> sectionsFor(SessionUser u) {
+  final List<Section> work = sections.where((Section s) => s.allowed(u)).toList();
+  return work..insertAll(work.length < 2 ? work.length : 2, shared.where((Section s) => s.allowed(u)));
+}
