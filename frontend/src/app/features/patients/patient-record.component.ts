@@ -12,6 +12,7 @@ import { printCardOnly } from '../../shared/barcode/print-card';
 import { Patient } from '../../shared/models/api.models';
 import { PatientService } from '../reception/patient.service';
 import { CardIssue, CardIssueReason, PatientCard, REPLACEMENT_REASONS } from './card.models';
+import { PlansPanelComponent } from '../plans/plans-panel.component';
 import { PatientCardService } from './patient-card.service';
 import { Appointment, dayAndTime, words } from '../appointments/appointment.models';
 import { AppointmentService } from '../appointments/appointment.service';
@@ -26,7 +27,7 @@ const CARD_PRINTERS = ['RECEPTIONIST', 'MEDICAL_RECORDS', 'HOSPITAL_ADMIN'];
 @Component({
     changeDetection: ChangeDetectionStrategy.Eager,
     selector: 'selam-patient-record',
-    imports: [CommonModule, FormsModule, RouterLink, PatientCardComponent],
+    imports: [CommonModule, FormsModule, RouterLink, PatientCardComponent, PlansPanelComponent],
     template: `
     @if (mergedFrom()) {
       <div role="status" class="mb-4 bg-warning-soft border border-warning/40 rounded-card px-4 py-3 text-sm text-caution">
@@ -56,6 +57,8 @@ const CARD_PRINTERS = ['RECEPTIONIST', 'MEDICAL_RECORDS', 'HOSPITAL_ADMIN'];
             <a routerLink="/messages" [queryParams]="{ new: 1, patientId: p.id }" class="min-h-[34px] px-3 inline-flex items-center rounded-field border border-line text-xs font-semibold">Message a colleague</a>
             <a routerLink="/tasks" [queryParams]="{ new: 1, patientId: p.id }" class="min-h-[34px] px-3 inline-flex items-center rounded-field border border-line text-xs font-semibold">Give a task</a>
           </div>
+
+          @if (canSeePlans) { <selam-treatment-plans [patientId]="p.id" [inCard]="true" /> }
 
           @if (canSeeAppointments) {
             <div class="border-t border-line pt-4 flex flex-col gap-2">
@@ -154,6 +157,7 @@ export class PatientRecordComponent {
   readonly canPrint = CARD_PRINTERS.some((r) => this.auth.hasRole(r));
   readonly canBook = this.auth.hasPermission('appointment.manage');
   readonly canSeeAppointments = this.canBook || this.auth.hasPermission('queue.manage');
+  readonly canSeePlans = this.auth.hasPermission('encounter.document') || this.auth.hasPermission('encounter.sign');
   readonly appointments = signal<Appointment[]>([]);
   readonly appointmentsFailed = signal(false);
   readonly words = words;

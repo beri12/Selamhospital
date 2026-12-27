@@ -20,7 +20,7 @@ export type IconName =
   'home' | 'users' | 'calendar' | 'queue' | 'flask' | 'scan' | 'pill' | 'box' | 'bed' | 'heart' | 'wallet'
   | 'building' | 'clock' | 'tag' | 'shield' | 'file' | 'user-plus' | 'settings' | 'search' | 'plus' | 'bell' | 'menu'
   | 'panel' | 'chevron-down' | 'chevron-left' | 'chevron-right' | 'arrow-right' | 'alert' | 'check' | 'logout' | 'pin'
-  | 'message' | 'tasks' | 'phone' | 'user' | 'close';
+  | 'message' | 'tasks' | 'phone' | 'user' | 'close' | 'target';
 
 export const NAV: NavItem[] = [
   { path: '/home', label: 'Dashboard', description: 'Your day and your work', icon: 'home', everyone: true },
@@ -35,6 +35,8 @@ export const NAV: NavItem[] = [
   { path: '/queue', label: 'Queue', description: 'Patients waiting, called and in consultation', icon: 'queue',
     permissions: ['queue.manage', 'queue.call', 'triage.record'] },
   { path: '/consultations', label: 'Consultations', description: 'Your notes, signed and still to sign', icon: 'file',
+    permissions: ['encounter.sign'] },
+  { path: '/treatment-plans', label: 'Treatment plans', description: 'Plans you lead and their reviews', icon: 'target',
     permissions: ['encounter.sign'] },
   { path: '/laboratory', label: 'Laboratory', description: 'Collect, result and verify tests', icon: 'flask',
     permissions: ['lab.collect', 'lab.process', 'lab.verify'] },
@@ -114,7 +116,8 @@ export const ICONS: Record<IconName, string> = {
   tasks: 'm3 17 2 2 4-4M3 7l2 2 4-4M13 6h8M13 12h8M13 18h8',
   phone: 'M22 16.92v3a2 2 0 0 1-2.18 2 19.8 19.8 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.12 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92',
   user: 'M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8',
-  close: 'M18 6 6 18M6 6l12 12'
+  close: 'M18 6 6 18M6 6l12 12',
+  target: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20M12 18a6 6 0 1 0 0-12 6 6 0 0 0 0 12M12 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4'
 };
 
 /** "Hospital administrator" from HOSPITAL_ADMIN. */

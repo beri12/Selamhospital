@@ -6,6 +6,7 @@ import { AuthService } from '../../core/auth/auth.service';
 import { AppointmentService, refusal } from '../appointments/appointment.service';
 import { refusalCode } from '../clinical/consultation.service';
 import { CONSCIOUSNESS, MarLine, NOT_GIVEN, Observation, RISK_TEXT, Risk } from './nursing.models';
+import { PlansPanelComponent } from '../plans/plans-panel.component';
 import { NursingService } from './nursing.service';
 
 interface DoseForm {
@@ -27,7 +28,7 @@ interface DoseForm {
 @Component({
     changeDetection: ChangeDetectionStrategy.Eager,
     selector: 'selam-ward-chart',
-    imports: [CommonModule, FormsModule, RouterLink],
+    imports: [CommonModule, FormsModule, RouterLink, PlansPanelComponent],
     template: `
     <div class="flex flex-col gap-5 max-w-5xl">
       <a routerLink="/nursing" class="text-sm text-brand-deep underline">Back to the nursing station</a>
@@ -106,6 +107,8 @@ interface DoseForm {
           </tbody>
         </table>
       </section>
+
+      @if (canSeePlans) { <selam-treatment-plans [patientId]="patientId" /> }
 
       <section class="bg-white border border-line rounded-card p-4 flex flex-col gap-3 text-sm" aria-label="Medication administration record">
         <h2 class="font-bold">Medication administration record</h2>
@@ -199,6 +202,7 @@ export class WardChartComponent implements OnInit {
 
   readonly patientId = this.route.snapshot.paramMap.get('patientId') ?? '';
   readonly canObserve = this.auth.hasPermission('observation.record');
+  readonly canSeePlans = this.auth.hasPermission('encounter.document');
   readonly canAdminister = this.auth.hasPermission('medication.administer');
   readonly chart = signal<Observation[]>([]);
   readonly mar = signal<MarLine[]>([]);

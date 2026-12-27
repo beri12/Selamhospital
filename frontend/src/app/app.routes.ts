@@ -79,6 +79,21 @@ export const routes: Routes = [
     loadComponent: () => import('./features/clinical/consultation.component').then((m) => m.ConsultationComponent)
   },
   {
+    path: 'treatment-plans',
+    canActivate: [permissionGuard('encounter.sign')],
+    loadComponent: () => import('./features/plans/plans.component').then((m) => m.PlansComponent)
+  },
+  {
+    path: 'treatment-plans/new',
+    canActivate: [permissionGuard('encounter.sign')],
+    loadComponent: () => import('./features/plans/plan-form.component').then((m) => m.PlanFormComponent)
+  },
+  {
+    path: 'treatment-plans/:id',
+    canActivate: [permissionGuard('encounter.document')],
+    loadComponent: () => import('./features/plans/plan.component').then((m) => m.PlanComponent)
+  },
+  {
     path: 'laboratory',
     canActivate: [permissionGuard('lab.collect', 'lab.process', 'lab.verify')],
     loadComponent: () =>

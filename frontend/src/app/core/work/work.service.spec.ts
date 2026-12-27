@@ -42,7 +42,7 @@ describe('WorkService', () => {
     const asked = backend.match(() => true);
     const urls = asked.map((r) => r.request.url).sort();
     expect(urls).toEqual(['/api/v1/appointments/mine', '/api/v1/appointments/mine', '/api/v1/clinics', '/api/v1/encounters/mine',
-      '/api/v1/lab/orders/to-review', '/api/v1/messages/conversations', '/api/v1/nursing/inpatients', '/api/v1/tasks', '/api/v1/tasks']);
+      '/api/v1/lab/orders/to-review', '/api/v1/messages/conversations', '/api/v1/nursing/inpatients', '/api/v1/tasks', '/api/v1/tasks', '/api/v1/treatment-plans/mine']);
 
     const of = (url: string) => asked.find((r) => r.request.url === url)!;
     of('/api/v1/encounters/mine').flush(data([
@@ -122,6 +122,6 @@ describe('NAV', () => {
 
   it('shows only the modules the permissions open', () => {
     expect(seen(['pharmacy.dispense'])).toEqual(['/home', '/messages', '/tasks', '/pharmacy', '/account/authenticator']);
-    expect(seen(DOCTOR)).toEqual(['/home', '/messages', '/tasks', '/queue', '/consultations', '/account/authenticator']);
+    expect(seen(DOCTOR)).toEqual(['/home', '/messages', '/tasks', '/queue', '/consultations', '/treatment-plans', '/account/authenticator']);
   });
 });

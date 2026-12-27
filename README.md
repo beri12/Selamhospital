@@ -119,7 +119,8 @@ Measured on 20 December 2026; see `docs/assessment/2026-12-architecture-assessme
   (`docs/pharmacy.md`), billing and the cashier (`docs/billing.md`), admission,
   wards and beds to discharge (`docs/admission.md`), staff messages and
   tasks (`docs/messages-tasks.md`), ward observations and
-  the medication administration record (`docs/nursing.md`), gateway
+  the medication administration record (`docs/nursing.md`), treatment plans
+  (`docs/treatment-plans.md`), gateway
   routing and edge security.
 - Tested in a browser against the whole stack: the brief's workflows 1, 2, 3,
   4, 5, 6, 7 and 13 (`docs/e2e-tests.md`), workflow 3 with payment before

@@ -84,6 +84,9 @@ an emergency, and shows nothing earlier. The inpatient team is the whole
 facility's clinical staff while the patient is admitted; narrowing it to the
 ward is not built.
 
+One exception: the doctor who leads an active treatment plan can open that plan,
+and nothing else, while the patient is not attending (`treatment-plans.md`).
+
 ### Break glass
 
 `POST /api/v1/care-access/patients/{id}/break-glass` with a reason of at least

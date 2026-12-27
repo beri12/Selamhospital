@@ -25,6 +25,8 @@ import { IconName } from '../navigation';
 import { FacilityDirectory } from '../organization/facility-directory.service';
 import { Tariff } from '../organization/organization.models';
 import { OrganizationService } from '../organization/organization.service';
+import { PlanSummary, reviewDue } from '../../features/plans/plan.models';
+import { PlanService } from '../../features/plans/plan.service';
 import { addDays, localDate } from './dates';
 
 export type Tone = 'brand' | 'teal' | 'warning' | 'danger';
@@ -104,6 +106,7 @@ export class WorkService {
   private readonly accessApi = inject(CareAccessService);
   private readonly organizationApi = inject(OrganizationService);
   private readonly collaborationApi = inject(CollaborationService);
+  private readonly plansApi = inject(PlanService);
 
   private readonly names = signal<Map<string, PatientSummary>>(new Map());
   /** Goes up when the person or the facility changes, so a late answer for the previous one is dropped. */
@@ -129,6 +132,10 @@ export class WorkService {
     (boards) => boards.flatMap((b) => b.tickets.map((t) => t.patientId)));
   readonly consultations = new Source<RecentConsultation[]>(
     computed(() => this.can('encounter.sign')), () => this.consultationsApi.mine(), (list) => list.map((c) => c.patientId));
+  /** Active treatment plans this doctor leads. */
+  readonly plans = new Source<PlanSummary[]>(
+    computed(() => this.can('encounter.sign')), () => this.plansApi.mine(), (list) => list.map((p) => p.patientId));
+  readonly plansDue = computed(() => (this.plans.value() ?? []).filter((p) => reviewDue(p, this.today())));
   readonly labReview = new Source<ReviewRow[]>(
     computed(() => this.can('order.place')), () => this.labApi.toReview(), (list) => list.map((r) => r.patientId));
   readonly lab = new Source<Array<{ stage: LabStage; rows: LabRow[] }>>(
@@ -167,7 +174,7 @@ export class WorkService {
 
   private readonly sources: Array<Source<any>> = [
     this.conversations, this.tasks,
-    this.appointments, this.yesterday, this.boards, this.consultations, this.labReview, this.lab, this.imaging,
+    this.appointments, this.yesterday, this.boards, this.consultations, this.plans, this.labReview, this.lab, this.imaging,
     this.prescriptions, this.stock, this.invoices, this.wards, this.bedRequests, this.inpatients, this.grants, this.tariffs
   ];
 
@@ -224,6 +231,7 @@ export class WorkService {
     add('review', this.labReview.value()?.length ?? 0, 'flask', 'brand', 'lab result to review', 'lab results to review', 'Review', '/consultations');
     add('sign', (this.consultations.value() ?? []).filter((c) => c.status === 'IN_PROGRESS').length, 'file', 'warning',
       'consultation to sign', 'consultations to sign', 'Sign', '/consultations');
+    add('plans', this.plansDue().length, 'target', 'teal', 'treatment plan to review', 'treatment plans to review', 'Review', '/treatment-plans');
     add('follow', this.followUps().filter((a) => a.status === 'BOOKED').length, 'calendar', 'teal',
       'follow-up still to arrive today', 'follow-ups still to arrive today', 'View', this.ownList() ? '/queue' : '/appointments');
     add('beds', this.bedRequests.value()?.length ?? 0, 'bed', 'warning', 'patient waiting for a bed', 'patients waiting for a bed', 'Admit', '/wards');
@@ -375,6 +383,10 @@ export class WorkService {
     this.loadAll([this.conversations]);
   }
 
+  refreshPlans(): void {
+    this.loadAll([this.plans]);
+  }
+
   refreshTasks(): void {
     this.loadAll([this.tasks]);
   }
@@ -446,6 +458,7 @@ export class WorkService {
       case '/wards': return this.bedRequests.value()?.length ?? 0;
       case '/billing': return this.invoices.value()?.length ?? 0;
       case '/catalogue': return this.tariffs.value()?.length ?? 0;
+      case '/treatment-plans': return this.plansDue().length;
       case '/access-reviews': return this.grants.value()?.length ?? 0;
       default: return 0;
     }

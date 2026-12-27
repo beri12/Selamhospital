@@ -177,6 +177,9 @@ pharmacy verified, rejected and gave (`pharmacy.md`). Orders placed before
 this change have no structured dose; the database check that requires one
 applies to new orders only.
 
+The **Treatment plans** panel lists the patient's plans and starts one from the
+consultation (`treatment-plans.md`). A plan orders nothing.
+
 ## Not done yet
 
 - The queue does not follow the consultation: the doctor still presses **In
